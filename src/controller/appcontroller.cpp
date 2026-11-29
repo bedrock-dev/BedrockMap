@@ -89,6 +89,7 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
         if (manual_update_check_) notifications_.error(tr("Unable to check for updates."));
         finishUpdateCheck();
     });
+    connect(&world_file_watcher_, &QFutureWatcher<QString>::finished, this, &AppController::finishWorldFileOperation);
     sessions_.setWorldListModel(&worlds_);
     initializePermissionListeners();
     connect(&sessions_, &SessionController::activeSessionChanged, this, &AppController::activeSessionChanged);
@@ -118,9 +119,7 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
 }
 AppController::~AppController() {
     // File workers own only value captures and must finish before shutdown.
-    import_watcher_.waitForFinished();
-    delete_watcher_.waitForFinished();
-    export_watcher_.waitForFinished();
+    world_file_watcher_.waitForFinished();
 }
 
 AppController* AppController::instance() { return applicationController; }
@@ -147,6 +146,39 @@ void AppController::setWorldTask(const QString& title, const QString& detail) {
     world_task_title_ = title;
     world_task_detail_ = detail;
     emit worldTaskChanged();
+}
+
+void AppController::setWorldFileOperation(WorldFileOperation operation) {
+    if (world_file_operation_ == operation) return;
+    const WorldFileOperation previous = world_file_operation_;
+    world_file_operation_ = operation;
+    if ((previous == WorldFileOperation::Import) != (operation == WorldFileOperation::Import)) emit importingWorldChanged();
+    if ((previous == WorldFileOperation::Delete) != (operation == WorldFileOperation::Delete)) emit deletingWorldChanged();
+    if ((previous == WorldFileOperation::Export) != (operation == WorldFileOperation::Export)) emit exportingWorldChanged();
+}
+
+void AppController::startWorldFileOperation(WorldFileOperation operation, WorldFileCompletion completion, const QFuture<QString>& future) {
+    Q_ASSERT(operation != WorldFileOperation::None);
+    Q_ASSERT(completion);
+    world_file_completion_ = std::move(completion);
+    setWorldFileOperation(operation);
+    world_file_watcher_.setFuture(future);
+}
+
+void AppController::finishWorldFileOperation() {
+    WorldFileCompletion completion = std::move(world_file_completion_);
+    world_file_completion_ = {};
+    QString error;
+    try {
+        error = world_file_watcher_.result();
+    } catch (const std::exception& exception) {
+        error = QString::fromUtf8(exception.what());
+    } catch (...) {
+        error = tr("The world file operation worker failed.");
+    }
+
+    setWorldFileOperation(WorldFileOperation::None);
+    if (completion) completion(error);
 }
 
 void AppController::setCurrentPage(int page) {
@@ -202,7 +234,6 @@ void AppController::openWorldFolder(const QUrl& url) {
     if (url.isEmpty()) return;
 #ifdef Q_OS_ANDROID
     if (platform::isContentUri(url)) {
-        if (importing_world_) return;
         const QString resolved = LevelOperator::resolveContentWorldFolder(url);
         if (!resolved.isEmpty())
             openWorld(resolved);
@@ -241,15 +272,12 @@ bool AppController::saveImage(const QUrl& destination, const QImage& image) {
 void AppController::openMcworldFile(const QUrl& url) { importWorldToInternal(url, true); }
 
 bool AppController::checkWorldFileOperationIdle() {
-    if (deleting_world_) {
-        notifications_.warning(tr("Wait for the current world deletion to finish."));
-        return false;
-    }
-    if (exporting_world_) {
-        notifications_.warning(tr("Wait for the current world export to finish."));
-        return false;
-    }
-    return true;
+    if (world_file_operation_ == WorldFileOperation::None) return true;
+    const QString operation = world_file_operation_ == WorldFileOperation::Import   ? tr("world import")
+                              : world_file_operation_ == WorldFileOperation::Delete ? tr("world deletion")
+                                                                                    : tr("world export");
+    notifications_.warning(tr("Wait for the current %1 to finish.").arg(operation));
+    return false;
 }
 
 bool AppController::hasOpenSessionInWorld(const QString& path) {
@@ -268,10 +296,6 @@ bool AppController::hasOpenSessionInWorld(const QString& path) {
 
 void AppController::deleteWorld(const QString& path) {
     if (!checkWorldFileOperationIdle()) return;
-    if (importing_world_) {
-        notifications_.warning(tr("Wait for the current world import to finish."));
-        return;
-    }
     const QString target = io::DocumentIo::canonicalLocalPath(path);
     if (!LevelOperator::isInternalWorld(target)) {
         notifications_.error(tr("Only worlds in the app's internal storage can be deleted."));
@@ -282,31 +306,23 @@ void AppController::deleteWorld(const QString& path) {
         return;
     }
 
-    deleting_world_ = true;
-    emit deletingWorldChanged();
+    startWorldFileOperation(
+        WorldFileOperation::Delete,
+        [this](const QString& error) {
+            // Refresh also prunes deleted directories from recent-world history.
+            // Refresh on failure too, because a partial deletion may invalidate it.
+            worlds_.refresh();
+            if (error.isEmpty())
+                notifications_.info(tr("World deleted."));
+            else
+                notifications_.error(tr("World deletion failed."), {}, error);
+        },
+        QtConcurrent::run([target] { return LevelOperator::deleteInternalWorld(target); }));
     notifications_.info(tr("Deleting world..."));
-    delete_watcher_.disconnect(this);
-    connect(&delete_watcher_, &QFutureWatcher<QString>::finished, this, [this] {
-        const QString error = delete_watcher_.result();
-        deleting_world_ = false;
-        emit deletingWorldChanged();
-        // Refresh also prunes deleted directories from recent-world history.
-        // Refresh on failure too, because a partial deletion may invalidate it.
-        worlds_.refresh();
-        if (error.isEmpty())
-            notifications_.info(tr("World deleted."));
-        else
-            notifications_.error(tr("World deletion failed."), {}, error);
-    });
-    delete_watcher_.setFuture(QtConcurrent::run([target] { return LevelOperator::deleteInternalWorld(target); }));
 }
 
 void AppController::exportWorld(const QString& path, const QUrl& destination) {
     if (!checkWorldFileOperationIdle()) return;
-    if (importing_world_) {
-        notifications_.warning(tr("Wait for the current world import to finish."));
-        return;
-    }
     const QString source = io::DocumentIo::canonicalLocalPath(path);
     if (source.isEmpty() || destination.isEmpty()) {
         notifications_.error(tr("Export failed"));
@@ -339,10 +355,6 @@ QString AppController::exportFolderState(const QUrl& destination) const {
 
 void AppController::exportWorldFolder(const QString& path, const QUrl& destination) {
     if (!checkWorldFileOperationIdle()) return;
-    if (importing_world_) {
-        notifications_.warning(tr("Wait for the current world import to finish."));
-        return;
-    }
     const QString source = io::DocumentIo::canonicalLocalPath(path);
     if (source.isEmpty() || destination.isEmpty()) {
         notifications_.error(tr("Export failed"), {}, tr("No export destination was provided."));
@@ -396,34 +408,22 @@ void AppController::startWorldExport(const QString& source, const QUrl& target, 
 
     const QString export_name = QFileInfo(source).fileName();
     setWorldTask(tr("Exporting world"), export_name);
-    exporting_world_ = true;
-    emit exportingWorldChanged();
-    export_watcher_.disconnect(this);
-    connect(&export_watcher_, &QFutureWatcher<QString>::finished, this, [this, export_name, target, open_after_export] {
-        QString error;
-        try {
-            error = export_watcher_.result();
-        } catch (const std::exception& exception) {
-            error = QString::fromUtf8(exception.what());
-        } catch (...) {
-            error = tr("The world export worker failed.");
-        }
-        exporting_world_ = false;
-        emit exportingWorldChanged();
-        if (error.isEmpty()) {
-            notifications_.info(tr("Export successful"));
-            if (open_after_export) {
-                const QString launch_error = platform::openExportedWorld(target, tr("Open exported world"));
-                if (!launch_error.isEmpty())
-                    notifications_.error(tr("Could not open the exported world"), target.toLocalFile(), launch_error);
+    startWorldFileOperation(
+        WorldFileOperation::Export,
+        [this, export_name, target, open_after_export](const QString& error) {
+            if (!error.isEmpty()) {
+                notifications_.error(tr("Export failed"), export_name, error);
+                return;
             }
-        } else {
-            notifications_.error(tr("Export failed"), export_name, error);
-        }
-    });
-    export_watcher_.setFuture(QtConcurrent::run([source, target, kind] {
-        return kind == WorldExportKind::Folder ? LevelOperator::exportFolder(source, target) : LevelOperator::exportMcworld(source, target);
-    }));
+            notifications_.info(tr("Export successful"));
+            if (!open_after_export) return;
+            const QString launch_error = platform::openExportedWorld(target, tr("Open exported world"));
+            if (!launch_error.isEmpty()) notifications_.error(tr("Could not open the exported world"), target.toLocalFile(), launch_error);
+        },
+        QtConcurrent::run([source, target, kind] {
+            return kind == WorldExportKind::Folder ? LevelOperator::exportFolder(source, target)
+                                                   : LevelOperator::exportMcworld(source, target);
+        }));
 }
 
 void AppController::openFile(const QUrl& url) {
@@ -441,10 +441,6 @@ void AppController::openFile(const QUrl& url) {
 
 void AppController::importWorldToInternal(const QUrl& url, bool archive) {
     if (!checkWorldFileOperationIdle()) return;
-    if (importing_world_) {
-        notifications_.warning(tr("Wait for the current world import to finish."));
-        return;
-    }
 
     const QString import_name = io::DocumentIo::displayName(url);
     if (url.isEmpty()) {
@@ -468,31 +464,19 @@ void AppController::importWorldToInternal(const QUrl& url, bool archive) {
     }
 
     setWorldTask(archive ? tr("Extracting world archive") : tr("Copying world"), import_name);
-    importing_world_ = true;
-    emit importingWorldChanged();
-
-    import_watcher_.disconnect(this);
-    connect(&import_watcher_, &QFutureWatcher<QString>::finished, this, [this, target, import_name] {
-        QString error;
-        try {
-            error = import_watcher_.result();
-        } catch (const std::exception& exception) {
-            error = QString::fromUtf8(exception.what());
-        } catch (...) {
-            error = tr("The world import worker failed.");
-        }
-        importing_world_ = false;
-        emit importingWorldChanged();
-        if (!error.isEmpty()) {
-            notifications_.error(tr("Import failed"), import_name, error);
-            return;
-        }
-        notifications_.info(tr("Import successful"));
-        openWorld(target);
-    });
-    import_watcher_.setFuture(QtConcurrent::run([url, target, archive] {
-        return archive ? LevelOperator::extractToInternal(url, target) : LevelOperator::copyToInternal(url, target);
-    }));
+    startWorldFileOperation(
+        WorldFileOperation::Import,
+        [this, target, import_name](const QString& error) {
+            if (!error.isEmpty()) {
+                notifications_.error(tr("Import failed"), import_name, error);
+                return;
+            }
+            notifications_.info(tr("Import successful"));
+            openWorld(target);
+        },
+        QtConcurrent::run([url, target, archive] {
+            return archive ? LevelOperator::extractToInternal(url, target) : LevelOperator::copyToInternal(url, target);
+        }));
 }
 
 void AppController::openMcstructureFile(const QUrl& url) {

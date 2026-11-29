@@ -163,18 +163,6 @@
         <translation>导入失败</translation>
     </message>
     <message>
-        <source>Wait for the current world deletion to finish.</source>
-        <translation>请等待当前世界删除完成。</translation>
-    </message>
-    <message>
-        <source>Wait for the current world export to finish.</source>
-        <translation>请等待当前世界导出完成。</translation>
-    </message>
-    <message>
-        <source>Wait for the current world import to finish.</source>
-        <translation>请等待当前世界导入完成。</translation>
-    </message>
-    <message>
         <source>Only worlds in the app&apos;s internal storage can be deleted.</source>
         <translation>只能删除应用内部存储中的世界。</translation>
     </message>
@@ -189,6 +177,26 @@
     <message>
         <source>World deleted.</source>
         <translation>世界已删除。</translation>
+    </message>
+    <message>
+        <source>The world file operation worker failed.</source>
+        <translation>世界文件操作后台任务失败。</translation>
+    </message>
+    <message>
+        <source>world import</source>
+        <translation>世界导入</translation>
+    </message>
+    <message>
+        <source>world deletion</source>
+        <translation>世界删除</translation>
+    </message>
+    <message>
+        <source>world export</source>
+        <translation>世界导出</translation>
+    </message>
+    <message>
+        <source>Wait for the current %1 to finish.</source>
+        <translation>请等待当前%1完成。</translation>
     </message>
     <message>
         <source>World deletion failed.</source>
@@ -209,10 +217,6 @@
     <message>
         <source>Exporting world</source>
         <translation>正在导出世界</translation>
-    </message>
-    <message>
-        <source>The world export worker failed.</source>
-        <translation>世界导出后台任务失败。</translation>
     </message>
     <message>
         <source>Export successful</source>
@@ -260,10 +264,6 @@
     </message>
     <message>
         <source>Could not create a destination path for the imported world.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The world import worker failed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

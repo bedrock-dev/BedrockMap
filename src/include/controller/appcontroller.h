@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QString>
 #include <QUrl>
+#include <functional>
 #include <memory>
 
 #include "base/updatechecker.h"
@@ -60,11 +61,11 @@ class AppController final : public QObject {
     [[nodiscard]] int workspaceIndex() const { return sessions_.activeIndex(); }
     [[nodiscard]] WorkspaceSessionModel* openSessions() { return sessions_.sessions(); }
     [[nodiscard]] QObject* activeSession() const { return sessions_.activeSession(); }
-    [[nodiscard]] bool importingWorld() const { return importing_world_; }
+    [[nodiscard]] bool importingWorld() const { return world_file_operation_ == WorldFileOperation::Import; }
     [[nodiscard]] QString worldTaskTitle() const { return world_task_title_; }
     [[nodiscard]] QString worldTaskDetail() const { return world_task_detail_; }
-    [[nodiscard]] bool deletingWorld() const { return deleting_world_; }
-    [[nodiscard]] bool exportingWorld() const { return exporting_world_; }
+    [[nodiscard]] bool deletingWorld() const { return world_file_operation_ == WorldFileOperation::Delete; }
+    [[nodiscard]] bool exportingWorld() const { return world_file_operation_ == WorldFileOperation::Export; }
     [[nodiscard]] bool checkingForUpdates() const { return checking_for_updates_; }
     [[nodiscard]] bool allFilesPermission() const;
     Q_INVOKABLE void requestAllFilesPermission();
@@ -125,11 +126,16 @@ class AppController final : public QObject {
     void updateAvailable(const QString& newVersion, const QString& releaseNotes, const QString& htmlUrl);
 
    private:
+    enum class WorldFileOperation { None, Import, Delete, Export };
     enum class WorldExportKind { Mcworld, Folder };
+    using WorldFileCompletion = std::function<void(const QString&)>;
 
     void finishUpdateCheck();
     void setWorkspaceOpen(bool open);
     void setWorldTask(const QString& title, const QString& detail);
+    void setWorldFileOperation(WorldFileOperation operation);
+    void startWorldFileOperation(WorldFileOperation operation, WorldFileCompletion completion, const QFuture<QString>& future);
+    void finishWorldFileOperation();
     void importWorldToInternal(const QUrl& url, bool archive);
     void startWorldExport(const QString& source, const QUrl& target, WorldExportKind kind, bool open_after_export);
     [[nodiscard]] bool checkWorldFileOperationIdle();
@@ -149,14 +155,11 @@ class AppController final : public QObject {
     bool workspace_open_{false};
     QString last_shizuku_permission_;
     SessionController sessions_;
-    QFutureWatcher<QString> import_watcher_;
-    bool importing_world_{false};
     QString world_task_title_;
     QString world_task_detail_;
-    QFutureWatcher<QString> delete_watcher_;
-    bool deleting_world_{false};
-    QFutureWatcher<QString> export_watcher_;
-    bool exporting_world_{false};
+    QFutureWatcher<QString> world_file_watcher_;
+    WorldFileOperation world_file_operation_{WorldFileOperation::None};
+    WorldFileCompletion world_file_completion_;
 };
 
 #endif  // BEDROCKMAP_APPCONTROLLER_H

@@ -163,18 +163,6 @@
         <translation>Import failed</translation>
     </message>
     <message>
-        <source>Wait for the current world deletion to finish.</source>
-        <translation>Wait for the current world deletion to finish.</translation>
-    </message>
-    <message>
-        <source>Wait for the current world export to finish.</source>
-        <translation>Wait for the current world export to finish.</translation>
-    </message>
-    <message>
-        <source>Wait for the current world import to finish.</source>
-        <translation>Wait for the current world import to finish.</translation>
-    </message>
-    <message>
         <source>Only worlds in the app&apos;s internal storage can be deleted.</source>
         <translation>Only worlds in the app&apos;s internal storage can be deleted.</translation>
     </message>
@@ -189,6 +177,26 @@
     <message>
         <source>World deleted.</source>
         <translation>World deleted.</translation>
+    </message>
+    <message>
+        <source>The world file operation worker failed.</source>
+        <translation>The world file operation worker failed.</translation>
+    </message>
+    <message>
+        <source>world import</source>
+        <translation>world import</translation>
+    </message>
+    <message>
+        <source>world deletion</source>
+        <translation>world deletion</translation>
+    </message>
+    <message>
+        <source>world export</source>
+        <translation>world export</translation>
+    </message>
+    <message>
+        <source>Wait for the current %1 to finish.</source>
+        <translation>Wait for the current %1 to finish.</translation>
     </message>
     <message>
         <source>World deletion failed.</source>
@@ -209,10 +217,6 @@
     <message>
         <source>Exporting world</source>
         <translation>Exporting world</translation>
-    </message>
-    <message>
-        <source>The world export worker failed.</source>
-        <translation>The world export worker failed.</translation>
     </message>
     <message>
         <source>Export successful</source>
@@ -260,10 +264,6 @@
     </message>
     <message>
         <source>Could not create a destination path for the imported world.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The world import worker failed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
