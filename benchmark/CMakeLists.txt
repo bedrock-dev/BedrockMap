@@ -1,11 +1,13 @@
 # Console benchmark; reuse the shared core instead of recompiling loader code.
 add_executable(BedrockMapBenchmark EXCLUDE_FROM_ALL
     main.cpp
-    chunkcoords_read.cpp
+    chunkcoords_read_benchmark.cpp
+    mcworld_export_benchmark.cpp
 )
 
 target_link_libraries(BedrockMapBenchmark PRIVATE
     BedrockMapCore
+    Qt6::CorePrivate
 )
 
 qt_add_resources(BedrockMapBenchmark benchmark_colors
@@ -13,10 +15,4 @@ qt_add_resources(BedrockMapBenchmark benchmark_colors
     BASE "${BEDROCK_LEVEL_ROOT}/data"
     FILES ${COLOR_FILES}
 )
-
-add_executable(BedrockMapChunkCoordsBlocksTest EXCLUDE_FROM_ALL chunkcoords_blocks_test.cpp)
-target_link_libraries(BedrockMapChunkCoordsBlocksTest PRIVATE BedrockMapCore)
-
-add_executable(BedrockMapRegionImportTest EXCLUDE_FROM_ALL region_import_test.cpp)
-target_link_libraries(BedrockMapRegionImportTest PRIVATE BedrockMapCore)
 

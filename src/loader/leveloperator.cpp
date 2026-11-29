@@ -127,20 +127,19 @@ namespace {
                 continue;
             }
 
-            // QZipWriter compresses one complete entry at a time.
-            const auto read = io::DocumentIo::readAll(fileUrl(from));
-            if (!read.ok())
+            const auto opened = io::DocumentIo::openRead(fileUrl(from));
+            if (!opened.ok())
                 return QCoreApplication::translate("AppController", "Cannot read world file: %1").arg(path) + QLatin1Char('\n') +
-                       read.error;
-            const QByteArray& data = read.data;
+                       opened.error;
+            archive.writer.setCreationPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+            archive.writer.addFile(path, opened.file.get());
+            if (archive.writer.status() != QZipWriter::NoError || opened.file->error() != QFileDevice::NoError)
+                return QCoreApplication::translate("AppController", "Could not write the world archive.");
+
             const auto after = io::DocumentIo::stat(fileUrl(from));
             if (!after.ok()) return after.error;
-            if (std::uint64_t(data.size()) != info.size || after.info.size != info.size || after.info.modified != info.modified)
+            if (after.info.size != info.size || after.info.modified != info.modified)
                 return QCoreApplication::translate("AppController", "The world changed during export. Close Minecraft and try again.");
-            archive.writer.setCreationPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
-            archive.writer.addFile(path, data);
-            if (archive.writer.status() != QZipWriter::NoError)
-                return QCoreApplication::translate("AppController", "Could not write the world archive.");
         }
         return {};
     }
@@ -447,11 +446,6 @@ QString LevelOperator::exportMcworld(const QString& source, const QUrl& destinat
             if (relative != QStringLiteral("..") && !relative.startsWith(QStringLiteral("../")) && !QDir::isAbsolutePath(relative))
                 return QCoreApplication::translate("AppController", "Save the archive outside the source world folder.");
         }
-        bl::level_dat dat;
-        if (!loadLevelDat(source, dat))
-            return QCoreApplication::translate("AppController",
-                                               "The selected directory must contain a valid level.dat file and a db directory.");
-
         platform::WorldEnv env;
         // Hold the database lock while reading its files, including transaction
         // logs, so Minecraft or another process cannot modify or compact it.
@@ -488,6 +482,8 @@ QString LevelOperator::exportMcworld(const QString& source, const QUrl& destinat
             return error;
         }
         QZipWriter writer(&temporary);
+        // LevelDB files are already compressed, so storing entries avoids redundant deflate work.
+        writer.setCompressionPolicy(QZipWriter::NeverCompress);
         WorldArchive archive{writer};
         const QString error = archiveWorldDirectory(source, {}, archive);
         if (!error.isEmpty()) return error;
@@ -516,11 +512,6 @@ QString LevelOperator::exportMcworld(const QString& source, const QUrl& destinat
 
 QString LevelOperator::exportFolder(const QString& source, const QUrl& destination) {
     try {
-        bl::level_dat dat;
-        if (!loadLevelDat(source, dat))
-            return QCoreApplication::translate("AppController",
-                                               "The selected directory must contain a valid level.dat file and a db directory.");
-
         QString localTarget;
         if (destination.isLocalFile()) {
             localTarget = io::DocumentIo::identifier(destination);
@@ -561,9 +552,6 @@ QString LevelOperator::exportFolder(const QString& source, const QUrl& destinati
             return QCoreApplication::translate("AppController", "Folder export requires access to global shared storage.");
 
         if (const QString error = copyWorldDirectory(source, localTarget); !error.isEmpty()) return error;
-        if (!isCompleteWorld(localTarget))
-            return QCoreApplication::translate("AppController",
-                                               "The exported folder does not contain a valid level.dat file and db directory.");
         return {};
     } catch (const std::exception& error) {
         return QString::fromUtf8(error.what());

@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "bedrock_level.h"
-#include "bench_timer.h"
-#include "benchmark.h"
+#include "benchmark_commands.h"
+#include "benchmark_timer.h"
 #include "leveldb/iterator.h"
 #include "loader/chunkcoords.h"
 #include "loader/leveldbxor.h"
@@ -82,10 +82,11 @@ namespace benchmark {
             return 1;
         }
 
+        const QString world_path = QString::fromStdString(options.world_path);
         // Match ChunkStorage's production configuration: bulk scans use the
         // libdeflate-backed decompression allocator rather than the legacy path.
         bl::bedrock_level level{true};
-        if (!leveldb_xor::isEncrypted(options.world_path)) level.set_xor_key({});
+        if (!leveldb_xor::isEncrypted(world_path)) level.set_xor_key({});
         if (!level.open(options.world_path)) {
             std::printf("chunkcoords-read: cannot open '%s'.\n", options.world_path.c_str());
             return 1;

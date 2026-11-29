@@ -1,5 +1,5 @@
-#ifndef BEDROCKMAP_BENCH_TIMER_H
-#define BEDROCKMAP_BENCH_TIMER_H
+#ifndef BEDROCKMAP_BENCHMARK_TIMER_H
+#define BEDROCKMAP_BENCHMARK_TIMER_H
 
 #include <algorithm>
 #include <chrono>
@@ -61,4 +61,4 @@ class BenchmarkTimer {
 
 }  // namespace benchmark
 
-#endif  // BEDROCKMAP_BENCH_TIMER_H
+#endif  // BEDROCKMAP_BENCHMARK_TIMER_H
