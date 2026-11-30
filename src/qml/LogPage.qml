@@ -19,9 +19,7 @@ Control {
     palette.placeholderText: Theme.muted
 
     function openLogExport() {
-        const logPath = App.logs.logFile
-        const separator = Math.max(logPath.lastIndexOf("/"), logPath.lastIndexOf("\\"))
-        const existingName = logPath.length > 0 ? logPath.substring(separator + 1) : ""
+        const existingName = App.logs.viewFileName
         const timestamp = Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss")
         const fileName = existingName.length > 0 ? existingName : "BedrockMap-logs-" + timestamp + ".log"
         exportDialog.selectedFile = FileDialogSupport.selectedUrl(exportDialog, fileName)
@@ -45,20 +43,9 @@ Control {
                 App.notifications.info(qsTr("Export successful"))
         }
     }
-    AppMenu {
-        id: copyMenu
-        property string selection: ""
-        AppMenuItem {
-            text: qsTr("Copy")
-            enabled: copyMenu.selection.length > 0
-            onTriggered: App.logs.copyText(copyMenu.selection)
-        }
-        AppMenuItem {
-            text: qsTr("Copy displayed logs")
-            onTriggered: App.logs.copyAll()
-        }
+    HistoryLogDialog {
+        id: historyDialog
     }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -101,9 +88,19 @@ Control {
                     Layout.fillWidth: true
                 }
                 AppButton {
+                    text: App.logs.viewingHistory ? qsTr("Return to current log") : qsTr("View historical log")
+                    compact: true
+                    onClicked: {
+                        if (App.logs.viewingHistory)
+                            App.logs.showCurrentLog()
+                        else
+                            historyDialog.open()
+                    }
+                }
+                AppButton {
                     text: qsTr("Copy")
                     compact: true
-                    enabled: App.logs.count > 0
+                    enabled: App.logs.viewHtml.length > 0
                     onClicked: App.logs.copyAll()
                     tooltip: qsTr("Copy displayed logs")
                 }
@@ -117,6 +114,7 @@ Control {
                 AppButton {
                     text: qsTr("Clear")
                     compact: true
+                    visible: !App.logs.viewingHistory
                     enabled: App.logs.storedCount > 0
                     onClicked: App.logs.clear()
                     tooltip: qsTr("Clear the view; keep the log file")
@@ -131,52 +129,14 @@ Control {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Flickable {
+            AppLogView {
                 id: logView
-                property bool followTail: true
                 anchors.fill: parent
-                clip: true
-                contentWidth: width
-                contentHeight: message.height + Theme.gapMedium * 2
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: AppScrollBar {}
-                onMovementStarted: followTail = false
-                Component.onCompleted: scrollToEnd()
-
-                function scrollToEnd() {
-                    Qt.callLater(function () {
-                        contentY = Math.max(0, contentHeight - height)
-                    })
-                }
-
-                TextEdit {
-                    id: message
-                    x: Theme.gapLarge
-                    y: Theme.gapMedium
-                    width: logView.width - Theme.gapLarge * 2
-                    height: implicitHeight
-                    text: App.logs.displayHtml
-                    textFormat: TextEdit.RichText
-                    readOnly: true
-                    selectByMouse: !Theme.touch
-                    wrapMode: TextEdit.WrapAnywhere
-                    font.pixelSize: 11
-                    color: Theme.text
-                    selectedTextColor: Theme.onAccent
-                    selectionColor: Theme.accent
-                    TapHandler {
-                        enabled: !Theme.touch
-                        acceptedButtons: Qt.RightButton
-                        onTapped: {
-                            copyMenu.selection = message.selectedText
-                            copyMenu.popup()
-                        }
-                    }
-                }
+                text: App.logs.viewHtml
             }
             Text {
                 anchors.centerIn: parent
-                visible: App.logs.count === 0
+                visible: !App.logs.viewingHistory && App.logs.count === 0
                 text: App.logs.storedCount > 0 ? qsTr("No matching logs") : qsTr("No logs")
                 color: Theme.muted
                 font.pixelSize: Theme.fontMedium
@@ -189,6 +149,7 @@ Control {
         }
         ColumnLayout {
             Layout.fillWidth: true
+            visible: !App.logs.viewingHistory
             Layout.margins: Theme.gapMedium
             spacing: Theme.gapSmall
             Label {
@@ -218,12 +179,16 @@ Control {
     Connections {
         target: App.logs
         function onCountChanged() {
-            if (logView.followTail)
+            if (!App.logs.viewingHistory && logView.followTail)
                 logView.scrollToEnd()
         }
         function onShowPrefixChanged() {
             if (logView.followTail)
                 logView.scrollToEnd()
+        }
+        function onViewChanged() {
+            logView.followTail = true
+            logView.scrollToEnd()
         }
     }
 }
