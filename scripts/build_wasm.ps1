@@ -3,11 +3,12 @@ param(
     [string]$QtRoot = 'C:\noinstall\Qt\6.11.1',
     [string]$EmsdkRoot = $(if ($env:EMSDK) { $env:EMSDK } else { Join-Path $env:USERPROFILE 'dev/emsdk-4.0.7' }),
     [string]$BuildDir = 'build_wasm',
-    [ValidateRange(1, 256)]
-    [int]$Jobs = 4
+    [ValidateRange(0, 256)]
+    [int]$Jobs = 0
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Jobs -eq 0) { $Jobs = [Environment]::ProcessorCount }
 $sourceDir = Split-Path -Parent $PSScriptRoot
 $qtWasm = Join-Path $QtRoot 'wasm_multithread'
 $qtHost = Join-Path $QtRoot 'mingw_64'

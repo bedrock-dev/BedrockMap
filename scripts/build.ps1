@@ -1,6 +1,6 @@
 param(
     [switch]$Rel,
-    [ValidateRange(1, 256)]
+    [ValidateRange(0, 256)]
     [int]$Jobs = 0
 )
 

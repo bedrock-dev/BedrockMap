@@ -6,8 +6,8 @@ param(
     [string]$BuildDir = 'build_android_rls',
     [string]$CompileSdk = '37.0',
     [string]$ProxyUrl = '',
-    [ValidateRange(1, 256)]
-    [int]$Jobs = 8,
+    [ValidateRange(0, 256)]
+    [int]$Jobs = 0,
     [string]$KeystorePath = $env:BEDROCKMAP_KEYSTORE_PATH,
     [string]$KeystoreAlias = 'bedrockmap',
     [string]$KeystoreCredentials = $env:BEDROCKMAP_KEYSTORE_CREDENTIALS,
@@ -15,6 +15,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Jobs -eq 0) { $Jobs = [Environment]::ProcessorCount }
 
 # Resolve local tools and output paths.
 $sourceDir = Split-Path -Parent $PSScriptRoot
@@ -194,7 +195,7 @@ try {
             Remove-Item -LiteralPath $packageIncrementalDir -Recurse -Force
         }
 
-        & .\gradlew.bat --no-daemon --stacktrace "-PbedrockmapNdkPath=$NdkRoot" `
+        & .\gradlew.bat --no-daemon --stacktrace --max-workers $Jobs "-PbedrockmapNdkPath=$NdkRoot" `
             '-PlegacyPackaging=true' assembleRelease
         if ($LASTEXITCODE -ne 0) { throw "Android package failed ($LASTEXITCODE)." }
     } finally { Pop-Location }
@@ -218,8 +219,11 @@ try {
     if ([string]::IsNullOrWhiteSpace($versionName)) { throw 'Android version name is missing.' }
     $distApk = Join-Path $sourceDir "dist\BedrockMap-$versionName-arm64-v8a.apk"
     Copy-Item -LiteralPath $apk -Destination $distApk -Force
+    $distRenamedApk = "$distApk.rename"
+    Copy-Item -LiteralPath $distApk -Destination $distRenamedApk -Force
     Write-Host "APK: $apk"
     Write-Host "Distribution APK: $distApk"
+    Write-Host "Renamed distribution copy: $distRenamedApk"
     Write-Host ('APK size: {0:N2} MiB ({1:N0} bytes)' -f ((Get-Item -LiteralPath $apk).Length / 1MB), (Get-Item -LiteralPath $apk).Length)
 } finally {
     foreach ($entry in $previousEnvironment.GetEnumerator()) {
