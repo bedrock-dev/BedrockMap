@@ -5,6 +5,7 @@
 
 // Application storage paths. Directory accessors create missing directories.
 namespace app_paths {
+    QString dataDirectory();
     QString configDirectory();
     QString configFile();
     QString recentFile();

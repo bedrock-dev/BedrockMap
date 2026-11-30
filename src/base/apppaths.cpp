@@ -12,6 +12,7 @@ namespace app_paths {
         }
     }  // namespace
 
+    QString dataDirectory() { return ensureDirectory(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)); }
     QString configDirectory() { return ensureDirectory(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)); }
     QString configFile() { return configDirectory() + QStringLiteral("/config.ini"); }
     QString recentFile() { return configDirectory() + QStringLiteral("/recent.ini"); }

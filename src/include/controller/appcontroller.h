@@ -103,7 +103,7 @@ class AppController final : public QObject {
     /// Close the first dirty session and prompt through sessionCloseRequested().
     /// Returns false when no dirty session remains.
     [[nodiscard]] Q_INVOKABLE bool requestCloseFirstDirtySession();
-    Q_INVOKABLE void openConfigDirectory();
+    Q_INVOKABLE void openUserDataDirectory();
     Q_INVOKABLE void checkForUpdates(bool manual = false);
 
     [[nodiscard]] Q_INVOKABLE bool isWorldFolder(const QUrl& url) const;

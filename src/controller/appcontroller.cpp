@@ -512,9 +512,9 @@ bool AppController::requestCloseFirstDirtySession() {
     return true;
 }
 
-void AppController::openConfigDirectory() {
-    const QString path = app_paths::configDirectory();
-    if (!platform::openDirectory(path)) notifications_.warning(tr("Could not open the configuration folder."), {}, path);
+void AppController::openUserDataDirectory() {
+    const QString path = app_paths::dataDirectory();
+    if (!platform::openDirectory(path)) notifications_.warning(tr("Could not open the user data directory."), {}, path);
 }
 
 void AppController::setWorkspaceOpen(bool open) {

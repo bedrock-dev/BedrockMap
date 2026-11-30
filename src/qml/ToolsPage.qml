@@ -59,10 +59,11 @@ Item {
                 onClicked: pageGroup.push("logs")
             }
             AppListRow {
-                label: qsTr("Open config folder")
-                detail: qsTr("Open config.ini and the application data directory")
+                visible: Qt.platform.os !== "android" && Qt.platform.os !== "wasm"
+                label: qsTr("Open user data directory")
+                detail: qsTr("Open the application configuration and data directory")
                 iconName: "settings"
-                onClicked: App.openConfigDirectory()
+                onClicked: App.openUserDataDirectory()
             }
         }
     }
