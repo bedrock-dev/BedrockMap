@@ -123,10 +123,6 @@
         <translation>Folder export requires access to global shared storage.</translation>
     </message>
     <message>
-        <source>The exported folder does not contain a valid level.dat file and db directory.</source>
-        <translation>The exported folder does not contain a valid level.dat file and db directory.</translation>
-    </message>
-    <message>
         <source>Cannot create the world import directory.</source>
         <translation>Cannot create the world import directory.</translation>
     </message>
@@ -243,6 +239,10 @@
         <translation>Import successful</translation>
     </message>
     <message>
+        <source>Could not open the user data directory.</source>
+        <translation>Could not open the user data directory.</translation>
+    </message>
+    <message>
         <source>Already up to date.</source>
         <translation>Already up to date.</translation>
     </message>
@@ -270,16 +270,19 @@
         <source>Could not open the containing folder.</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Could not open the configuration folder.</source>
-        <translation type="unfinished"></translation>
-    </message>
 </context>
 <context>
     <name>AppDirtyIndicator</name>
     <message>
         <source>Unsaved changes</source>
         <translation>Unsaved changes</translation>
+    </message>
+</context>
+<context>
+    <name>AppLogView</name>
+    <message>
+        <source>Copy</source>
+        <translation>Copy</translation>
     </message>
 </context>
 <context>
@@ -679,7 +682,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
 </context>
 <context>
@@ -806,6 +809,41 @@
     </message>
 </context>
 <context>
+    <name>HistoryLogDialog</name>
+    <message>
+        <source>View historical log</source>
+        <translation>View historical log</translation>
+    </message>
+    <message>
+        <source>Could not open historical log</source>
+        <translation>Could not open historical log</translation>
+    </message>
+    <message>
+        <source>No historical logs</source>
+        <translation>No historical logs</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>Clear historical logs</source>
+        <translation>Clear historical logs</translation>
+    </message>
+    <message>
+        <source>Delete all historical logs?</source>
+        <translation>Delete all historical logs?</translation>
+    </message>
+    <message>
+        <source>Clear failed</source>
+        <translation>Clear failed</translation>
+    </message>
+</context>
+<context>
     <name>HsaEditorPage</name>
     <message>
         <source>Add</source>
@@ -851,6 +889,18 @@
 <context>
     <name>LogModel</name>
     <message>
+        <source>Could not read the historical log: %1</source>
+        <translation>Could not read the historical log: %1</translation>
+    </message>
+    <message>
+        <source>Could not read the historical log.</source>
+        <translation>Could not read the historical log.</translation>
+    </message>
+    <message>
+        <source>Some log files could not be deleted.</source>
+        <translation>Some log files could not be deleted.</translation>
+    </message>
+    <message>
         <source>The selected log destination is not supported.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -890,6 +940,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>View historical log</source>
+        <translation>View historical log</translation>
+    </message>
+    <message>
         <source>All levels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -908,6 +962,10 @@
     <message>
         <source>Show prefix</source>
         <translation>Show prefix</translation>
+    </message>
+    <message>
+        <source>Return to current log</source>
+        <translation>Return to current log</translation>
     </message>
     <message>
         <source>Export</source>
@@ -2828,6 +2886,14 @@
         <translation>Open the online BedrockMap guide (continuously updated)</translation>
     </message>
     <message>
+        <source>Open user data directory</source>
+        <translation>Open user data directory</translation>
+    </message>
+    <message>
+        <source>Open the application configuration and data directory</source>
+        <translation>Open the application configuration and data directory</translation>
+    </message>
+    <message>
         <source>Logs</source>
         <translation>Logs</translation>
     </message>
@@ -2845,18 +2911,10 @@
     </message>
     <message>
         <source>Show logs</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Show logs</translation>
     </message>
     <message>
         <source>Inspect application events and diagnostics</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open config folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open config.ini and the application data directory</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

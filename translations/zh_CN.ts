@@ -123,10 +123,6 @@
         <translation>导出到文件夹需要访问全局共享存储。</translation>
     </message>
     <message>
-        <source>The exported folder does not contain a valid level.dat file and db directory.</source>
-        <translation>导出的文件夹不包含有效的 level.dat 文件和 db 目录。</translation>
-    </message>
-    <message>
         <source>Cannot create the world import directory.</source>
         <translation>无法创建世界导入目录。</translation>
     </message>
@@ -243,6 +239,10 @@
         <translation>导入成功</translation>
     </message>
     <message>
+        <source>Could not open the user data directory.</source>
+        <translation>无法打开用户数据目录。</translation>
+    </message>
+    <message>
         <source>Already up to date.</source>
         <translation>已是最新版本。</translation>
     </message>
@@ -270,16 +270,19 @@
         <source>Could not open the containing folder.</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Could not open the configuration folder.</source>
-        <translation type="unfinished"></translation>
-    </message>
 </context>
 <context>
     <name>AppDirtyIndicator</name>
     <message>
         <source>Unsaved changes</source>
         <translation>未保存的更改</translation>
+    </message>
+</context>
+<context>
+    <name>AppLogView</name>
+    <message>
+        <source>Copy</source>
+        <translation>复制</translation>
     </message>
 </context>
 <context>
@@ -679,7 +682,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">取消</translation>
+        <translation>取消</translation>
     </message>
 </context>
 <context>
@@ -806,6 +809,41 @@
     </message>
 </context>
 <context>
+    <name>HistoryLogDialog</name>
+    <message>
+        <source>View historical log</source>
+        <translation>查看历史日志</translation>
+    </message>
+    <message>
+        <source>Could not open historical log</source>
+        <translation>无法打开历史日志</translation>
+    </message>
+    <message>
+        <source>No historical logs</source>
+        <translation>没有历史日志</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">取消</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>清空</translation>
+    </message>
+    <message>
+        <source>Clear historical logs</source>
+        <translation>清空历史日志</translation>
+    </message>
+    <message>
+        <source>Delete all historical logs?</source>
+        <translation>删除所有历史日志？</translation>
+    </message>
+    <message>
+        <source>Clear failed</source>
+        <translation>清空失败</translation>
+    </message>
+</context>
+<context>
     <name>HsaEditorPage</name>
     <message>
         <source>Add</source>
@@ -851,6 +889,18 @@
 <context>
     <name>LogModel</name>
     <message>
+        <source>Could not read the historical log: %1</source>
+        <translation>无法读取历史日志：%1</translation>
+    </message>
+    <message>
+        <source>Could not read the historical log.</source>
+        <translation>无法读取历史日志。</translation>
+    </message>
+    <message>
+        <source>Some log files could not be deleted.</source>
+        <translation>部分日志文件无法删除。</translation>
+    </message>
+    <message>
         <source>The selected log destination is not supported.</source>
         <translation>不支持所选的日志保存位置。</translation>
     </message>
@@ -890,6 +940,10 @@
         <translation>搜索日志</translation>
     </message>
     <message>
+        <source>View historical log</source>
+        <translation>查看历史日志</translation>
+    </message>
+    <message>
         <source>All levels</source>
         <translation>所有级别</translation>
     </message>
@@ -908,6 +962,10 @@
     <message>
         <source>Show prefix</source>
         <translation>显示前缀</translation>
+    </message>
+    <message>
+        <source>Return to current log</source>
+        <translation>返回当前日志</translation>
     </message>
     <message>
         <source>Export</source>
@@ -2828,6 +2886,14 @@
         <translation>在浏览器中打开 BedrockMap 在线指南（持续更新中）</translation>
     </message>
     <message>
+        <source>Open user data directory</source>
+        <translation>打开用户数据目录</translation>
+    </message>
+    <message>
+        <source>Open the application configuration and data directory</source>
+        <translation>打开应用配置和数据目录</translation>
+    </message>
+    <message>
         <source>Logs</source>
         <translation>日志</translation>
     </message>
@@ -2850,14 +2916,6 @@
     <message>
         <source>Inspect application events and diagnostics</source>
         <translation>查看应用事件和诊断信息</translation>
-    </message>
-    <message>
-        <source>Open config folder</source>
-        <translation>打开配置文件夹</translation>
-    </message>
-    <message>
-        <source>Open config.ini and the application data directory</source>
-        <translation>打开 config.ini 和应用数据目录</translation>
     </message>
 </context>
 <context>
