@@ -25,6 +25,7 @@
 #include "controller/worldsession.h"
 #include "io/documentio.h"
 #include "loader/leveloperator.h"
+#include "loguru/loguru.hpp"
 #include "model/notifications.h"
 #include "model/worldlistmodel.h"
 
@@ -85,8 +86,11 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
         if (manual_update_check_) notifications_.info(tr("Already up to date."));
         finishUpdateCheck();
     });
-    connect(&update_checker_, &UpdateChecker::checkFailed, this, [this](const QString&) {
-        if (manual_update_check_) notifications_.error(tr("Unable to check for updates."));
+    connect(&update_checker_, &UpdateChecker::checkFailed, this, [this](const QString& message) {
+        if (manual_update_check_)
+            notifications_.error(tr("Unable to check for updates."), {}, message);
+        else
+            LOG_F(WARNING, "Update check failed: %s", message.toStdString().c_str());
         finishUpdateCheck();
     });
     connect(&world_file_watcher_, &QFutureWatcher<QString>::finished, this, &AppController::finishWorldFileOperation);
@@ -103,8 +107,9 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
             connect(nbt->document(), &NbtDocumentController::saved, this, [this] { notifications_.info(tr("Save successful")); });
         } else if (auto* world = qobject_cast<WorldSession*>(session)) {
             connect(world, &WorldSession::saved, this, [this] { notifications_.info(tr("Save successful")); });
-            connect(world, &WorldSession::saveFailed, this,
-                    [this](const QString& message) { notifications_.error(message.isEmpty() ? tr("Save failed") : message); });
+            connect(world, &WorldSession::saveFailed, this, [this, world](const QString& message) {
+                notifications_.error(message.isEmpty() ? tr("Save failed") : message, world->path());
+            });
         }
     });
     connect(&sessions_, &SessionController::sessionsChanged, this, [this] {

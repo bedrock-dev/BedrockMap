@@ -46,9 +46,7 @@ namespace {
         return name ? std::string_view(name->value) : unknown;
     }
 
-    bool isAirBlockName(std::string_view name) {
-        return bl::is_air_block_name(name) || name == "minecraft:unknown";
-    }
+    bool isAirBlockName(std::string_view name) { return bl::is_air_block_name(name) || name == "minecraft:unknown"; }
 
     bool readBlockEntityPosition(const bl::nbt::compound_tag* entity, bl::block_pos& position) {
         if (!entity) return false;
@@ -159,8 +157,7 @@ std::string BlockVolumeOperator::exportWorldMcstructureData(AsyncLevelLoader& lo
                         const auto* block = chunk->get_block_raw(x - baseX, y, z - baseZ, layer);
                         if (!block) break;
                         const auto name = blockName(block);
-                        if (isAirBlockName(name) ||
-                            (!includeStructureVoid && bl::is_structure_void_block_name(name))) {
+                        if (isAirBlockName(name) || (!includeStructureVoid && bl::is_structure_void_block_name(name))) {
                             continue;
                         }
                         builder.set_block(layer, {x - origin.x, y - origin.y, z - origin.z}, block);

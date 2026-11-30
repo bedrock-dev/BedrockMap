@@ -237,8 +237,8 @@ namespace {
             // Handle sizes depend on the camera, so the selection is rebuilt every frame.
             if (selection_.enabled && selection_.bounds.is_valid())
                 selection_mesh_.upload(rhi, updates,
-                                       VoxelOverlayMeshBuffers::makeSelection(selection_.bounds, {matrix, logical_size_},
-                                                                              selection_.color, selection_.active));
+                                       VoxelOverlayMeshBuffers::makeSelection(selection_.bounds, {matrix, logical_size_}, selection_.color,
+                                                                              selection_.active));
             else
                 selection_mesh_.clear();
         }
@@ -559,8 +559,7 @@ void VoxelQuickItem::syncScene() {
     const bool next_has_voxels = next && next->voxels.bounds().has_value();
     // A rebuilt scene of the same volume, such as after an edit, keeps the
     // camera and selection the user is working with.
-    const bool same_volume =
-        scene_ && next && next_has_voxels && scene_->modelSize == next->modelSize && scene_->origin == next->origin;
+    const bool same_volume = scene_ && next && next_has_voxels && scene_->modelSize == next->modelSize && scene_->origin == next->origin;
     scene_ = std::move(next);
     if (same_volume)
         view_state_.cancelSelectionDrag();

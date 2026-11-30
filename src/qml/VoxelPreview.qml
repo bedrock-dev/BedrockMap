@@ -224,7 +224,8 @@ Item {
         onAccepted: {
             if (!root.exportTarget || !root.exportTarget.exportMcstructure(selectedUrl, root.exportMinimum, root.exportMaximum,
                                                                            root.exportEntities, root.exportNewFormat,
-                                                                           root.exportIncludeAir, root.exportIncludeStructureVoid))
+                                                                           root.exportIncludeAir,
+                                                                           root.exportIncludeStructureVoid))
                 AppErrorReporter.report(qsTr("Export failed"), root.exportTarget)
         }
     }

@@ -174,8 +174,8 @@ class MapController final : public QObject {
         }
     };
     using SelectionOperation = std::function<SelectionOperationResult(AsyncLevelLoader&, const QRegion&, int)>;
-    bool startSelectionOperation(SelectionOperation operation);
-    bool startRegionOperation(SelectionOperation operation, const QRegion& region, int dimension);
+    bool startSelectionOperation(SelectionOperation operation, QString action);
+    bool startRegionOperation(SelectionOperation operation, const QRegion& region, int dimension, QString action);
     void finishSelectionOperation();
 
     MapViewState& map_view_state_;
@@ -185,6 +185,7 @@ class MapController final : public QObject {
     QFutureWatcher<SelectionOperationResult> operation_watcher_;
     bool operation_running_{false};
     QRegion operation_region_;
+    QString operation_name_;
     int operation_dimension_{0};
     bool editing_blocked_{false};
     bool initial_position_applied_{false};

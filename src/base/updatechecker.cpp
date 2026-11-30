@@ -12,7 +12,6 @@
 #endif
 
 #include "base/config.h"
-#include "loguru/loguru.hpp"
 
 QString UpdateChecker::apiUrl() { return QStringLiteral("https://api.github.com/repos/bedrock-dev/BedrockMap/releases?per_page=100"); }
 
@@ -63,7 +62,6 @@ void UpdateChecker::handleReply(QNetworkReply* reply) {
     active_reply_ = nullptr;
 
     if (reply->error() != QNetworkReply::NoError) {
-        LOG_F(WARNING, "Update check failed: %s", reply->errorString().toStdString().c_str());
         emit checkFailed(reply->errorString());
         return;
     }
@@ -72,10 +70,7 @@ void UpdateChecker::handleReply(QNetworkReply* reply) {
 #endif
 
 void UpdateChecker::handleResponse(const QByteArray& data) {
-    const auto fail = [this](const QString& message) {
-        LOG_F(WARNING, "Update check failed: %s", message.toStdString().c_str());
-        emit checkFailed(message);
-    };
+    const auto fail = [this](const QString& message) { emit checkFailed(message); };
     const auto doc = QJsonDocument::fromJson(data);
     if (!doc.isArray()) {
         fail(tr("updateChecker.parseFailed"));

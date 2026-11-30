@@ -513,6 +513,14 @@
         <source>Pts</source>
         <translation>计划刻</translation>
     </message>
+    <message>
+        <source>An entity could not be written to the chunk.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The chunk could not be written to the world.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ChunkEditorPanel</name>
@@ -825,6 +833,10 @@
     <message>
         <source>Cancel</source>
         <translation type="unfinished">取消</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>确定</translation>
     </message>
     <message>
         <source>Clear</source>

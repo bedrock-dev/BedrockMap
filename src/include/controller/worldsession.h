@@ -117,6 +117,9 @@ class WorldSession final : public WorkspaceSession {
     QFutureWatcher<CommitResult> save_watcher_;
     std::unordered_map<std::string, std::string> pending_global_modifies_;
     std::unique_ptr<bl::nbt::compound_tag> pending_level_dat_;
+    qulonglong save_deleted_chunks_{0};
+    qulonglong save_modified_chunks_{0};
+    qulonglong save_global_changes_{0};
     State state_{State::Idle};
     int progress_{0};
     bool index_loading_{false};

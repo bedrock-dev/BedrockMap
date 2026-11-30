@@ -11,6 +11,13 @@ namespace {
     /// deadline, coarse enough to stay off the CPU.
     constexpr int kExpiryCheckMs = 200;
     constexpr int kMaxEntriesLimit = 64;
+
+    void logNotification(NotificationLevel level, const QString& text, const QString& source, const QString& detail) {
+        if (level == NotificationLevel::Info) return;
+        const loguru::Verbosity verbosity = level == NotificationLevel::Error ? loguru::Verbosity_ERROR : loguru::Verbosity_WARNING;
+        VLOG_F(verbosity, "Notification: text=%s | source=%s | detail=%s", text.toUtf8().constData(), source.toUtf8().constData(),
+               detail.toUtf8().constData());
+    }
 }  // namespace
 
 NotificationCenter::NotificationCenter(QObject* parent) : QAbstractListModel(parent) {
@@ -76,14 +83,7 @@ void NotificationCenter::refreshRows() {
 
 void NotificationCenter::post(NotificationLevel level, const QString& text, const QString& source, const QString& detail) {
     if (text.isEmpty()) return;
-    const QByteArray textUtf8 = text.toUtf8();
-    const QByteArray sourceUtf8 = source.toUtf8();
-    const QByteArray detailUtf8 = detail.toUtf8();
-    if (level == NotificationLevel::Error)
-        LOG_F(ERROR, "Notification: text=%s | source=%s | detail=%s", textUtf8.constData(), sourceUtf8.constData(), detailUtf8.constData());
-    else if (level == NotificationLevel::Warning)
-        LOG_F(WARNING, "Notification: text=%s | source=%s | detail=%s", textUtf8.constData(), sourceUtf8.constData(),
-              detailUtf8.constData());
+    logNotification(level, text, source, detail);
     if (!entries_.isEmpty()) {
         auto& newest = entries_.last();
         if (newest.level == level && newest.text == text && newest.source == source) {

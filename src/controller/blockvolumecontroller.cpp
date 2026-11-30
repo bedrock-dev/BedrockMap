@@ -11,6 +11,36 @@
 #include "base/appcontext.h"
 #include "base/binaryclipboard.h"
 #include "io/documentio.h"
+#include "loguru/loguru.hpp"
+
+namespace {
+    QString structureExportLogFields(const StructureExportOptions& options) {
+        return QStringLiteral("entities=%1, newFormat=%2, air=%3, structureVoid=%4")
+            .arg(options.includeEntities)
+            .arg(options.useNewFormat)
+            .arg(options.includeAir)
+            .arg(options.includeStructureVoid);
+    }
+
+    void logChunkAreaEvent(loguru::Verbosity verbosity, const char* state, const ChunkArea& area, const QString& fields = {}) {
+        if (fields.isEmpty()) {
+            VLOG_F(verbosity, "3D view %s: chunks=(%d, %d)-(%d, %d), chunkCount=%lld, dimension=%d", state, area.minChunkX, area.minChunkZ,
+                   area.maxChunkX, area.maxChunkZ, static_cast<long long>(area.chunkCount()), area.dimension);
+            return;
+        }
+        VLOG_F(verbosity, "3D view %s: chunks=(%d, %d)-(%d, %d), chunkCount=%lld, dimension=%d, %s", state, area.minChunkX, area.minChunkZ,
+               area.maxChunkX, area.maxChunkZ, static_cast<long long>(area.chunkCount()), area.dimension, fields.toStdString().c_str());
+    }
+
+    void logBlockBoundsEvent(loguru::Verbosity verbosity, const char* state, const char* action, const bl::block_box& bounds,
+                             const QString& fields = {}) {
+        if (fields.isEmpty()) {
+            VLOG_F(verbosity, "3D %s %s: bounds=%s", action, state, bounds.to_string().c_str());
+            return;
+        }
+        VLOG_F(verbosity, "3D %s %s: bounds=%s, %s", action, state, bounds.to_string().c_str(), fields.toStdString().c_str());
+    }
+}  // namespace
 
 BlockVolumeController::BlockVolumeController(std::unique_ptr<BlockVolumeSource> source, AppContext& context, QObject* parent)
     : VoxelSceneController(parent), source_(std::move(source)), context_(context) {
@@ -95,8 +125,16 @@ void BlockVolumeController::openArea(int minChunkX, int minChunkZ, int maxChunkX
 }
 
 void BlockVolumeController::openArea(const ChunkArea& area) {
-    if (importPreviewActive()) return;
-    if (area.valid()) load(area);
+    if (importPreviewActive()) {
+        LOG_F(WARNING, "3D view open ignored: import preview is active");
+        return;
+    }
+    if (!area.valid()) {
+        LOG_F(WARNING, "3D view open ignored: invalid chunk area");
+        return;
+    }
+    logChunkAreaEvent(loguru::Verbosity_INFO, "open requested", area);
+    load(area);
 }
 
 void BlockVolumeController::clearPreview() {
@@ -147,12 +185,23 @@ void BlockVolumeController::applyLoad(const BlockVolumeLoadResult& result) {
     setLoadProgress(volume_ ? 100 : 0);
     emit statusChanged();
     emit voxelChanged();
-    if (!error_.isEmpty()) emit loadFailed(error_);
+    if (!error_.isEmpty()) {
+        if (blockVolumeEditingEnabled()) LOG_F(WARNING, "3D view load failed: error=%s", error_.toStdString().c_str());
+        emit loadFailed(error_);
+        return;
+    }
+    if (const auto* area = std::get_if<ChunkArea>(&request_)) {
+        const auto size = volume_ ? volume_->scene->modelSize : QVector3D{};
+        logChunkAreaEvent(loguru::Verbosity_INFO, "loaded", *area,
+                          QStringLiteral("size=(%1, %2, %3)").arg(size.x()).arg(size.y()).arg(size.z()));
+    }
 }
 
 bool BlockVolumeController::importStructure(const QUrl& url) {
     if (url.isEmpty()) return false;
-    return beginImport(url);
+    const bool started = beginImport(url);
+    if (started) LOG_F(INFO, "3D structure import requested: source=%s", url.toString(QUrl::FullyEncoded).toStdString().c_str());
+    return started;
 }
 
 bool BlockVolumeController::pasteStructure() {
@@ -162,7 +211,9 @@ bool BlockVolumeController::pasteStructure() {
         emit importFailed(tr("The clipboard does not contain a copied structure."));
         return false;
     }
-    return beginImport(raw);
+    const bool started = beginImport(raw);
+    if (started) LOG_F(INFO, "3D structure paste requested: payloadBytes=%lld", static_cast<long long>(raw.size()));
+    return started;
 }
 
 bool BlockVolumeController::beginImport(BlockVolumeRequest request) {
@@ -185,10 +236,13 @@ bool BlockVolumeController::beginImport(BlockVolumeRequest request) {
 
 void BlockVolumeController::applyImportLoad(const BlockVolumeLoadResult& result) {
     if (!result.valid() || !result.volume->structure) {
-        emit importFailed(!result.error.isEmpty() ? result.error : tr("Could not read the import structure."));
+        const QString message = !result.error.isEmpty() ? result.error : tr("Could not read the import structure.");
+        emit importFailed(message);
         return;
     }
     import_volume_ = result.volume;
+    const auto size = import_volume_->scene->modelSize;
+    LOG_F(INFO, "3D structure import preview loaded: size=(%g, %g, %g)", size.x(), size.y(), size.z());
     setLoadProgress(100);
     emit importPreviewChanged();
     emit overlayChanged();
@@ -211,29 +265,35 @@ bool BlockVolumeController::beginStructureExport(Operation operation, const QVec
 
 bool BlockVolumeController::copySelection(const QVector3D& minimum, const QVector3D& maximum, bool copyEntities, bool useNewFormat,
                                           bool includeAir, bool includeStructureVoid) {
-    return copySelection(
-        minimum, maximum,
-        StructureExportOptions{.includeEntities = copyEntities,
-                               .includeAir = includeAir,
-                               .includeStructureVoid = includeStructureVoid,
-                               .useNewFormat = useNewFormat});
+    return copySelection(minimum, maximum,
+                         StructureExportOptions{.includeEntities = copyEntities,
+                                                .includeAir = includeAir,
+                                                .includeStructureVoid = includeStructureVoid,
+                                                .useNewFormat = useNewFormat});
 }
 
 bool BlockVolumeController::copySelection(const QVector3D& minimum, const QVector3D& maximum, const StructureExportOptions& options) {
-    return beginStructureExport(
+    const auto bounds = selectionBounds(minimum, maximum);
+    if (!bounds) return false;
+    const QString fields = structureExportLogFields(options);
+    const bool started = beginStructureExport(
         Operation::Copying, minimum, maximum, options,
-        [this](QByteArray raw) -> std::function<void()> {
-            return [this, raw = std::move(raw)] {
+        [this, bounds = *bounds, fields](QByteArray raw) -> std::function<void()> {
+            return [this, raw = std::move(raw), bounds, fields] {
                 if (raw.isEmpty()) {
                     emit copyFailed(tr("Could not copy the selected blocks."));
                 } else if (!context_.binaryClipboard().write(BinaryClipboard::PayloadKind::Mcstructure, raw)) {
                     emit copyFailed(tr("The clipboard is not available."));
                 } else {
+                    logBlockBoundsEvent(loguru::Verbosity_INFO, "finished", "selection copy", bounds,
+                                        QStringLiteral("%1, payloadBytes=%2").arg(fields).arg(raw.size()));
                     emit copyFinished();
                 }
             };
         },
         [this](const QString&) { emit copyFailed(tr("Could not copy the selected blocks.")); });
+    if (started) logBlockBoundsEvent(loguru::Verbosity_INFO, "started", "selection copy", *bounds, fields);
+    return started;
 }
 
 bool BlockVolumeController::commitImport(const QVector3D& minimum, const QVector3D& maximum, bool importEntities,
@@ -253,6 +313,14 @@ bool BlockVolumeController::commitImport(const QVector3D& minimum, const QVector
                                {qRound(maximum.x()), qRound(maximum.y()), qRound(maximum.z())}};
     if (!bounds.is_valid()) return false;
 
+    const auto import_size = import_volume_->scene->modelSize;
+    logBlockBoundsEvent(loguru::Verbosity_INFO, "started", "structure import", bounds,
+                        QStringLiteral("size=(%1, %2, %3), entities=%4, replaceNonAir=%5")
+                            .arg(import_size.x())
+                            .arg(import_size.y())
+                            .arg(import_size.z())
+                            .arg(options.includeEntities)
+                            .arg(options.replaceNonAirBlocks));
     auto* source = source_.get();
     const auto finish = [this](const BlockVolumeMutationResult& result) {
         applyMutation(result, tr("Could not import the structure."), true);
@@ -274,6 +342,7 @@ void BlockVolumeController::cancelImport() {
 bool BlockVolumeController::deleteBlockVolumeAsync(const QVector3D& minimum, const QVector3D& maximum, bool deleteEntities) {
     const auto bounds = selectionBounds(minimum, maximum);
     if (!blockVolumeEditingEnabled() || busy() || !bounds) return false;
+    logBlockBoundsEvent(loguru::Verbosity_INFO, "started", "block delete", *bounds, QStringLiteral("entities=%1").arg(deleteEntities));
     auto* source = source_.get();
     const auto finish = [this](const BlockVolumeMutationResult& result) {
         applyMutation(result, tr("Could not delete the selected blocks."), false);
@@ -296,6 +365,10 @@ void BlockVolumeController::applyMutation(const BlockVolumeMutationResult& resul
             emit deleteFailed(message);
         return;
     }
+    const QRect bounds = result.region.boundingRect();
+    LOG_F(INFO, "3D mutation finished: operation=%s, dimension=%d, rects=%lld, bounds=(%d, %d)-(%d, %d), success=1",
+          import ? "import" : "delete", result.dimension, static_cast<long long>(result.region.rectCount()), bounds.left(), bounds.top(),
+          bounds.right(), bounds.bottom());
     if (import) {
         import_volume_.reset();
         emit importPreviewChanged();
@@ -309,33 +382,42 @@ void BlockVolumeController::applyMutation(const BlockVolumeMutationResult& resul
 
 bool BlockVolumeController::exportMcstructure(const QUrl& url, const QVector3D& minimum, const QVector3D& maximum, bool exportEntities,
                                               bool useNewFormat, bool includeAir, bool includeStructureVoid) {
-    return exportMcstructure(
-        url, minimum, maximum,
-        StructureExportOptions{.includeEntities = exportEntities,
-                               .includeAir = includeAir,
-                               .includeStructureVoid = includeStructureVoid,
-                               .useNewFormat = useNewFormat});
+    return exportMcstructure(url, minimum, maximum,
+                             StructureExportOptions{.includeEntities = exportEntities,
+                                                    .includeAir = includeAir,
+                                                    .includeStructureVoid = includeStructureVoid,
+                                                    .useNewFormat = useNewFormat});
 }
 
 bool BlockVolumeController::exportMcstructure(const QUrl& url, const QVector3D& minimum, const QVector3D& maximum,
                                               const StructureExportOptions& options) {
     if (url.isEmpty()) return false;
+    const auto bounds = selectionBounds(minimum, maximum);
+    if (!bounds) return false;
     const QUrl output = withDefaultSuffix(url, QStringLiteral("mcstructure"));
-    return beginStructureExport(
+    const QString output_text = output.toString(QUrl::FullyEncoded);
+    const QString fields = QStringLiteral("output=%1, %2").arg(output_text, structureExportLogFields(options));
+    const bool started = beginStructureExport(
         Operation::Exporting, minimum, maximum, options,
-        [this, output](QByteArray raw) -> std::function<void()> {
+        [this, output, bounds = *bounds, fields](QByteArray raw) -> std::function<void()> {
             QString error;
             if (raw.isEmpty()) {
                 error = tr("Could not generate the structure data.");
             } else if (const QString write_error = io::DocumentIo::writeBytes(output, raw); !write_error.isEmpty()) {
                 error = tr("Could not export the structure: %1").arg(write_error);
             }
+            if (error.isEmpty())
+                logBlockBoundsEvent(loguru::Verbosity_INFO, "finished", "mcstructure export", bounds,
+                                    QStringLiteral("%1, payloadBytes=%2").arg(fields).arg(raw.size()));
             return [this, output, error] { emit exportFinished(output, error); };
         },
         [this, output](const QString& detail) {
-            emit exportFinished(output, detail.isEmpty() ? tr("Could not generate the structure data.")
-                                                         : tr("Could not export the structure: %1").arg(detail));
+            const QString error =
+                detail.isEmpty() ? tr("Could not generate the structure data.") : tr("Could not export the structure: %1").arg(detail);
+            emit exportFinished(output, error);
         });
+    if (started) logBlockBoundsEvent(loguru::Verbosity_INFO, "started", "mcstructure export", *bounds, fields);
+    return started;
 }
 
 bool BlockVolumeController::exportGlb(const QUrl& url, const QVector3D& minimum, const QVector3D& maximum, bool compressMesh) {
@@ -343,18 +425,22 @@ bool BlockVolumeController::exportGlb(const QUrl& url, const QVector3D& minimum,
     const auto scene = voxelScene();
     if (url.isEmpty() || busy() || !hasVoxelModel() || !bounds) return false;
     const QUrl output = withDefaultSuffix(url, QStringLiteral("glb"));
+    const QString fields = QStringLiteral("output=%1, compressMesh=%2").arg(output.toString(QUrl::FullyEncoded)).arg(compressMesh);
+    logBlockBoundsEvent(loguru::Verbosity_INFO, "started", "GLB export", *bounds, fields);
     // Capture the immutable preview, so navigating or closing the session cannot
     // invalidate an export or make it read a different version of the world.
     run(
         Operation::Exporting,
-        [this, scene, bounds = *bounds, output, compressMesh]() -> std::function<void()> {
+        [this, scene, bounds = *bounds, output, compressMesh, fields]() -> std::function<void()> {
             QString error;
             const auto mesh = VoxelMeshBuffers::fromGrid(scene->voxels, bounds);
             if (!mesh.exportGlb(output, compressMesh, &error) && error.isEmpty()) error = tr("Could not export GLB.");
+            if (error.isEmpty()) logBlockBoundsEvent(loguru::Verbosity_INFO, "finished", "GLB export", bounds, fields);
             return [this, output, error] { emit exportFinished(output, error); };
         },
         [this, output](const QString& detail) {
-            emit exportFinished(output, detail.isEmpty() ? tr("Could not export GLB.") : tr("Could not export GLB: %1").arg(detail));
+            const QString error = detail.isEmpty() ? tr("Could not export GLB.") : tr("Could not export GLB: %1").arg(detail);
+            emit exportFinished(output, error);
         });
     return true;
 }

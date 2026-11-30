@@ -22,6 +22,7 @@
 #include "color.h"
 #include "io/documentio.h"
 #include "loader/asynclevelloader.h"
+#include "loguru/loguru.hpp"
 #include "nbt.h"
 #include "palette.h"
 #include "raw_chunk.h"
@@ -118,6 +119,19 @@ namespace {
                 return ChunkEditorController::tr("Unknown");
         }
         return ChunkEditorController::tr("Unknown");
+    }
+
+    void logHsaAreaEvent(loguru::Verbosity verbosity, const char* state, int chunkX, int chunkZ, int dimension, int index,
+                         const ChunkHsaAreaSnapshot& area, const QString& fields = {}) {
+        const QString type_name = hsaTypeName(static_cast<bl::HSAType>(area.type));
+        const bl::block_box bounds{{area.minX, area.minY, area.minZ}, {area.maxX, area.maxY, area.maxZ}};
+        if (fields.isEmpty()) {
+            VLOG_F(verbosity, "Chunk HSA %s: chunk=(%d, %d), dimension=%d, index=%d, type=%d (%s), bounds=%s", state, chunkX, chunkZ,
+                   dimension, index, area.type, type_name.toStdString().c_str(), bounds.to_string().c_str());
+            return;
+        }
+        VLOG_F(verbosity, "Chunk HSA %s: chunk=(%d, %d), dimension=%d, index=%d, type=%d (%s), bounds=%s, %s", state, chunkX, chunkZ,
+               dimension, index, area.type, type_name.toStdString().c_str(), bounds.to_string().c_str(), fields.toStdString().c_str());
     }
 
     QColor hsaTypeColor(bl::HSAType type) {
@@ -304,6 +318,7 @@ void ChunkEditorController::setLoader(AsyncLevelLoader* loader) {
 
 void ChunkEditorController::openChunk(int chunkX, int chunkZ, int dimension) {
     if (!loader_ || !loader_->isOpen()) return;
+    LOG_F(INFO, "Chunk view requested: chunk=(%d, %d), dimension=%d", chunkX, chunkZ, dimension);
     if (watcher_.isRunning()) {
         ++request_generation_;
         pending_open_ = [this, chunkX, chunkZ, dimension] { openChunk(chunkX, chunkZ, dimension); };
@@ -342,6 +357,8 @@ void ChunkEditorController::openChunk(int chunkX, int chunkZ, int dimension) {
 }
 
 void ChunkEditorController::clear() {
+    if (has_chunk_ || dirty() || loading())
+        LOG_F(INFO, "Chunk editor cleared: chunk=(%d, %d), dimension=%d, dirty=%d", chunk_x_, chunk_z_, dimension_, dirty());
     ++request_generation_;
     pending_open_ = {};
     setLoading(false);
@@ -473,6 +490,8 @@ QVariantList ChunkEditorController::hsaTypes() const {
 int ChunkEditorController::addHsa(int type, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
     if (!has_chunk_ || !supportedHsaType(static_cast<bl::HSAType>(type)) || minX > maxX || minY > maxY || minZ > maxZ) return -1;
     hsa_areas_.push_back(ChunkHsaAreaSnapshot{type, minX, minY, minZ, maxX, maxY, maxZ});
+    logHsaAreaEvent(loguru::Verbosity_INFO, "added", chunk_x_, chunk_z_, dimension_, static_cast<int>(hsa_areas_.size()) - 1,
+                    hsa_areas_.back());
     hsa_dirty_ = true;
     emit hsaChanged();
     emit dirtyChanged();
@@ -484,6 +503,11 @@ bool ChunkEditorController::setHsaBounds(int index, int minX, int minY, int minZ
     auto& area = hsa_areas_[static_cast<size_t>(index)];
     if (area.minX == minX && area.minY == minY && area.minZ == minZ && area.maxX == maxX && area.maxY == maxY && area.maxZ == maxZ)
         return true;
+    const auto updated = ChunkHsaAreaSnapshot{area.type, minX, minY, minZ, maxX, maxY, maxZ};
+    logHsaAreaEvent(
+        loguru::Verbosity_INFO, "bounds changed", chunk_x_, chunk_z_, dimension_, index, updated,
+        QStringLiteral("oldBounds=%1")
+            .arg(QString::fromStdString(bl::block_box{{area.minX, area.minY, area.minZ}, {area.maxX, area.maxY, area.maxZ}}.to_string())));
     area.minX = minX;
     area.minY = minY;
     area.minZ = minZ;
@@ -501,6 +525,9 @@ bool ChunkEditorController::setHsaType(int index, int type) {
     if (!supportedHsaType(static_cast<bl::HSAType>(type))) return false;
     auto& area = hsa_areas_[static_cast<size_t>(index)];
     if (area.type == type) return true;
+    const auto updated = ChunkHsaAreaSnapshot{type, area.minX, area.minY, area.minZ, area.maxX, area.maxY, area.maxZ};
+    logHsaAreaEvent(loguru::Verbosity_INFO, "type changed", chunk_x_, chunk_z_, dimension_, index, updated,
+                    QStringLiteral("oldType=%1").arg(area.type));
     area.type = type;
     hsa_dirty_ = true;
     emit hsaChanged();
@@ -510,6 +537,8 @@ bool ChunkEditorController::setHsaType(int index, int type) {
 
 bool ChunkEditorController::removeHsa(int index) {
     if (!has_chunk_ || index < 0 || index >= static_cast<int>(hsa_areas_.size())) return false;
+    const auto area = hsa_areas_[static_cast<size_t>(index)];
+    logHsaAreaEvent(loguru::Verbosity_INFO, "removed", chunk_x_, chunk_z_, dimension_, index, area);
     hsa_areas_.erase(hsa_areas_.begin() + index);
     hsa_dirty_ = true;
     emit hsaChanged();
@@ -551,10 +580,25 @@ bool ChunkEditorController::exportStatistic(int index, const QUrl& url) const {
 
 bool ChunkEditorController::saveToCache() {
     if (!dirty()) return true;
-    if (!loader_ || !loader_->isOpen() || !has_chunk_) return false;
+    if (!loader_ || !loader_->isOpen() || !has_chunk_) {
+        error_message_ = tr("The world is not open.");
+        emit statusChanged();
+        return false;
+    }
+
+    LOG_F(INFO,
+          "Chunk cache save started: chunk=(%d, %d), dimension=%d, hsaDirty=%d, hsaCount=%llu, entitiesDirty=%d, "
+          "entityCount=%d, blockEntitiesDirty=%d, blockEntityCount=%d, pendingTicksDirty=%d, pendingTickCount=%d",
+          chunk_x_, chunk_z_, dimension_, hsa_dirty_, static_cast<unsigned long long>(hsa_areas_.size()), entities_document_.dirty(),
+          entities_document_.rootCount(), block_entities_document_.dirty(), block_entities_document_.rootCount(),
+          pending_ticks_document_.dirty(), pending_ticks_document_.rootCount());
 
     auto raw = loader_->getRawChunk(bl::chunk_pos(chunk_x_, chunk_z_, dimension_));
-    if (!raw) return false;
+    if (!raw) {
+        error_message_ = tr("No chunk data was found at this position.");
+        emit statusChanged();
+        return false;
+    }
 
     const auto documentPayload = [](const NbtDocumentController& document) {
         std::string payload;
@@ -587,20 +631,31 @@ bool ChunkEditorController::saveToCache() {
         for (int index = 0; index < entities_document_.rootCount(); ++index) {
             auto root = entities_document_.itemCopy(index);
             auto entity = std::make_unique<bl::actor>();
-            if (!root || !entity->load_from_nbt(root.get())) return false;
+            if (!root || !entity->load_from_nbt(root.get())) {
+                error_message_ = tr("An entity could not be written to the chunk.");
+                emit statusChanged();
+                return false;
+            }
             actors.push_back(entity.get());
             actor_storage.push_back(std::move(entity));
         }
         raw->set_entities(actors);
     }
 
-    if (!loader_->putRawChunk(*raw)) return false;
+    if (!loader_->putRawChunk(*raw)) {
+        error_message_ = tr("The chunk could not be written to the world.");
+        emit statusChanged();
+        return false;
+    }
+    error_message_.clear();
+    emit statusChanged();
     hsa_dirty_ = false;
     entities_document_.markPersisted();
     block_entities_document_.markPersisted();
     pending_ticks_document_.markPersisted();
     emit dirtyChanged();
     emit chunkSavedToCache(chunk_x_, chunk_z_, dimension_);
+    LOG_F(INFO, "Chunk cache save finished: chunk=(%d, %d), dimension=%d, success=1", chunk_x_, chunk_z_, dimension_);
     return true;
 }
 
@@ -648,6 +703,22 @@ void ChunkEditorController::finishLoad() {
     emit dirtyChanged();
     emit statusChanged();
     emit voxelChanged();
+    if (!snapshot->ok) {
+        LOG_F(WARNING, "Chunk view load failed: chunk=(%d, %d), dimension=%d, error=%s", snapshot->chunkX, snapshot->chunkZ,
+              snapshot->dimension, snapshot->error.toStdString().c_str());
+        return;
+    }
+    const auto terrain_min_y = snapshot->terrain ? snapshot->terrain->minY : 0;
+    const auto terrain_max_y = snapshot->terrain ? snapshot->terrain->maxY : -1;
+    const auto terrain_layers = snapshot->terrain ? snapshot->terrain->layers.size() : 0;
+    const auto model_size = snapshot->voxelScene ? snapshot->voxelScene->modelSize : QVector3D{};
+    LOG_F(INFO,
+          "Chunk view loaded: chunk=(%d, %d), dimension=%d, yRange=%s, entities=%llu, blockEntities=%llu, pendingTicks=%llu, "
+          "terrainY=(%d, %d), terrainLayers=%llu, voxel=%d, voxelSize=(%g, %g, %g)",
+          snapshot->chunkX, snapshot->chunkZ, snapshot->dimension, snapshot->yRange.toStdString().c_str(),
+          static_cast<unsigned long long>(snapshot->entities.size()), static_cast<unsigned long long>(snapshot->blockEntities.size()),
+          static_cast<unsigned long long>(snapshot->pendingTicks.size()), terrain_min_y, terrain_max_y,
+          static_cast<unsigned long long>(terrain_layers), snapshot->voxelScene != nullptr, model_size.x(), model_size.y(), model_size.z());
 }
 
 void ChunkEditorController::setLoading(bool loading) {

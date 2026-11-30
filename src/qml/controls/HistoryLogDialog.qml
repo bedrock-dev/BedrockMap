@@ -5,10 +5,15 @@ import QtQuick.Layouts
 
 AppDialog {
     id: root
+    property int selectedHistoryIndex: -1
+
     title: qsTr("View historical log")
     preferredWidth: Theme.ui(360)
     preferredHeight: Theme.ui(420)
-    onOpened: App.logs.refreshHistoricalLogs()
+    onOpened: {
+        selectedHistoryIndex = -1
+        App.logs.refreshHistoricalLogs()
+    }
 
     contentItem: ColumnLayout {
         spacing: Theme.gapMedium
@@ -37,14 +42,8 @@ AppDialog {
 
                     width: ListView.view.width
                     height: 32
-                    highlighted: ListView.isCurrentItem
-                    onClicked: {
-                        ListView.view.currentIndex = index
-                        if (App.logs.openHistoricalLog(index))
-                            root.close()
-                        else
-                            AppErrorReporter.report(qsTr("Could not open historical log"), App.logs)
-                    }
+                    highlighted: root.selectedHistoryIndex === index
+                    onClicked: root.selectedHistoryIndex = index
 
                     background: Rectangle {
                         radius: Theme.radiusSmall
@@ -78,6 +77,13 @@ AppDialog {
 
         RowLayout {
             Layout.fillWidth: true
+            spacing: Theme.gapMedium
+            AppButton {
+                text: qsTr("Clear")
+                danger: true
+                enabled: App.logs.historicalLogs.length > 0
+                onClicked: clearLogsDialog.open()
+            }
             Item {
                 Layout.fillWidth: true
             }
@@ -86,9 +92,15 @@ AppDialog {
                 onClicked: root.close()
             }
             AppButton {
-                text: qsTr("Clear")
-                danger: true
-                onClicked: clearLogsDialog.open()
+                text: qsTr("OK")
+                primary: true
+                enabled: root.selectedHistoryIndex >= 0
+                onClicked: {
+                    if (App.logs.openHistoricalLog(root.selectedHistoryIndex))
+                        root.close()
+                    else
+                        AppErrorReporter.report(qsTr("Could not open historical log"), App.logs)
+                }
             }
         }
     }
@@ -100,8 +112,8 @@ AppDialog {
         confirmText: qsTr("Clear")
         danger: true
         onConfirmed: {
-            root.close()
             App.logs.clearHistoricalLogs()
+            root.selectedHistoryIndex = -1
             if (App.logs.error.length > 0)
                 AppErrorReporter.report(qsTr("Clear failed"), App.logs)
         }
