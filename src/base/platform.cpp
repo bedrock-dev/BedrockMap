@@ -184,6 +184,20 @@ namespace platform {
 
     bool isContentUri(const QUrl& url) { return url.scheme() == QStringLiteral("content"); }
 
+    QString androidDeviceInfo() {
+#if defined(Q_OS_ANDROID)
+        const auto context = QNativeInterface::QAndroidApplication::context();
+        if (!context.isValid()) return {};
+        const auto result = QJniObject::callStaticObjectMethod("io/github/hhhxiao/bedrockmap/DeviceInfo", "describe",
+                                                               "(Landroid/content/Context;)Ljava/lang/String;", context.object());
+        QJniEnvironment env;
+        if (env.checkAndClearExceptions() || !result.isValid()) return {};
+        return result.toString();
+#else
+        return {};
+#endif
+    }
+
     bool revealInFileManager(const QString& path) {
         const QFileInfo info(path);
         const QString target = info.isDir() ? info.absoluteFilePath() : info.absolutePath();

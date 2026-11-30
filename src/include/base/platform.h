@@ -23,6 +23,9 @@ namespace platform {
     /// Current resident memory (RSS/working set) in MiB; 0 if unavailable.
     double memoryUsageMiB();
 
+    /// Android device and platform summary for startup diagnostics; empty elsewhere.
+    [[nodiscard]] QString androidDeviceInfo();
+
     /// True when shared storage can be read directly. Android requires the
     /// "all files access" special permission on API 30+; other platforms have
     /// no equivalent restriction.
