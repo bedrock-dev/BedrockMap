@@ -42,7 +42,6 @@ class AppController final : public QObject {
     Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY checkingForUpdatesChanged)
     Q_PROPERTY(bool allFilesPermission READ allFilesPermission NOTIFY permissionsChanged)
     Q_PROPERTY(QString shizukuPermission READ shizukuPermission NOTIFY permissionsChanged)
-    Q_PROPERTY(QString rootPermission READ rootPermission NOTIFY permissionsChanged)
 
    public:
     explicit AppController(std::unique_ptr<LogModel> logs, AppContext& context, QObject* parent = nullptr);
@@ -71,8 +70,6 @@ class AppController final : public QObject {
     Q_INVOKABLE void requestAllFilesPermission();
     [[nodiscard]] QString shizukuPermission() const;
     Q_INVOKABLE void requestShizukuPermission();
-    [[nodiscard]] QString rootPermission() const;
-    Q_INVOKABLE void requestRootPermission();
     Q_INVOKABLE void refreshPermissions();
 
     void setCurrentPage(int page);
@@ -120,6 +117,7 @@ class AppController final : public QObject {
     void exportingWorldChanged();
     void checkingForUpdatesChanged();
     void permissionsChanged();
+    /// A picked folder cannot be opened in place but can be copied through SAF.
     void worldCopyRequested(const QUrl& url);
     void sessionCloseRequested(QObject* session, int index);
     void sessionAboutToClose(QObject* session);

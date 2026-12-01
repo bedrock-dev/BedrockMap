@@ -1,5 +1,5 @@
-#ifndef BEDROCKMAP_WORLDENV_H
-#define BEDROCKMAP_WORLDENV_H
+#ifndef BEDROCKMAP_IO_LOCALENV_H
+#define BEDROCKMAP_IO_LOCALENV_H
 
 #include <leveldb/env.h>
 
@@ -11,13 +11,21 @@
 #include <vector>
 #endif
 
-namespace platform {
-    /// Native LevelDB Env for local worlds. It translates UTF-8 paths on Windows
-    /// and records write failures on every platform.
-    class WorldEnv final : public leveldb::EnvWrapper {
+namespace io {
+    /// LevelDB Env used for one world directory. Implementations record whether
+    /// a failure was caused by missing write access to the world files.
+    class WorldFileEnv : public leveldb::EnvWrapper {
        public:
-        WorldEnv();
-        [[nodiscard]] bool writeAccessDenied() const { return write_access_denied_.load(); }
+        using EnvWrapper::EnvWrapper;
+        [[nodiscard]] virtual bool writeAccessDenied() const = 0;
+    };
+
+    /// Native LevelDB Env for directly accessible worlds. It translates UTF-8
+    /// paths on Windows and records write failures on every platform.
+    class LocalEnv final : public WorldFileEnv {
+       public:
+        LocalEnv();
+        [[nodiscard]] bool writeAccessDenied() const override { return write_access_denied_.load(); }
 
         leveldb::Status NewWritableFile(const std::string& path, leveldb::WritableFile** result) override;
         leveldb::Status NewAppendableFile(const std::string& path, leveldb::WritableFile** result) override;
@@ -40,6 +48,6 @@ namespace platform {
         leveldb::Status checkLocalWrite(const std::string& path, const leveldb::Status& status);
         std::atomic_bool write_access_denied_{false};
     };
-}  // namespace platform
+}  // namespace io
 
-#endif  // BEDROCKMAP_WORLDENV_H
+#endif  // BEDROCKMAP_IO_LOCALENV_H

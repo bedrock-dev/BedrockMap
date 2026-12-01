@@ -24,10 +24,6 @@ class LevelOperator {
     /// an empty string on success. The caller must first ensure it is closed.
     [[nodiscard]] static QString deleteInternalWorld(const QString& path);
 
-    /// Resolves a content URI to an accessible world or an existing internal copy.
-    /// Returns empty when the user must confirm importing a copy first.
-    [[nodiscard]] static QString resolveContentWorldFolder(const QUrl& source);
-
     /// Checks for a readable, parseable level.dat and the db directory through the VFS.
     /// Does not open LevelDB or traverse the world's files.
     [[nodiscard]] static bool isCompleteWorld(const QString& path);
@@ -35,7 +31,7 @@ class LevelOperator {
     /// Validates a world directory and parses level.dat through the VFS.
     [[nodiscard]] static bool loadLevelDat(const QString& path, bl::level_dat& dat);
 
-    /// Copies to a temporary directory, validates it, then publishes to target.
+    /// Copies a SAF tree to a temporary directory, validates it, then publishes to target.
     /// Call on a worker with a target from targetForSource(); existing targets
     /// are never replaced. Returns an empty string on success or an error.
     [[nodiscard]] static QString copyToInternal(const QUrl& source, const QString& target);

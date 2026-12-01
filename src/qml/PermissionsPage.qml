@@ -67,33 +67,6 @@ Item {
                 requestEnabled: App.shizukuPermission === "NotGranted" || App.shizukuPermission === "Error"
                 onRequestAccess: App.requestShizukuPermission()
             }
-            PermissionEntry {
-                title: qsTr("Root access")
-                detail: qsTr(
-                            "Tap the button to request access through your root manager. The authorized connection is reused for world scanning.")
-                status: {
-                    switch (App.rootPermission) {
-                    case "Granted":
-                        return qsTr("Granted")
-                    case "Requesting":
-                        return qsTr("Waiting for authorization…")
-                    case "Denied":
-                        return qsTr("Denied")
-                    case "Unavailable":
-                        return qsTr("Root unavailable")
-                    case "Timeout":
-                        return qsTr("Request timed out")
-                    case "Error":
-                        return qsTr("Request failed")
-                    default:
-                        return qsTr("Not checked")
-                    }
-                }
-                granted: App.rootPermission === "Granted"
-                requestEnabled: App.rootPermission !== "Requesting"
-                actionText: App.rootPermission === "Granted" ? qsTr("Check again") : qsTr("Request access")
-                onRequestAccess: App.requestRootPermission()
-            }
             AppCard {
                 Layout.fillWidth: true
                 implicitHeight: permissionHelp.implicitHeight + Theme.gapLarge * 2
@@ -115,7 +88,6 @@ Item {
                     Repeater {
                         model: [qsTr("All files access: lets the app scan, read and save worlds in shared storage."),
                             qsTr("Shizuku: provides access to additional world directories through the Shizuku service, depending on Android restrictions and how the service is running."),
-                            qsTr("Root: lets the app read and save worlds in protected directories on rooted devices."),
                             qsTr("All of these permissions are optional. You can use the app normally without granting them: import worlds or files for editing, then export the results.")]
                         delegate: Label {
                             required property string modelData

@@ -1,10 +1,12 @@
 #include "io/androidcontentio.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QFileInfo>
 
 #include "base/platform.h"
+#include "io/vfs.h"
 
 #if defined(Q_OS_ANDROID)
 #include <unistd.h>
@@ -92,7 +94,7 @@ namespace io::detail {
 
     QString resolveContentTreePath(const QUrl& url) {
 #if defined(Q_OS_ANDROID)
-        if (!platform::isContentUri(url) || !platform::hasAllFilesPermission()) return {};
+        if (!platform::isContentUri(url)) return {};
         const auto context = QNativeInterface::QAndroidApplication::context();
         const auto source = QJniObject::fromString(url.toString(QUrl::FullyEncoded));
         const auto result = QJniObject::callStaticObjectMethod("io/github/hhhxiao/bedrockmap/SafTreeIo", "resolveTreePath",
@@ -100,7 +102,17 @@ namespace io::detail {
                                                                context.object(), source.object<jstring>());
         QJniEnvironment env;
         if (env.checkAndClearExceptions() || !result.isValid()) return {};
-        return result.toString();
+        const QString path = result.toString();
+        if (path.isEmpty()) return {};
+        // Privileged paths are checked by the VFS or LevelDB Env on a worker
+        // thread; this may run on the GUI thread, where the service is unavailable.
+        if (isPrivilegedPath(path)) return path;
+        const char* rejected = !platform::hasAllFilesPermission() ? "no all files access"
+                               : !QFileInfo(path).isDir()         ? "not a directory"
+                                                                  : nullptr;
+        if (!rejected) return path;
+        qInfo().noquote() << "[Files] Tree path rejected: path=" << path << "reason=" << rejected;
+        return {};
 #else
         Q_UNUSED(url);
         return {};

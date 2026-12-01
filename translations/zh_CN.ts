@@ -111,6 +111,10 @@
 %1</translation>
     </message>
     <message>
+        <source>This location requires Shizuku access.</source>
+        <translation>此位置需要 Shizuku 权限。</translation>
+    </message>
+    <message>
         <source>The export destination is not a folder.</source>
         <translation>导出目标不是文件夹。</translation>
     </message>
@@ -1035,10 +1039,6 @@
         <translation>重置</translation>
     </message>
     <message>
-        <source>Copy and open</source>
-        <translation>复制并打开</translation>
-    </message>
-    <message>
         <source>That drop is not a Bedrock world folder, mcworld archive or mcstructure file.</source>
         <translation>拖入的内容不是基岩版世界文件夹、mcworld 压缩包或 mcstructure 文件。</translation>
     </message>
@@ -1061,6 +1061,10 @@
     <message>
         <source>This world cannot be edited in place with the current access permissions. Copy it to internal storage and open the copy? Changes will be saved only to the internal copy. Close Minecraft before copying.</source>
         <translation>当前权限不足以原地编辑此世界。是否复制到软件内部并打开副本？修改仅保存在内部副本中。复制前请先关闭 Minecraft。</translation>
+    </message>
+    <message>
+        <source>Copy and open</source>
+        <translation>复制并打开</translation>
     </message>
     <message>
         <source>Settings saved. All settings except language and font will take effect after restarting the application.</source>
@@ -2024,14 +2028,6 @@
         <translation>服务未连接</translation>
     </message>
     <message>
-        <source>Tap the button to request access through your root manager. The authorized connection is reused for world scanning.</source>
-        <translation>点击按钮通过 root 管理器申请权限。已授权的连接将复用于世界扫描。</translation>
-    </message>
-    <message>
-        <source>Check again</source>
-        <translation>重新检查</translation>
-    </message>
-    <message>
         <source>What are these permissions for?</source>
         <translation>权限用途说明</translation>
     </message>
@@ -2044,28 +2040,8 @@
         <translation>Shizuku：通过 Shizuku 服务访问更多存档目录，实际可访问范围取决于 Android 系统限制和服务的运行方式。</translation>
     </message>
     <message>
-        <source>Root: lets the app read and save worlds in protected directories on rooted devices.</source>
-        <translation>Root：用于在已获取 Root 权限的设备上读取和保存受保护目录中的存档。</translation>
-    </message>
-    <message>
         <source>All of these permissions are optional. You can use the app normally without granting them: import worlds or files for editing, then export the results.</source>
         <translation>以上权限均为可选，不申请也能正常使用。你仍然可以通过导入存档或文件进行编辑，再通过导出保存处理结果。</translation>
-    </message>
-    <message>
-        <source>Root access</source>
-        <translation>Root 权限</translation>
-    </message>
-    <message>
-        <source>Root unavailable</source>
-        <translation>Root 不可用</translation>
-    </message>
-    <message>
-        <source>Request timed out</source>
-        <translation>申请超时</translation>
-    </message>
-    <message>
-        <source>Not checked</source>
-        <translation>未检查</translation>
     </message>
     <message>
         <source>Request access</source>
@@ -2159,6 +2135,10 @@
     <message>
         <source>Could not open %1: the world directory is not writable.</source>
         <translation>无法打开 %1：世界目录不可写。</translation>
+    </message>
+    <message>
+        <source>Could not open %1: this location requires Shizuku access.</source>
+        <translation>无法打开 %1：此位置需要 Shizuku 权限。</translation>
     </message>
     <message>
         <source>Could not open %1: the world database is locked by another program or unreadable.</source>

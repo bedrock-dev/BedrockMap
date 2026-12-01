@@ -46,7 +46,10 @@ public final class SafTreeIo {
                     && !canonicalPath.startsWith(canonicalRoot + File.separator)) {
                 return "";
             }
-            return resolved.isDirectory() ? canonicalPath : "";
+            // Only map the URI here. Native code decides how the path is reached:
+            // Android/data on API 30+ is invisible to this app but may be
+            // reachable through Shizuku.
+            return canonicalPath;
         } catch (Exception exception) {
             return "";
         }

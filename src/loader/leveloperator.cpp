@@ -26,8 +26,8 @@
 #endif
 
 #include "base/platform.h"
-#include "base/worldenv.h"
 #include "io/documentio.h"
+#include "io/worldenvrouter.h"
 #include "level_dat.h"
 
 namespace {
@@ -255,6 +255,35 @@ namespace {
         }
         return {};
     }
+
+    /// Holds a world's LevelDB lock through the Env that matches its location.
+    class WorldDatabaseLock {
+       public:
+        explicit WorldDatabaseLock(const QString& world) : env_(io::makeWorldEnv(world)) {
+            if (!env_) {
+                error_ = QCoreApplication::translate("AppController", "This location requires Shizuku access.");
+                return;
+            }
+            const auto status = env_->LockFile(world.toStdString() + "/db/LOCK", &lock_);
+            if (!status.ok())
+                error_ = QCoreApplication::translate("AppController",
+                                                     "Close Minecraft and other programs using this world before exporting.\n%1")
+                             .arg(QString::fromStdString(status.ToString()));
+        }
+        ~WorldDatabaseLock() {
+            if (lock_) static_cast<void>(env_->UnlockFile(lock_));
+        }
+        WorldDatabaseLock(const WorldDatabaseLock&) = delete;
+        WorldDatabaseLock& operator=(const WorldDatabaseLock&) = delete;
+
+        [[nodiscard]] bool ok() const { return error_.isEmpty(); }
+        [[nodiscard]] const QString& error() const { return error_; }
+
+       private:
+        std::shared_ptr<io::WorldFileEnv> env_;
+        leveldb::FileLock* lock_{nullptr};
+        QString error_;
+    };
 }  // namespace
 
 QString LevelOperator::targetForSource(const QString& source, const QString& display_name) {
@@ -274,14 +303,6 @@ QString LevelOperator::deleteInternalWorld(const QString& path) {
     if (const QString error = io::DocumentIo::remove(fileUrl(target), true); !error.isEmpty())
         return QCoreApplication::translate("AppController", "Could not delete the world completely. Some files may remain.");
     return {};
-}
-
-QString LevelOperator::resolveContentWorldFolder(const QUrl& source) {
-    const QString resolved = io::DocumentIo::resolveNativeDirectory(source);
-    if (!resolved.isEmpty() && isCompleteWorld(resolved)) return resolved;
-    // Reuse an existing internal copy when direct access is unavailable.
-    const QString target = targetForSource(io::DocumentIo::identifier(source), io::DocumentIo::displayName(source));
-    return !target.isEmpty() && isCompleteWorld(target) ? target : QString{};
 }
 
 bool LevelOperator::isCompleteWorld(const QString& path) {
@@ -316,13 +337,8 @@ QString LevelOperator::copyToInternal(const QUrl& source, const QString& target)
         if (!published) removeIfExists(staging_url, true);
     });
 
-    if (!source.isLocalFile()) {
-        const QString error = io::DocumentIo::copyDirectory(source, staging_url);
-        if (!error.isEmpty()) return error;
-    } else {
-        const QString error = copyWorldDirectory(source.toLocalFile(), staging_path);
-        if (!error.isEmpty()) return error;
-    }
+    // Only folders picked through SAF are copied; local worlds open in place.
+    if (const QString error = io::DocumentIo::copyDirectory(source, staging_url); !error.isEmpty()) return error;
     removeDatabaseTransientFiles(staging_path);
 
     if (!isCompleteWorld(staging_path)) {
@@ -446,23 +462,10 @@ QString LevelOperator::exportMcworld(const QString& source, const QUrl& destinat
             if (relative != QStringLiteral("..") && !relative.startsWith(QStringLiteral("../")) && !QDir::isAbsolutePath(relative))
                 return QCoreApplication::translate("AppController", "Save the archive outside the source world folder.");
         }
-        platform::WorldEnv env;
         // Hold the database lock while reading its files, including transaction
         // logs, so Minecraft or another process cannot modify or compact it.
-        // The default Env cannot reach privileged paths; there the per-file
-        // size and timestamp checks in archiveWorldDirectory detect changes.
-        leveldb::FileLock* rawLock = nullptr;
-        if (!io::isPrivilegedPath(source)) {
-            const auto status = env.LockFile(source.toStdString() + "/db/LOCK", &rawLock);
-            if (!status.ok())
-                return QCoreApplication::translate("AppController",
-                                                   "Close Minecraft and other programs using this world before exporting.\n%1")
-                    .arg(QString::fromStdString(status.ToString()));
-        }
-        const auto unlock = [&env](leveldb::FileLock* lock) {
-            if (lock) env.UnlockFile(lock);
-        };
-        const std::unique_ptr<leveldb::FileLock, decltype(unlock)> lock(rawLock, unlock);
+        const WorldDatabaseLock lock(source);
+        if (!lock.ok()) return lock.error();
 
         // Always finish the seekable archive before touching the chosen output.
         // This also supports SAF providers which expose only a sequential pipe.
@@ -534,19 +537,8 @@ QString LevelOperator::exportFolder(const QString& source, const QUrl& destinati
             localTarget = canonicalTarget;
         }
 
-        platform::WorldEnv env;
-        leveldb::FileLock* rawLock = nullptr;
-        if (!io::isPrivilegedPath(source)) {
-            const auto status = env.LockFile(source.toStdString() + "/db/LOCK", &rawLock);
-            if (!status.ok())
-                return QCoreApplication::translate("AppController",
-                                                   "Close Minecraft and other programs using this world before exporting.\n%1")
-                    .arg(QString::fromStdString(status.ToString()));
-        }
-        const auto unlock = [&env](leveldb::FileLock* lock) {
-            if (lock) env.UnlockFile(lock);
-        };
-        const std::unique_ptr<leveldb::FileLock, decltype(unlock)> lock(rawLock, unlock);
+        const WorldDatabaseLock lock(source);
+        if (!lock.ok()) return lock.error();
 
         if (localTarget.isEmpty())
             return QCoreApplication::translate("AppController", "Folder export requires access to global shared storage.");

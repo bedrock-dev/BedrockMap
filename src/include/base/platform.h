@@ -37,8 +37,6 @@ namespace platform {
     /// Current Shizuku connection/permission state; unavailable outside Android.
     [[nodiscard]] QString shizukuPermission();
     void requestShizukuPermission();
-    [[nodiscard]] QString rootPermission();
-    void requestRootPermission();
 }  // namespace platform
 
 #endif  // BEDROCKMAP_PLATFORM_H

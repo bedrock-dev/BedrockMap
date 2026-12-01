@@ -13,10 +13,6 @@ buildscript {
 repositories {
     google()
     mavenCentral()
-    maven {
-        url = uri('https://jitpack.io')
-        content { includeGroup 'com.github.topjohnwu.libsu' }
-    }
 }
 
 apply plugin: qtGradlePluginType
@@ -27,8 +23,6 @@ dependencies {
     implementation 'androidx.core:core:1.17.0'
     implementation 'dev.rikka.shizuku:api:13.1.5'
     implementation 'dev.rikka.shizuku:provider:13.1.5'
-    implementation 'com.github.topjohnwu.libsu:core:6.0.0'
-    implementation 'com.github.topjohnwu.libsu:service:6.0.0'
 }
 
 // Use the same local key for every build type.

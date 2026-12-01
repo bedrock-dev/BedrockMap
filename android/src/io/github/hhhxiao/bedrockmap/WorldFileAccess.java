@@ -7,9 +7,9 @@ import android.system.OsConstants;
 import java.io.IOException;
 
 /**
- * Native bridge to the privileged file service. Shizuku is preferred over root.
- * Called only from native worker threads; both providers return null on the
- * main looper and never request authorization themselves.
+ * Native bridge to the privileged file service hosted by Shizuku.
+ * Called only from native worker threads; Shizuku returns null on the main
+ * looper and never requests authorization itself.
  */
 public final class WorldFileAccess {
     private static final String TAG = "BedrockMapFiles";
@@ -17,10 +17,7 @@ public final class WorldFileAccess {
 
     private WorldFileAccess() {}
 
-    private static IWorldFiles service() {
-        IWorldFiles files = ShizukuPermission.files();
-        return files != null ? files : RootPermission.files();
-    }
+    private static IWorldFiles service() { return ShizukuPermission.files(); }
 
     public static boolean available() { return service() != null; }
 

@@ -125,7 +125,7 @@ namespace io {
 #ifdef Q_OS_ANDROID
                     // Route by path policy rather than probing local access:
                     // Android/data can look accessible but list as empty.
-                    if (isPrivilegedPath(path) && privileged_.available()) return privileged_;
+                    if (localAccess(path) == LocalAccess::Privileged) return privileged_;
 #endif
                     return local_;
                 }
@@ -389,6 +389,9 @@ namespace io {
         for (qsizetype index = 0; index + 1 < parts.size(); ++index) {
             if (parts[index] != QStringLiteral("Android")) continue;
             if (parts[index + 1] != QStringLiteral("data") && parts[index + 1] != QStringLiteral("obb")) continue;
+            // Before scoped storage (API 30) the storage permission reaches
+            // every app's directory; requestLegacyExternalStorage covers API 29.
+            if (QNativeInterface::QAndroidApplication::sdkVersion() < 30) return false;
             // The app's own external files directory stays ordinary storage.
             return index + 2 >= parts.size() || parts[index + 2] != self.package;
         }
@@ -402,6 +405,16 @@ namespace io {
 #else
         Q_UNUSED(path);
         return false;
+#endif
+    }
+
+    LocalAccess localAccess(const QString& path) {
+#ifdef Q_OS_ANDROID
+        if (!isPrivilegedPath(path)) return LocalAccess::Direct;
+        return PrivilegedVfsBackend::available() ? LocalAccess::Privileged : LocalAccess::Unavailable;
+#else
+        Q_UNUSED(path);
+        return LocalAccess::Direct;
 #endif
     }
 

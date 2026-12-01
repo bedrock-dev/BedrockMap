@@ -24,6 +24,7 @@
 #include "controller/workspacesession.h"
 #include "controller/worldsession.h"
 #include "io/documentio.h"
+#include "io/vfs.h"
 #include "loader/leveloperator.h"
 #include "loguru/loguru.hpp"
 #include "model/notifications.h"
@@ -55,9 +56,6 @@ namespace {
             QJniObject::callStaticMethod<void>("io/github/hhhxiao/bedrockmap/ShizukuPermission", "initialize",
                                                "(Landroid/content/Context;)V", context.object());
         }
-        env.checkAndClearExceptions();
-        env.registerNativeMethods("io/github/hhhxiao/bedrockmap/RootPermission",
-                                  {{"onStateChanged", "()V", reinterpret_cast<void*>(onPermissionStateChanged)}});
         env.checkAndClearExceptions();
 #endif
     }
@@ -208,10 +206,6 @@ QString AppController::shizukuPermission() const { return platform::shizukuPermi
 
 void AppController::requestShizukuPermission() { platform::requestShizukuPermission(); }
 
-QString AppController::rootPermission() const { return platform::rootPermission(); }
-
-void AppController::requestRootPermission() { platform::requestRootPermission(); }
-
 void AppController::refreshPermissions() {
     const QString currentShizukuPermission = shizukuPermission();
     const bool shizukuJustGranted =
@@ -239,11 +233,24 @@ void AppController::openWorldFolder(const QUrl& url) {
     if (url.isEmpty()) return;
 #ifdef Q_OS_ANDROID
     if (platform::isContentUri(url)) {
-        const QString resolved = LevelOperator::resolveContentWorldFolder(url);
-        if (!resolved.isEmpty())
-            openWorld(resolved);
-        else
+        // The picker grant always allows reading the tree through SAF, so a
+        // folder that cannot be opened in place can still be copied.
+        const QString resolved = io::DocumentIo::resolveNativeDirectory(url);
+        if (resolved.isEmpty()) {
             emit worldCopyRequested(url);
+            return;
+        }
+        if (!io::isPrivilegedPath(resolved)) {
+            openWorld(resolved);
+            return;
+        }
+        // Shizuku is never available on the GUI thread; decide on a worker.
+        QtConcurrent::run([resolved] { return io::localAccess(resolved); }).then(this, [this, url, resolved](io::LocalAccess access) {
+            if (access == io::LocalAccess::Privileged)
+                openWorld(resolved);
+            else
+                emit worldCopyRequested(url);
+        });
         return;
     }
 #endif
@@ -256,11 +263,6 @@ void AppController::openWorldFolder(const QUrl& url) {
 
 void AppController::openWorld(const QString& path, const QString& title) {
     if (!checkWorldFileOperationIdle()) return;
-    // LevelDB uses the default Env, which cannot open privileged paths.
-    if (io::isPrivilegedPath(path)) {
-        importWorldToInternal(QUrl::fromLocalFile(path), false);
-        return;
-    }
     if (auto* session = sessions_.openWorld(path, title)) {
         if (auto* world = qobject_cast<WorldSession*>(session)) world->ensureTerrainData();
         setWorkspaceOpen(true);

@@ -68,7 +68,7 @@ namespace io {
         }
     }  // namespace
 
-    bool PrivilegedVfsBackend::available() const {
+    bool PrivilegedVfsBackend::available() {
         const jboolean result = QJniObject::callStaticMethod<jboolean>(kAccessClass, "available", "()Z");
         QJniEnvironment env;
         return !env.checkAndClearExceptions() && result;
@@ -76,9 +76,9 @@ namespace io {
 
     NativeFileResult PrivilegedVfsBackend::openNative(const QUrl& url, NativeOpen flags, int mode) const {
         const QString path = pathOf(url);
-        if (path.isEmpty()) return {-1, invalidPath()};
+        if (path.isEmpty()) return {-1, invalidPath(), EINVAL};
         const int descriptor = openDescriptor(path, nativeFlags(flags), mode);
-        if (descriptor < 0) return {-1, errnoText(-descriptor)};
+        if (descriptor < 0) return {-1, errnoText(-descriptor), -descriptor};
         return {descriptor, {}};
     }
 

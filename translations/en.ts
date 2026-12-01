@@ -111,6 +111,10 @@
 %1</translation>
     </message>
     <message>
+        <source>This location requires Shizuku access.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The export destination is not a folder.</source>
         <translation>The export destination is not a folder.</translation>
     </message>
@@ -1035,10 +1039,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Copy and open</source>
-        <translation>Copy and open</translation>
-    </message>
-    <message>
         <source>That drop is not a Bedrock world folder, mcworld archive or mcstructure file.</source>
         <translation>That drop is not a Bedrock world folder, mcworld archive or mcstructure file.</translation>
     </message>
@@ -1056,11 +1056,15 @@
     </message>
     <message>
         <source>Copy world to internal storage</source>
-        <translation>Copy world to internal storage</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This world cannot be edited in place with the current access permissions. Copy it to internal storage and open the copy? Changes will be saved only to the internal copy. Close Minecraft before copying.</source>
-        <translation>This world cannot be edited in place with the current access permissions. Copy it to internal storage and open the copy? Changes will be saved only to the internal copy. Close Minecraft before copying.</translation>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy and open</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Settings saved. All settings except language and font will take effect after restarting the application.</source>
@@ -2024,14 +2028,6 @@
         <translation>Service unavailable</translation>
     </message>
     <message>
-        <source>Tap the button to request access through your root manager. The authorized connection is reused for world scanning.</source>
-        <translation>Tap the button to request access through your root manager. The authorized connection is reused for world scanning.</translation>
-    </message>
-    <message>
-        <source>Check again</source>
-        <translation>Check again</translation>
-    </message>
-    <message>
         <source>What are these permissions for?</source>
         <translation>What are these permissions for?</translation>
     </message>
@@ -2044,28 +2040,8 @@
         <translation>Shizuku: provides access to additional world directories through the Shizuku service, depending on Android restrictions and how the service is running.</translation>
     </message>
     <message>
-        <source>Root: lets the app read and save worlds in protected directories on rooted devices.</source>
-        <translation>Root: lets the app read and save worlds in protected directories on rooted devices.</translation>
-    </message>
-    <message>
         <source>All of these permissions are optional. You can use the app normally without granting them: import worlds or files for editing, then export the results.</source>
         <translation>All of these permissions are optional. You can use the app normally without granting them: import worlds or files for editing, then export the results.</translation>
-    </message>
-    <message>
-        <source>Root access</source>
-        <translation>Root access</translation>
-    </message>
-    <message>
-        <source>Root unavailable</source>
-        <translation>Root unavailable</translation>
-    </message>
-    <message>
-        <source>Request timed out</source>
-        <translation>Request timed out</translation>
-    </message>
-    <message>
-        <source>Not checked</source>
-        <translation>Not checked</translation>
     </message>
     <message>
         <source>Request access</source>
@@ -2159,6 +2135,10 @@
     <message>
         <source>Could not open %1: the world directory is not writable.</source>
         <translation>Could not open %1: the world directory is not writable.</translation>
+    </message>
+    <message>
+        <source>Could not open %1: this location requires Shizuku access.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Could not open %1: the world database is locked by another program or unreadable.</source>

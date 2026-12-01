@@ -1,4 +1,4 @@
-#include "base/worldenv.h"
+#include "io/localenv.h"
 
 #include <QFileInfo>
 #include <memory>
@@ -13,7 +13,7 @@
 #include <windows.h>
 #endif
 
-namespace platform {
+namespace io {
     namespace {
         std::string levelDbPath(const std::string& path) {
 #ifdef _WIN32
@@ -24,9 +24,9 @@ namespace platform {
         }
     }  // namespace
 
-    WorldEnv::WorldEnv() : EnvWrapper(leveldb::Env::Default()) {}
+    LocalEnv::LocalEnv() : WorldFileEnv(leveldb::Env::Default()) {}
 
-    leveldb::Status WorldEnv::checkLocalWrite(const std::string& path, const leveldb::Status& status) {
+    leveldb::Status LocalEnv::checkLocalWrite(const std::string& path, const leveldb::Status& status) {
         if (!status.ok()) {
             const QFileInfo file(QString::fromStdString(path));
             const QFileInfo access = file.exists() ? file : QFileInfo(file.absolutePath());
@@ -35,34 +35,34 @@ namespace platform {
         return status;
     }
 
-    leveldb::Status WorldEnv::NewWritableFile(const std::string& path, leveldb::WritableFile** result) {
+    leveldb::Status LocalEnv::NewWritableFile(const std::string& path, leveldb::WritableFile** result) {
         return checkLocalWrite(path, target()->NewWritableFile(levelDbPath(path), result));
     }
 
-    leveldb::Status WorldEnv::NewAppendableFile(const std::string& path, leveldb::WritableFile** result) {
+    leveldb::Status LocalEnv::NewAppendableFile(const std::string& path, leveldb::WritableFile** result) {
         return checkLocalWrite(path, target()->NewAppendableFile(levelDbPath(path), result));
     }
 
-    leveldb::Status WorldEnv::LockFile(const std::string& path, leveldb::FileLock** lock) {
+    leveldb::Status LocalEnv::LockFile(const std::string& path, leveldb::FileLock** lock) {
         return checkLocalWrite(path, target()->LockFile(levelDbPath(path), lock));
     }
 
-    leveldb::Status WorldEnv::NewLogger(const std::string& path, leveldb::Logger** result) {
+    leveldb::Status LocalEnv::NewLogger(const std::string& path, leveldb::Logger** result) {
         return checkLocalWrite(path, target()->NewLogger(levelDbPath(path), result));
     }
 
 #ifdef _WIN32
-    leveldb::Status WorldEnv::NewSequentialFile(const std::string& path, leveldb::SequentialFile** result) {
+    leveldb::Status LocalEnv::NewSequentialFile(const std::string& path, leveldb::SequentialFile** result) {
         return target()->NewSequentialFile(levelDbPath(path), result);
     }
 
-    leveldb::Status WorldEnv::NewRandomAccessFile(const std::string& path, leveldb::RandomAccessFile** result) {
+    leveldb::Status LocalEnv::NewRandomAccessFile(const std::string& path, leveldb::RandomAccessFile** result) {
         return target()->NewRandomAccessFile(levelDbPath(path), result);
     }
 
-    bool WorldEnv::FileExists(const std::string& path) { return target()->FileExists(levelDbPath(path)); }
+    bool LocalEnv::FileExists(const std::string& path) { return target()->FileExists(levelDbPath(path)); }
 
-    leveldb::Status WorldEnv::GetChildren(const std::string& path, std::vector<std::string>* result) {
+    leveldb::Status LocalEnv::GetChildren(const std::string& path, std::vector<std::string>* result) {
         result->clear();
         const QDir directory(QString::fromStdString(path));
         if (!directory.exists() || !directory.isReadable()) return leveldb::Status::IOError(path, "Directory unavailable");
@@ -71,17 +71,17 @@ namespace platform {
         return leveldb::Status::OK();
     }
 
-    leveldb::Status WorldEnv::RemoveFile(const std::string& path) { return target()->RemoveFile(levelDbPath(path)); }
+    leveldb::Status LocalEnv::RemoveFile(const std::string& path) { return target()->RemoveFile(levelDbPath(path)); }
 
-    leveldb::Status WorldEnv::CreateDir(const std::string& path) { return target()->CreateDir(levelDbPath(path)); }
+    leveldb::Status LocalEnv::CreateDir(const std::string& path) { return target()->CreateDir(levelDbPath(path)); }
 
-    leveldb::Status WorldEnv::RemoveDir(const std::string& path) { return target()->RemoveDir(levelDbPath(path)); }
+    leveldb::Status LocalEnv::RemoveDir(const std::string& path) { return target()->RemoveDir(levelDbPath(path)); }
 
-    leveldb::Status WorldEnv::GetFileSize(const std::string& path, std::uint64_t* size) {
+    leveldb::Status LocalEnv::GetFileSize(const std::string& path, std::uint64_t* size) {
         return target()->GetFileSize(levelDbPath(path), size);
     }
 
-    leveldb::Status WorldEnv::RenameFile(const std::string& from, const std::string& to) {
+    leveldb::Status LocalEnv::RenameFile(const std::string& from, const std::string& to) {
 #ifdef Q_OS_WIN
         const QString source = QString::fromStdString(from);
         const QString destination = QString::fromStdString(to);
@@ -94,4 +94,4 @@ namespace platform {
 #endif
     }
 #endif
-}  // namespace platform
+}  // namespace io

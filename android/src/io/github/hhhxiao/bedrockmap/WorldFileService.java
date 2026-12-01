@@ -10,7 +10,7 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
 
-/** Privileged filesystem operations shared by Shizuku and root. */
+/** Privileged filesystem operations hosted in the Shizuku UserService process. */
 public final class WorldFileService extends IWorldFiles.Stub {
     public WorldFileService() {}
 
@@ -89,9 +89,9 @@ public final class WorldFileService extends IWorldFiles.Stub {
     }
 
     /**
-     * New entries created by root would otherwise belong to uid 0 and become
-     * unwritable for the app that owns the directory. Shizuku runs as shell and
-     * cannot change ownership, so its entries keep the shell owner.
+     * When Shizuku is started with root, new entries would otherwise belong to
+     * uid 0 and become unwritable for the app that owns the directory. In shell
+     * mode Shizuku cannot change ownership, so its entries keep the shell owner.
      */
     private static void adoptParentOwner(String path, FileDescriptor file) {
         if (Os.getuid() != 0) return;

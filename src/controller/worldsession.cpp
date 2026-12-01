@@ -5,9 +5,9 @@
 #include "base/appcontext.h"
 #include "base/config.h"
 #include "base/platform.h"
-#include "base/worldenv.h"
 #include "controller/worldvolumesource.h"
 #include "io/documentio.h"
+#include "io/worldenvrouter.h"
 #include "loader/asynclevelloader.h"
 #include "loader/leveldbxor.h"
 #include "loguru/loguru.hpp"
@@ -110,7 +110,8 @@ void WorldSession::open() {
     LOG_F(INFO, "World open started: path=%s, xorMode=%d, preloadChunkCoords=%d, chunkOverview=%d, loadGlobalData=%d", native_path.c_str(),
           mode, setting::current().preloadAllChunkCoords, setting::current().chunkOverviewEnabled, setting::current().loadGlobalData);
     open_watcher_.setFuture(QtConcurrent::run([loader, native_path, mode, configured_key] {
-        auto env = std::make_shared<platform::WorldEnv>();
+        auto env = io::makeWorldEnv(QString::fromStdString(native_path));
+        if (!env) return OpenResult::AccessUnavailable;
         const bool useConfiguredKey = mode != 0 && (mode == 1 || leveldb_xor::isEncrypted(QString::fromStdString(native_path)));
         const auto key = useConfiguredKey ? configured_key : std::string{};
         if (loader->open(native_path, key, env)) return OpenResult::Opened;
@@ -152,8 +153,10 @@ void WorldSession::onOpenFinished() {
     if (closing_) return;
     if (open_watcher_.result() != OpenResult::Opened) {
         opening_loader_.reset();
-        setErrorCode(open_watcher_.result() == OpenResult::WriteAccessDenied ? QStringLiteral("world-write-denied")
-                                                                             : QStringLiteral("database-open-failed"));
+        const OpenResult result = open_watcher_.result();
+        setErrorCode(result == OpenResult::WriteAccessDenied   ? QStringLiteral("world-write-denied")
+                     : result == OpenResult::AccessUnavailable ? QStringLiteral("world-access-unavailable")
+                                                               : QStringLiteral("database-open-failed"));
         setState(State::Failed);
         return;
     }

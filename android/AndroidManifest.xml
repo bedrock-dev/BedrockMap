@@ -127,8 +127,6 @@
                 android:value="true" />
         </activity>
 
-        <service android:name="io.github.hhhxiao.bedrockmap.RootFileService" android:exported="false" />
-
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

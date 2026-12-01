@@ -5,14 +5,14 @@
 
 #ifdef Q_OS_ANDROID
 namespace io {
-    /// Local paths reached through the Shizuku or root file service. The service
-    /// passes descriptors back, so reads, writes and future LevelDB access use
-    /// ordinary POSIX I/O in this process.
+    /// Local paths reached through the Shizuku file service. The service
+    /// passes descriptors back, so reads and writes here and in PrivilegedEnv
+    /// use ordinary POSIX I/O in this process.
     class PrivilegedVfsBackend final : public Vfs {
        public:
         /// True when an authorized service is connected. Blocks while binding,
         /// and always returns false on Android's main looper thread.
-        [[nodiscard]] bool available() const;
+        [[nodiscard]] static bool available();
 
         [[nodiscard]] OpenReadResult openRead(const QUrl& url) const override;
         [[nodiscard]] QString writeStream(const QUrl& url, const StreamWriter& writer, const WriteOptions& options = {}) const override;

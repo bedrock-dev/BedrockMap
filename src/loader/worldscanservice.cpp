@@ -23,7 +23,7 @@ namespace {
                 << "customPaths=" << customPaths.size() << "recentPaths=" << recentPaths.size();
 #ifdef Q_OS_ANDROID
         qInfo().noquote() << "[WorldScan] Permissions: allFiles=" << platform::hasAllFilesPermission()
-                          << "shizuku=" << platform::shizukuPermission() << "root=" << platform::rootPermission();
+                          << "shizuku=" << platform::shizukuPermission();
 #endif
 
         WorldScanResult result;

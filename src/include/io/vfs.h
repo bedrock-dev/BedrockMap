@@ -72,6 +72,8 @@ namespace io {
     struct NativeFileResult {
         int descriptor{-1};
         QString error;
+        /// errno of the failure when the backend reports one, otherwise 0.
+        int errorCode{0};
 
         [[nodiscard]] bool ok() const { return descriptor >= 0 && error.isEmpty(); }
     };
@@ -148,10 +150,24 @@ namespace io {
     };
 #endif
 
-    /// Local paths that ordinary app access cannot reach on this platform
-    /// (Android/data and other apps' private data). Such paths use the
-    /// privileged backend when Shizuku or root is authorized.
+    /// Local paths that ordinary app access cannot reach on this platform and
+    /// Android version: other apps' Android/data and Android/obb on API 30+, and
+    /// other apps' private data on every version. Pure path check, never blocks.
     [[nodiscard]] bool isPrivilegedPath(const QString& path);
+
+    /// How this process reaches a local path.
+    enum class LocalAccess {
+        /// Ordinary file APIs in this process.
+        Direct,
+        /// The Shizuku file service.
+        Privileged,
+        /// A privileged path while Shizuku is not authorized and running.
+        Unavailable,
+    };
+    /// Single routing rule shared by the VFS and the LevelDB Env. Privileged
+    /// paths block while the service binds and are always Unavailable on
+    /// Android's main looper thread, so call this from a worker thread.
+    [[nodiscard]] LocalAccess localAccess(const QString& path);
 
     /// Cleans a local path or file URL without querying the filesystem.
     [[nodiscard]] QString resolveLocalPath(const QString& input);

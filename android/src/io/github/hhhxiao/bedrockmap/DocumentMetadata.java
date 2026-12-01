@@ -30,7 +30,7 @@ public final class DocumentMetadata {
 
     public static String displayName(Context context, String source) {
         try (Cursor cursor = context.getContentResolver().query(
-                grantedUri(context, source), new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                documentUri(context, grantedUri(context, source)), new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
                 int column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
                 if (column >= 0 && !cursor.isNull(column)) {
@@ -42,6 +42,12 @@ public final class DocumentMetadata {
             AppLog.w("BedrockMapFiles", "Cannot query the document display name.", exception);
         }
         return "";
+    }
+
+    /** Providers only answer queries for document URIs, so map a tree URI to its root document. */
+    private static Uri documentUri(Context context, Uri uri) {
+        if (!DocumentsContract.isTreeUri(uri) || DocumentsContract.isDocumentUri(context, uri)) return uri;
+        return DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri));
     }
 
     public static boolean isTreeUri(Context context, String source) {

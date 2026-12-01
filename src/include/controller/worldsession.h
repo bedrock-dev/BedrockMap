@@ -94,7 +94,7 @@ class WorldSession final : public WorkspaceSession {
 
    private:
     enum class State { Idle, Running, Succeeded, Failed, Cancelled };
-    enum class OpenResult { Opened, Failed, WriteAccessDenied };
+    enum class OpenResult { Opened, Failed, WriteAccessDenied, AccessUnavailable };
     void setState(State state);
     void setProgress(int progress);
     void setIndexLoading(bool loading);

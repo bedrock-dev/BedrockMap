@@ -132,6 +132,8 @@ WorkspaceSession* SessionController::openWorld(const QString& path, const QStrin
             if (name.isEmpty() || name == QStringLiteral("World workspace")) name = QFileInfo(session_ptr->path()).fileName();
             const QString message = session_ptr->errorCode() == QStringLiteral("world-write-denied")
                                         ? tr("Could not open %1: the world directory is not writable.").arg(name)
+                                    : session_ptr->errorCode() == QStringLiteral("world-access-unavailable")
+                                        ? tr("Could not open %1: this location requires Shizuku access.").arg(name)
                                     : session_ptr->errorCode() == QStringLiteral("database-open-failed")
                                         ? tr("Could not open %1: the world database is locked by another program or unreadable.").arg(name)
                                         : tr("Could not open %1 (%2).").arg(name, session_ptr->errorCode());
