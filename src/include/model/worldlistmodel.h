@@ -71,7 +71,7 @@ class WorldListModel final : public WorldMetadataListModel {
     void sourceFilterChanged();
 
    private:
-    void updateWorldLists();
+    void updateWorldLists(bool scannedSources);
 
     RecentWorldStore recent_store_;
     WorldScanService scan_service_;

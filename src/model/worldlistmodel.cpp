@@ -115,12 +115,12 @@ void WorldListModel::refresh() {
 void WorldListModel::recordRecentWorld(const QString& path) {
     recent_store_.add(path);
     recent_store_.save();
-    scan_service_.start(recent_store_.paths());
+    scan_service_.start(recent_store_.paths(), false);
 }
 
-void WorldListModel::updateWorldLists() {
+void WorldListModel::updateWorldLists(bool scannedSources) {
+    if (scannedSources) setWorlds(scan_service_.worlds());
     recent_model_.setWorlds(scan_service_.recentWorlds());
-    setWorlds(scan_service_.worlds());
     QStringList sources;
     for (const auto& world : worlds()) {
         const QString source = worldSourceLabel(world.sourceKind);

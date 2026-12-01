@@ -15,12 +15,12 @@
 
 namespace {
 
-    WorldScanResult collectWorlds(const QStringList& customPaths, bool scanLeviPath, const QStringList& recentPaths) {
+    WorldScanResult collectWorlds(const QStringList& customPaths, bool scanLeviPath, const QStringList& recentPaths, bool scanSources) {
         QElapsedTimer timer;
         timer.start();
-        const auto sources = makeWorldSources(customPaths, scanLeviPath);
-        qInfo() << "[WorldScan] Scan started: sources=" << sources.size() << "customPaths=" << customPaths.size()
-                << "recentPaths=" << recentPaths.size();
+        const auto sources = scanSources ? makeWorldSources(customPaths, scanLeviPath) : std::vector<WorldSource>{};
+        qInfo() << "[WorldScan] Scan started: scanSources=" << scanSources << "sources=" << sources.size()
+                << "customPaths=" << customPaths.size() << "recentPaths=" << recentPaths.size();
 #ifdef Q_OS_ANDROID
         qInfo().noquote() << "[WorldScan] Permissions: allFiles=" << platform::hasAllFilesPermission()
                           << "shizuku=" << platform::shizukuPermission() << "root=" << platform::rootPermission();
@@ -40,15 +40,14 @@ namespace {
         QSet<QString> recent_seen;
         for (const auto& path : recentPaths) {
             const QString normalized = io::DocumentIo::canonicalLocalPath(path);
-            if (!normalized.isEmpty() && !recent_seen.contains(normalized)) {
-                recent_seen.insert(normalized);
-                const auto found = seen.constFind(normalized);
-                auto info = found != seen.cend() ? result.worlds[found.value()] : readWorldMetadata(normalized);
-                if (info.isValid) result.recentWorlds.push_back(std::move(info));
-            }
+            if (normalized.isEmpty() || recent_seen.contains(normalized)) continue;
+            recent_seen.insert(normalized);
+            const auto found = seen.constFind(normalized);
+            auto info = found != seen.cend() ? result.worlds[found.value()] : readWorldMetadata(normalized);
+            if (info.isValid) result.recentWorlds.push_back(std::move(info));
         }
-        qInfo() << "[WorldScan] Scan complete: worlds=" << result.worlds.size() << "recentWorlds=" << result.recentWorlds.size()
-                << "elapsedMs=" << timer.elapsed();
+        qInfo() << "[WorldScan] Scan complete: scanSources=" << scanSources << "worlds=" << result.worlds.size()
+                << "recentWorlds=" << result.recentWorlds.size() << "elapsedMs=" << timer.elapsed();
         return result;
     }
 
@@ -62,11 +61,11 @@ WorldScanService::~WorldScanService() {
     if (watcher_.isRunning()) watcher_.waitForFinished();
 }
 
-bool WorldScanService::start(const QStringList& recentPaths) {
+bool WorldScanService::start(const QStringList& recentPaths, bool scanSources) {
     recent_paths_ = recentPaths;
+    scan_sources_ = scanSources;
     if (loading_) {
-        // A settings/permission change arrived while the current scan was
-        // running; run once more as soon as it finishes.
+        // Keep only the newest request; the scan type and paths can differ.
         restart_pending_ = true;
         qInfo() << "[WorldScan] Refresh queued while scan is running";
         return false;
@@ -74,10 +73,11 @@ bool WorldScanService::start(const QStringList& recentPaths) {
     setError({});
     result_ = {};
     setLoading(true);
+    active_scan_sources_ = scanSources;
     const QStringList custom_paths = setting::current().customWorldPaths;
     const bool scan_levi = setting::current().scanLeviPath;
     watcher_.setFuture(QtConcurrent::run(
-        [custom_paths, scan_levi, recent_paths = recent_paths_] { return collectWorlds(custom_paths, scan_levi, recent_paths); }));
+        [custom_paths, scan_levi, recentPaths, scanSources] { return collectWorlds(custom_paths, scan_levi, recentPaths, scanSources); }));
     return true;
 }
 
@@ -103,10 +103,11 @@ void WorldScanService::onFinished() {
         qWarning() << "[WorldScan] Scan failed with an unknown exception";
         setError(QStringLiteral("World scan failed."));
     }
+    const bool scanned_sources = active_scan_sources_;
     setLoading(false);
-    emit finished();
+    emit finished(scanned_sources);
     if (restart_pending_) {
         restart_pending_ = false;
-        start(recent_paths_);
+        start(recent_paths_, scan_sources_);
     }
 }

@@ -28,13 +28,13 @@ class WorldScanService final : public QObject {
     [[nodiscard]] const std::vector<WorldMetadata>& worlds() const { return result_.worlds; }
     [[nodiscard]] const std::vector<WorldMetadata>& recentWorlds() const { return result_.recentWorlds; }
 
-    // Starts a scan on a worker thread. Returns false if a scan is already running.
-    bool start(const QStringList& recentPaths = {});
+    /// Scan recent worlds and optionally all configured world sources.
+    bool start(const QStringList& recentPaths = {}, bool scanSources = true);
 
    signals:
     void loadingChanged();
     void errorChanged();
-    void finished();
+    void finished(bool scannedSources);
 
    private:
     void setLoading(bool value);
@@ -44,6 +44,8 @@ class WorldScanService final : public QObject {
     QFutureWatcher<WorldScanResult> watcher_;
     WorldScanResult result_;
     QStringList recent_paths_;
+    bool scan_sources_{true};
+    bool active_scan_sources_{true};
     bool loading_{false};
     bool restart_pending_{false};
     QString error_;
