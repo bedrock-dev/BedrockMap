@@ -13,9 +13,10 @@ import java.io.IOException;
  */
 public final class WorldFileAccess {
     private static final String TAG = "BedrockMapFiles";
-    private static final long[] NO_SERVICE_STAT = {-OsConstants.ENOSYS, 0, 0, 0};
-
     private WorldFileAccess() {}
+
+    /** Layout of IWorldFiles.stat(): {status, st_mode, st_size, st_mtime, st_uid, st_gid}. */
+    private static long[] failedStat(int errno) { return new long[] {-errno, 0, 0, 0, -1, -1}; }
 
     private static IWorldFiles service() { return ShizukuPermission.files(); }
 
@@ -37,12 +38,12 @@ public final class WorldFileAccess {
 
     public static long[] stat(String path) {
         IWorldFiles files = service();
-        if (files == null) return NO_SERVICE_STAT.clone();
+        if (files == null) return failedStat(OsConstants.ENOSYS);
         try {
             long[] result = files.stat(path);
-            return result != null ? result : new long[] {-OsConstants.EIO, 0, 0, 0};
+            return result != null ? result : failedStat(OsConstants.EIO);
         } catch (RemoteException | RuntimeException exception) {
-            return new long[] {-OsConstants.EIO, 0, 0, 0};
+            return failedStat(OsConstants.EIO);
         }
     }
 

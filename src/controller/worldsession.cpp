@@ -1,5 +1,6 @@
 #include "controller/worldsession.h"
 
+#include <QFileInfo>
 #include <QtConcurrent>
 
 #include "base/appcontext.h"
@@ -23,7 +24,7 @@ WorldSession::WorldSession(QString path, QString title, AppContext& context, QOb
       voxel_view_(std::make_unique<WorldVolumeSource>(), context, this),
       global_data_(context, this) {
     chunk_editor_.setClipboard(&context.binaryClipboard());
-    connect(&open_watcher_, &QFutureWatcher<OpenResult>::finished, this, &WorldSession::onOpenFinished);
+    connect(&open_watcher_, &QFutureWatcher<OpenError>::finished, this, &WorldSession::onOpenFinished);
     connect(&save_watcher_, &QFutureWatcher<bool>::finished, this, &WorldSession::onSaveFinished);
     connect(&global_data_, &GlobalDataController::dirtyChanged, this, &WorldSession::refreshDirty);
     connect(&global_data_, &GlobalDataController::sectionsChanged, this, &WorldSession::titleBarActionsChanged);
@@ -84,11 +85,11 @@ void WorldSession::open() {
     if (closing_) return;
     if (state_ == State::Running || state_ == State::Succeeded) return;
     if (path().isEmpty()) {
-        setErrorCode(QStringLiteral("path-unavailable"));
+        open_error_ = OpenError::PathUnavailable;
         setState(State::Failed);
         return;
     }
-    setErrorCode({});
+    open_error_ = OpenError::None;
     setProgress(0);
     setIndexProgress(0, 0);
     setIndexLoading(setting::current().preloadAllChunkCoords);
@@ -111,11 +112,11 @@ void WorldSession::open() {
           mode, setting::current().preloadAllChunkCoords, setting::current().chunkOverviewEnabled, setting::current().loadGlobalData);
     open_watcher_.setFuture(QtConcurrent::run([loader, native_path, mode, configured_key] {
         auto env = io::makeWorldEnv(QString::fromStdString(native_path));
-        if (!env) return OpenResult::AccessUnavailable;
+        if (!env) return OpenError::AccessUnavailable;
         const bool useConfiguredKey = mode != 0 && (mode == 1 || leveldb_xor::isEncrypted(QString::fromStdString(native_path)));
         const auto key = useConfiguredKey ? configured_key : std::string{};
-        if (loader->open(native_path, key, env)) return OpenResult::Opened;
-        return env->writeAccessDenied() ? OpenResult::WriteAccessDenied : OpenResult::Failed;
+        if (loader->open(native_path, key, env)) return OpenError::None;
+        return env->writeAccessDenied() ? OpenError::WriteDenied : OpenError::DatabaseUnavailable;
     }));
 }
 
@@ -151,12 +152,9 @@ void WorldSession::close() {
 
 void WorldSession::onOpenFinished() {
     if (closing_) return;
-    if (open_watcher_.result() != OpenResult::Opened) {
+    if (const OpenError error = open_watcher_.result(); error != OpenError::None) {
         opening_loader_.reset();
-        const OpenResult result = open_watcher_.result();
-        setErrorCode(result == OpenResult::WriteAccessDenied   ? QStringLiteral("world-write-denied")
-                     : result == OpenResult::AccessUnavailable ? QStringLiteral("world-access-unavailable")
-                                                               : QStringLiteral("database-open-failed"));
+        open_error_ = error;
         setState(State::Failed);
         return;
     }
@@ -301,8 +299,20 @@ void WorldSession::setIndexProgress(qulonglong scannedKeys, qulonglong chunks) {
     emit indexProgressChanged();
 }
 
-void WorldSession::setErrorCode(const QString& code) {
-    if (error_code_ == code) return;
-    error_code_ = code;
-    emit errorCodeChanged();
+QString WorldSession::errorMessage() const {
+    QString name = title();
+    if (name.isEmpty() || name == QStringLiteral("World workspace")) name = QFileInfo(path()).fileName();
+    switch (open_error_) {
+        case OpenError::None:
+            return {};
+        case OpenError::PathUnavailable:
+            return tr("Could not open %1: the world path is not available.").arg(name);
+        case OpenError::AccessUnavailable:
+            return tr("Could not open %1: this location requires Shizuku access.").arg(name);
+        case OpenError::WriteDenied:
+            return tr("Could not open %1: the world directory is not writable.").arg(name);
+        case OpenError::DatabaseUnavailable:
+            return tr("Could not open %1: the world database is locked by another program or unreadable.").arg(name);
+    }
+    return {};
 }

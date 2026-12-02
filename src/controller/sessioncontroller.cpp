@@ -128,17 +128,14 @@ WorkspaceSession* SessionController::openWorld(const QString& path, const QStrin
         QTimer::singleShot(0, session_ptr, [this, session_ptr] {
             const int row = open_sessions_.indexOf(session_ptr);
             if (row < 0 || !session_ptr->failed()) return;
-            QString name = session_ptr->title();
-            if (name.isEmpty() || name == QStringLiteral("World workspace")) name = QFileInfo(session_ptr->path()).fileName();
-            const QString message = session_ptr->errorCode() == QStringLiteral("world-write-denied")
-                                        ? tr("Could not open %1: the world directory is not writable.").arg(name)
-                                    : session_ptr->errorCode() == QStringLiteral("world-access-unavailable")
-                                        ? tr("Could not open %1: this location requires Shizuku access.").arg(name)
-                                    : session_ptr->errorCode() == QStringLiteral("database-open-failed")
-                                        ? tr("Could not open %1: the world database is locked by another program or unreadable.").arg(name)
-                                        : tr("Could not open %1 (%2).").arg(name, session_ptr->errorCode());
-            emit errorOccurred(message, session_ptr->path());
+            const QString path = session_ptr->path();
+            const bool notWritable = session_ptr->openError() == WorldSession::OpenError::WriteDenied;
+            const QString message = session_ptr->errorMessage();
             removeSessionAt(row);
+            if (notWritable)
+                emit worldNotWritable(path);
+            else
+                emit errorOccurred(message, path);
         });
     });
 

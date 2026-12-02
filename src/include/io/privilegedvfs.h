@@ -13,6 +13,9 @@ namespace io {
         /// True when an authorized service is connected. Blocks while binding,
         /// and always returns false on Android's main looper thread.
         [[nodiscard]] static bool available();
+        /// Mode, uid and gid of a path, or of its parent when missing, for
+        /// permission diagnostics. Worker thread only.
+        [[nodiscard]] static QString describeAccess(const QString& path);
 
         [[nodiscard]] OpenReadResult openRead(const QUrl& url) const override;
         [[nodiscard]] QString writeStream(const QUrl& url, const StreamWriter& writer, const WriteOptions& options = {}) const override;

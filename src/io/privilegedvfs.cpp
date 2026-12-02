@@ -50,6 +50,38 @@ namespace io {
                                                                     a.object<jstring>(), b.object<jstring>()));
         }
 
+        /// WorldFileAccess.stat(): {status, st_mode, st_size, st_mtime, st_uid, st_gid}.
+        struct RawStat {
+            jlong status{-EIO};
+            jlong mode{0};
+            jlong size{0};
+            jlong modified{0};
+            jlong uid{-1};
+            jlong gid{-1};
+        };
+
+        RawStat rawStat(const QString& path) {
+            const auto name = QJniObject::fromString(path);
+            const auto result = QJniObject::callStaticObjectMethod(kAccessClass, "stat", "(Ljava/lang/String;)[J", name.object<jstring>());
+            QJniEnvironment env;
+            if (env.checkAndClearExceptions() || !result.isValid()) return {};
+            const auto array = result.object<jlongArray>();
+            if (env->GetArrayLength(array) != 6) return {};
+            jlong values[6];
+            env->GetLongArrayRegion(array, 0, 6, values);
+            if (env.checkAndClearExceptions()) return {};
+            return {values[0], values[1], values[2], values[3], values[4], values[5]};
+        }
+
+        /// "path mode=2750 uid=10396 gid=1078", or the stat error.
+        QString describeEntry(const QString& path, const RawStat& info) {
+            if (info.status < 0) return QStringLiteral("%1 stat: %2").arg(path, errnoText(static_cast<int>(-info.status)));
+            return QStringLiteral("%1 mode=%2 uid=%3 gid=%4")
+                .arg(path, QString::number(info.mode & 07777, 8).rightJustified(4, QLatin1Char('0')))
+                .arg(info.uid)
+                .arg(info.gid);
+        }
+
         int openDescriptor(const QString& path, int flags, int mode) {
             const auto name = QJniObject::fromString(path);
             return checkedStatus(QJniObject::callStaticMethod<jint>(kAccessClass, "open", "(Ljava/lang/String;II)I", name.object<jstring>(),
@@ -72,6 +104,14 @@ namespace io {
         const jboolean result = QJniObject::callStaticMethod<jboolean>(kAccessClass, "available", "()Z");
         QJniEnvironment env;
         return !env.checkAndClearExceptions() && result;
+    }
+
+    QString PrivilegedVfsBackend::describeAccess(const QString& path) {
+        // Describe the entry itself, or its parent when it does not exist yet.
+        const auto info = rawStat(path);
+        if (info.status != -ENOENT) return describeEntry(path, info);
+        const QString parent = QFileInfo(path).absolutePath();
+        return QStringLiteral("%1 missing, parent ").arg(path) + describeEntry(parent, rawStat(parent));
     }
 
     NativeFileResult PrivilegedVfsBackend::openNative(const QUrl& url, NativeOpen flags, int mode) const {
@@ -141,24 +181,16 @@ namespace io {
     StatResult PrivilegedVfsBackend::stat(const QUrl& url) const {
         const QString path = pathOf(url);
         if (path.isEmpty()) return {{}, invalidPath()};
-        const auto name = QJniObject::fromString(path);
-        const auto result = QJniObject::callStaticObjectMethod(kAccessClass, "stat", "(Ljava/lang/String;)[J", name.object<jstring>());
-        QJniEnvironment env;
-        if (env.checkAndClearExceptions() || !result.isValid()) return {{}, errnoText(EIO)};
-        const auto array = result.object<jlongArray>();
-        if (env->GetArrayLength(array) != 4) return {{}, errnoText(EIO)};
-        jlong values[4];
-        env->GetLongArrayRegion(array, 0, 4, values);
-        if (env.checkAndClearExceptions()) return {{}, errnoText(EIO)};
-        if (values[0] == -ENOENT || values[0] == -ENOTDIR) return {};
-        if (values[0] < 0) return {{}, errnoText(static_cast<int>(-values[0]))};
+        const auto raw = rawStat(path);
+        if (raw.status == -ENOENT || raw.status == -ENOTDIR) return {};
+        if (raw.status < 0) return {{}, errnoText(static_cast<int>(-raw.status))};
         FileInfo info;
         info.exists = true;
-        info.isFile = S_ISREG(values[1]);
-        info.isDirectory = S_ISDIR(values[1]);
-        info.isLink = S_ISLNK(values[1]);
-        info.size = info.isFile ? static_cast<std::uint64_t>(std::max<jlong>(0, values[2])) : 0;
-        info.modified = values[3];
+        info.isFile = S_ISREG(raw.mode);
+        info.isDirectory = S_ISDIR(raw.mode);
+        info.isLink = S_ISLNK(raw.mode);
+        info.size = info.isFile ? static_cast<std::uint64_t>(std::max<jlong>(0, raw.size)) : 0;
+        info.modified = raw.modified;
         return {info, {}};
     }
 

@@ -337,7 +337,7 @@ QString LevelOperator::copyToInternal(const QUrl& source, const QString& target)
         if (!published) removeIfExists(staging_url, true);
     });
 
-    // Only folders picked through SAF are copied; local worlds open in place.
+    // SAF folders and worlds the app can read but not write are copied here.
     if (const QString error = io::DocumentIo::copyDirectory(source, staging_url); !error.isEmpty()) return error;
     removeDatabaseTransientFiles(staging_path);
 

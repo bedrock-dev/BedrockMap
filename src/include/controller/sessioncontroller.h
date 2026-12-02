@@ -79,6 +79,10 @@ class SessionController final : public QObject {
     void closeRequested(WorkspaceSession* session, int index);
     void warningOccurred(const QString& message, const QString& detail);
     void errorOccurred(const QString& message, const QString& detail);
+    /// A world failed to open because it cannot be written in place, for
+    /// example a 2750 directory reached through Shizuku in shell mode. Its
+    /// session was removed; other open failures go to errorOccurred.
+    void worldNotWritable(const QString& path);
 
    private:
     void removeSessionAt(int index);

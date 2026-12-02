@@ -13,6 +13,8 @@
 #include <mutex>
 #include <set>
 
+#include "loguru/loguru.hpp"
+
 namespace io {
     namespace {
         QUrl urlOf(const std::string& path) { return QUrl::fromLocalFile(QString::fromStdString(path)); }
@@ -213,7 +215,13 @@ namespace io {
             return leveldb::Status::OK();
         }
         const int error = opened.errorCode;
-        if (hasFlag(flags, NativeOpen::Write) && (error == EACCES || error == EPERM || error == EROFS)) write_access_denied_ = true;
+        if (hasFlag(flags, NativeOpen::Write) && (error == EACCES || error == EPERM || error == EROFS)) {
+            // Log the details once; LevelDB fails the open on the first denial.
+            if (!write_access_denied_.exchange(true)) {
+                const QString detail = PrivilegedVfsBackend::describeAccess(QString::fromStdString(path));
+                LOG_F(WARNING, "Privileged write denied (%s): %s", std::strerror(error), detail.toStdString().c_str());
+            }
+        }
         if (error > 0) return errnoStatus(path, error);
         return leveldb::Status::IOError(path, opened.error.toStdString());
     }

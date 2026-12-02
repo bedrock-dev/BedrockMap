@@ -97,14 +97,16 @@ namespace io {
             QString displayName(const QUrl& url) const override { return backend(url).displayName(url); }
             bool requiresSaveAs(const QUrl& url) const override { return backend(url).requiresSaveAs(url); }
             QString copyDirectory(const QUrl& source, const QUrl& destination) const override {
-#ifdef Q_OS_ANDROID
-                if (saf_tree_.supports(source) && destination.isLocalFile()) return saf_tree_.copyDirectory(source, destination);
-#endif
-                return QCoreApplication::translate("Vfs", "Cannot copy directories between these storage locations.");
+                // Any listable source (local, Shizuku, SAF tree) into a local directory.
+                // Shizuku can read some worlds it cannot write, e.g. 2750 directories.
+                const QString target = resolveLocalPath(destination);
+                if (target.isEmpty()) return QCoreApplication::translate("Vfs", "Cannot copy directories between these storage locations.");
+                return copyTree(backend(source), source, backend(destination), target, 0);
             }
             QString resolveNativeDirectory(const QUrl& source) const override { return backend(source).resolveNativeDirectory(source); }
             StatResult stat(const QUrl& url) const override { return backend(url).stat(url); }
             ListResult list(const QUrl& url) const override { return backend(url).list(url); }
+            EntriesResult entries(const QUrl& directory) const override { return backend(directory).entries(directory); }
             QString makeDirectory(const QUrl& url, bool recursive) const override { return backend(url).makeDirectory(url, recursive); }
             QString remove(const QUrl& url, bool recursive) const override { return backend(url).remove(url, recursive); }
             QString rename(const QUrl& from, const QUrl& to) const override {
@@ -117,6 +119,43 @@ namespace io {
             }
 
            private:
+            /// Child URLs come from `from`, so the whole tree stays on one backend.
+            static QString copyTree(const Vfs& from, const QUrl& source, const Vfs& to, const QString& destination, int depth) {
+                if (depth > 64) return QCoreApplication::translate("Vfs", "Directory nesting is too deep.");
+                // Callers copy into a new directory, and listed names are unique.
+                if (const QString error = to.makeDirectory(QUrl::fromLocalFile(destination), false); !error.isEmpty()) return error;
+                const auto listed = from.entries(source);
+                if (!listed.ok()) return listed.error;
+                for (const auto& entry : listed.entries) {
+                    const QString& name = entry.name;
+                    if (name.isEmpty() || name == QStringLiteral(".") || name == QStringLiteral("..") || name.contains(QLatin1Char('/')) ||
+                        name.contains(QLatin1Char('\\')) || name.contains(QChar::Null))
+                        return QCoreApplication::translate("Vfs", "Invalid file name: %1").arg(name);
+                    const QString target = destination + QLatin1Char('/') + name;
+                    // Links could point outside the world; worlds never contain them.
+                    if (!entry.info.exists || entry.info.isLink) continue;
+                    if (entry.info.isDirectory) {
+                        if (const QString error = copyTree(from, entry.url, to, target, depth + 1); !error.isEmpty()) return error;
+                        continue;
+                    }
+                    if (!entry.info.isFile) continue;
+                    auto opened = from.openRead(entry.url);
+                    if (!opened.ok()) return QStringLiteral("%1: %2").arg(name, opened.error);
+                    QFile* input = opened.file.get();
+                    const QString error = to.writeStream(QUrl::fromLocalFile(target), [input](QIODevice& output) -> QString {
+                        QByteArray buffer(256 * 1024, Qt::Uninitialized);
+                        for (;;) {
+                            const qint64 count = input->read(buffer.data(), buffer.size());
+                            if (count < 0) return input->errorString();
+                            if (count == 0) return {};
+                            if (output.write(buffer.constData(), count) != count) return output.errorString();
+                        }
+                    });
+                    if (!error.isEmpty()) return QStringLiteral("%1: %2").arg(name, error);
+                }
+                return {};
+            }
+
             const Vfs& backend(const QUrl& url) const {
 #ifdef Q_OS_WASM
                 if (browser_.supports(url)) return browser_;
@@ -173,6 +212,22 @@ namespace io {
     QString Vfs::resolveNativeDirectory(const QUrl&) const { return {}; }
     StatResult Vfs::stat(const QUrl&) const { return {{}, unsupported()}; }
     ListResult Vfs::list(const QUrl&) const { return {{}, unsupported()}; }
+
+    EntriesResult Vfs::entries(const QUrl& directory) const {
+        const QString path = resolveLocalPath(directory);
+        if (path.isEmpty()) return {{}, unsupported()};
+        const auto listed = list(directory);
+        if (!listed.ok()) return {{}, listed.error};
+        EntriesResult result;
+        result.entries.reserve(static_cast<size_t>(listed.names.size()));
+        for (const auto& name : listed.names) {
+            const QUrl child = QUrl::fromLocalFile(path + QLatin1Char('/') + name);
+            const auto info = stat(child);
+            if (!info.ok()) return {{}, info.error};
+            result.entries.push_back({name, child, info.info});
+        }
+        return result;
+    }
     QString Vfs::makeDirectory(const QUrl&, bool) const { return unsupported(); }
     QString Vfs::remove(const QUrl&, bool) const { return unsupported(); }
     QString Vfs::rename(const QUrl&, const QUrl&) const { return unsupported(); }

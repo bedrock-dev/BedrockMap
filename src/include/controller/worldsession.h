@@ -38,11 +38,13 @@ class WorldSession final : public WorkspaceSession {
     Q_PROPERTY(bool canSave READ canSave NOTIFY canSaveChanged)
     Q_PROPERTY(qulonglong scannedKeys READ scannedKeys NOTIFY indexProgressChanged)
     Q_PROPERTY(qulonglong indexedChunks READ indexedChunks NOTIFY indexProgressChanged)
-    Q_PROPERTY(QString errorCode READ errorCode NOTIFY errorCodeChanged)
     Q_PROPERTY(int workspaceSection READ workspaceSection WRITE setWorkspaceSection NOTIFY workspaceSectionChanged)
     Q_PROPERTY(QString workspaceRoute READ workspaceRoute WRITE setWorkspaceRoute NOTIFY workspaceRouteChanged)
 
    public:
+    /// Why the last open() failed; None while it has not failed.
+    enum class OpenError { None, PathUnavailable, AccessUnavailable, WriteDenied, DatabaseUnavailable };
+
     explicit WorldSession(QString path, QString title, AppContext& context, QObject* parent = nullptr);
     ~WorldSession() override;
 
@@ -59,7 +61,9 @@ class WorldSession final : public WorkspaceSession {
     bool canSave() const { return ready() && !saving() && !voxel_view_.busy() && !voxel_view_.importPreviewActive(); }
     qulonglong scannedKeys() const { return scanned_keys_; }
     qulonglong indexedChunks() const { return indexed_chunks_; }
-    QString errorCode() const { return error_code_; }
+    OpenError openError() const { return open_error_; }
+    /// User-facing description of openError().
+    QString errorMessage() const;
     int workspaceSection() const { return workspace_section_; }
     QString workspaceRoute() const { return workspace_route_; }
     AsyncLevelLoader* loader() const { return loader_.get(); }
@@ -86,7 +90,6 @@ class WorldSession final : public WorkspaceSession {
     void readyChanged();
     void canSaveChanged();
     void indexProgressChanged();
-    void errorCodeChanged();
     void workspaceSectionChanged();
     void workspaceRouteChanged();
     void opened();
@@ -94,12 +97,10 @@ class WorldSession final : public WorkspaceSession {
 
    private:
     enum class State { Idle, Running, Succeeded, Failed, Cancelled };
-    enum class OpenResult { Opened, Failed, WriteAccessDenied, AccessUnavailable };
     void setState(State state);
     void setProgress(int progress);
     void setIndexLoading(bool loading);
     void setIndexProgress(qulonglong scannedKeys, qulonglong chunks);
-    void setErrorCode(const QString& code);
     void refreshDirty();
     void onSaveFinished();
     void onOpenFinished();
@@ -113,7 +114,7 @@ class WorldSession final : public WorkspaceSession {
     GlobalDataController global_data_;
     std::unique_ptr<AsyncLevelLoader> loader_;
     std::unique_ptr<AsyncLevelLoader> opening_loader_;
-    QFutureWatcher<OpenResult> open_watcher_;
+    QFutureWatcher<OpenError> open_watcher_;
     QFutureWatcher<CommitResult> save_watcher_;
     std::unordered_map<std::string, std::string> pending_global_modifies_;
     std::unique_ptr<bl::nbt::compound_tag> pending_level_dat_;
@@ -125,7 +126,7 @@ class WorldSession final : public WorkspaceSession {
     bool index_loading_{false};
     qulonglong scanned_keys_{0};
     qulonglong indexed_chunks_{0};
-    QString error_code_;
+    OpenError open_error_{OpenError::None};
     int workspace_section_{0};
     QString workspace_route_{QStringLiteral("root")};
     bool closing_{false};

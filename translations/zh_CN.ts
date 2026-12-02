@@ -2132,22 +2132,6 @@
         <source>World path is not available.</source>
         <translation>世界路径不可用。</translation>
     </message>
-    <message>
-        <source>Could not open %1: the world directory is not writable.</source>
-        <translation>无法打开 %1：世界目录不可写。</translation>
-    </message>
-    <message>
-        <source>Could not open %1: this location requires Shizuku access.</source>
-        <translation>无法打开 %1：此位置需要 Shizuku 权限。</translation>
-    </message>
-    <message>
-        <source>Could not open %1: the world database is locked by another program or unreadable.</source>
-        <translation>无法打开 %1：世界数据库被其他程序锁定或无法读取。</translation>
-    </message>
-    <message>
-        <source>Could not open %1 (%2).</source>
-        <translation>无法打开 %1（%2）。</translation>
-    </message>
 </context>
 <context>
     <name>SessionKindRegistry</name>
@@ -2989,6 +2973,14 @@ Current version: %2</source>
         <translation>无法在不同存储位置之间移动文件。</translation>
     </message>
     <message>
+        <source>Directory nesting is too deep.</source>
+        <translation type="unfinished">目录嵌套过深。</translation>
+    </message>
+    <message>
+        <source>Invalid file name: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The file is too large.</source>
         <translation>文件过大。</translation>
     </message>
@@ -3524,6 +3516,22 @@ Continue?</source>
     <message>
         <source>Saving the world failed.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open %1: this location requires Shizuku access.</source>
+        <translation>无法打开 %1：此位置需要 Shizuku 权限。</translation>
+    </message>
+    <message>
+        <source>Could not open %1: the world directory is not writable.</source>
+        <translation>无法打开 %1：世界目录不可写。</translation>
+    </message>
+    <message>
+        <source>Could not open %1: the world database is locked by another program or unreadable.</source>
+        <translation>无法打开 %1：世界数据库被其他程序锁定或无法读取。</translation>
+    </message>
+    <message>
+        <source>Could not open %1: the world path is not available.</source>
+        <translation>无法打开 %1：世界路径不可用。</translation>
     </message>
 </context>
 <context>

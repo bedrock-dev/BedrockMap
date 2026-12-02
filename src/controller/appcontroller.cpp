@@ -118,6 +118,9 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
     });
     connect(&sessions_, &SessionController::warningOccurred, this,
             [this](const QString& message, const QString& detail) { notifications_.warning(message, {}, detail); });
+    // A world that is readable but not writable can still be edited as a copy.
+    connect(&sessions_, &SessionController::worldNotWritable, this,
+            [this](const QString& path) { emit worldCopyRequested(QUrl::fromLocalFile(path)); });
     connect(&sessions_, &SessionController::errorOccurred, this,
             [this](const QString& message, const QString& detail) { notifications_.error(message, {}, detail); });
 }

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <vector>
 
 namespace io {
     struct ReadResult {
@@ -47,6 +48,20 @@ namespace io {
     struct ListResult {
         /// Entry names without "." and "..", sorted by name.
         QStringList names;
+        QString error;
+
+        [[nodiscard]] bool ok() const { return error.isEmpty(); }
+    };
+
+    struct DirectoryEntry {
+        QString name;
+        /// Addresses the entry in the backend that listed it.
+        QUrl url;
+        FileInfo info;
+    };
+
+    struct EntriesResult {
+        std::vector<DirectoryEntry> entries;
         QString error;
 
         [[nodiscard]] bool ok() const { return error.isEmpty(); }
@@ -105,6 +120,9 @@ namespace io {
         /// Does not follow a final symbolic link.
         [[nodiscard]] virtual StatResult stat(const QUrl& url) const;
         [[nodiscard]] virtual ListResult list(const QUrl& url) const;
+        /// Children with metadata, in list() order. The default uses list() and
+        /// stat() on local paths; backends override it when one query is cheaper.
+        [[nodiscard]] virtual EntriesResult entries(const QUrl& directory) const;
         /// Succeeds when the directory already exists.
         [[nodiscard]] virtual QString makeDirectory(const QUrl& url, bool recursive = true) const;
         /// Removes a file, link or empty directory.
@@ -143,10 +161,12 @@ namespace io {
         [[nodiscard]] OpenReadResult openRead(const QUrl& url) const override;
         [[nodiscard]] QString writeStream(const QUrl& url, const StreamWriter& writer, const WriteOptions& options = {}) const override;
         [[nodiscard]] QString displayName(const QUrl& url) const override;
-        [[nodiscard]] QString copyDirectory(const QUrl& source, const QUrl& destination) const override;
         [[nodiscard]] QString resolveNativeDirectory(const QUrl& source) const override;
         [[nodiscard]] StatResult stat(const QUrl& url) const override;
         [[nodiscard]] ListResult list(const QUrl& url) const override;
+        /// One provider query; child URLs carry the document ID, so opening
+        /// them needs no path lookup.
+        [[nodiscard]] EntriesResult entries(const QUrl& directory) const override;
     };
 #endif
 

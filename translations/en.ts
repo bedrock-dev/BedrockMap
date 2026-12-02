@@ -2132,22 +2132,6 @@
         <source>World path is not available.</source>
         <translation>World path is not available.</translation>
     </message>
-    <message>
-        <source>Could not open %1: the world directory is not writable.</source>
-        <translation>Could not open %1: the world directory is not writable.</translation>
-    </message>
-    <message>
-        <source>Could not open %1: this location requires Shizuku access.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Could not open %1: the world database is locked by another program or unreadable.</source>
-        <translation>Could not open %1: the world database is locked by another program or unreadable.</translation>
-    </message>
-    <message>
-        <source>Could not open %1 (%2).</source>
-        <translation>Could not open %1 (%2).</translation>
-    </message>
 </context>
 <context>
     <name>SessionKindRegistry</name>
@@ -2989,6 +2973,14 @@ Current version: %2</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Directory nesting is too deep.</source>
+        <translation type="unfinished">Directory nesting is too deep.</translation>
+    </message>
+    <message>
+        <source>Invalid file name: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The file is too large.</source>
         <translation type="unfinished">The file is too large.</translation>
     </message>
@@ -3524,6 +3516,22 @@ Continue?</translation>
     <message>
         <source>Saving the world failed.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open %1: this location requires Shizuku access.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open %1: the world directory is not writable.</source>
+        <translation>Could not open %1: the world directory is not writable.</translation>
+    </message>
+    <message>
+        <source>Could not open %1: the world database is locked by another program or unreadable.</source>
+        <translation>Could not open %1: the world database is locked by another program or unreadable.</translation>
+    </message>
+    <message>
+        <source>Could not open %1: the world path is not available.</source>
+        <translation>Could not open %1: the world path is not available.</translation>
     </message>
 </context>
 <context>

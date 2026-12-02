@@ -37,9 +37,9 @@ public final class WorldFileService extends IWorldFiles.Stub {
     public long[] stat(String path) {
         try {
             StructStat info = Os.lstat(path);
-            return new long[] {0, info.st_mode, info.st_size, info.st_mtime};
+            return new long[] {0, info.st_mode, info.st_size, info.st_mtime, info.st_uid, info.st_gid};
         } catch (ErrnoException exception) {
-            return new long[] {-exception.errno, 0, 0, 0};
+            return new long[] {-exception.errno, 0, 0, 0, -1, -1};
         }
     }
 
@@ -89,22 +89,32 @@ public final class WorldFileService extends IWorldFiles.Stub {
     }
 
     /**
-     * When Shizuku is started with root, new entries would otherwise belong to
-     * uid 0 and become unwritable for the app that owns the directory. In shell
-     * mode Shizuku cannot change ownership, so its entries keep the shell owner.
+     * New entries belong to the Shizuku uid, not to the app that owns the world.
+     * With root, hand them to the parent's owner. In shell mode chown is not
+     * permitted, so grant group and others the owner's rights instead;
+     * otherwise Minecraft falls into "others" and cannot read a 0660 file.
      */
     private static void adoptParentOwner(String path, FileDescriptor file) {
-        if (Os.getuid() != 0) return;
         try {
             String parent = new File(path).getParent();
             if (parent == null) return;
             StructStat owner = Os.stat(parent);
             StructStat current = file != null ? Os.fstat(file) : Os.lstat(path);
-            if (current.st_uid != 0) return;
-            if (file != null) Os.fchown(file, owner.st_uid, owner.st_gid);
-            else Os.lchown(path, owner.st_uid, owner.st_gid);
+            int self = Os.getuid();
+            if (current.st_uid != self || owner.st_uid == self) return;
+            if (self == 0) {
+                if (file != null) Os.fchown(file, owner.st_uid, owner.st_gid);
+                else Os.lchown(path, owner.st_uid, owner.st_gid);
+                return;
+            }
+            if (OsConstants.S_ISLNK(current.st_mode)) return;
+            int user = current.st_mode & 0700;
+            int shared = (current.st_mode & 07777) | (user >> 3) | (user >> 6);
+            if (shared == (current.st_mode & 07777)) return;
+            if (file != null) Os.fchmod(file, shared);
+            else Os.chmod(path, shared);
         } catch (ErrnoException exception) {
-            AppLog.w("BedrockMapFiles", "Cannot adopt the parent owner for " + path, exception);
+            AppLog.w("BedrockMapFiles", "Cannot share ownership for " + path, exception);
         }
     }
 }

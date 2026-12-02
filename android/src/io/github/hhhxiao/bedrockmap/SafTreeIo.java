@@ -7,9 +7,7 @@ import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -55,24 +53,13 @@ public final class SafTreeIo {
         }
     }
 
-    // Called on a worker thread while the folder picker's URI grant is active.
-    public static String copyTree(Context context, String source, String destination) {
-        try {
-            Uri tree = DocumentMetadata.grantedUri(context, source);
-            String rootId = DocumentsContract.getTreeDocumentId(tree);
-            copyDirectory(context, tree, rootId, new File(destination), 0);
-            return "";
-        } catch (Exception exception) {
-            String message = exception.getMessage();
-            return message != null ? message : exception.getClass().getSimpleName();
-        }
-    }
-
     // Called on a worker thread while the selected tree grant is active.
-    public static String listTree(Context context, String source, String relative) {
+    // documentId, when non-empty, comes from entriesTree() and addresses the
+    // entry directly; the tree URI still limits access to its descendants.
+    public static String listTree(Context context, String source, String relative, String documentId) {
         try {
             Uri tree = DocumentMetadata.grantedUri(context, source);
-            ChildDocument directory = resolveChild(context, tree, relative);
+            ChildDocument directory = resolveEntry(context, tree, relative, documentId);
             if (directory == null || !directory.directory) throw new IOException("The selected directory is unavailable.");
             StringBuilder result = new StringBuilder();
             for (String name : listChildren(context, tree, directory.documentId).keySet()) {
@@ -81,34 +68,47 @@ public final class SafTreeIo {
             }
             return "OK:" + result;
         } catch (Exception exception) {
-            String message = exception.getMessage();
-            return "ERR:" + (message != null ? message : exception.getClass().getSimpleName());
+            return error(exception);
         }
     }
 
-    public static String statTree(Context context, String source, String relative) {
+    /** One query for a directory: records of {document ID, name, is directory, size, modified seconds}. */
+    public static String entriesTree(Context context, String source, String relative, String documentId) {
         try {
             Uri tree = DocumentMetadata.grantedUri(context, source);
-            ChildDocument entry = resolveChild(context, tree, relative);
-            if (entry == null) return "MISSING";
-            Uri document = DocumentsContract.buildDocumentUriUsingTree(tree, entry.documentId);
-            String[] columns = {Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED};
-            try (Cursor cursor = context.getContentResolver().query(document, columns, null, null, null)) {
-                if (cursor == null || !cursor.moveToFirst()) return "MISSING";
-                String mime = cursor.getString(0);
-                long size = cursor.isNull(1) ? 0 : cursor.getLong(1);
-                long modified = cursor.isNull(2) ? 0 : cursor.getLong(2) / 1000;
-                return "OK:" + (Document.MIME_TYPE_DIR.equals(mime) ? "1" : "0") + "\0" + size + "\0" + modified;
+            ChildDocument directory = resolveEntry(context, tree, relative, documentId);
+            if (directory == null || !directory.directory) throw new IOException("The selected directory is unavailable.");
+            StringBuilder result = new StringBuilder();
+            for (Map.Entry<String, ChildDocument> child : listChildren(context, tree, directory.documentId).entrySet()) {
+                ChildDocument entry = child.getValue();
+                if (result.length() > 0) result.append('\0');
+                result.append(entry.documentId).append('\0').append(child.getKey()).append('\0')
+                        .append(entry.directory ? '1' : '0').append('\0').append(entry.size).append('\0')
+                        .append(entry.modified);
             }
+            return "OK:" + result;
         } catch (Exception exception) {
-            String message = exception.getMessage();
-            return "ERR:" + (message != null ? message : exception.getClass().getSimpleName());
+            return error(exception);
         }
     }
 
-    public static String documentUri(Context context, String source, String relative) {
+    public static String statTree(Context context, String source, String relative, String documentId) {
         try {
             Uri tree = DocumentMetadata.grantedUri(context, source);
+            ChildDocument entry = resolveEntry(context, tree, relative, documentId);
+            if (entry == null) return "MISSING";
+            return "OK:" + (entry.directory ? "1" : "0") + "\0" + entry.size + "\0" + entry.modified;
+        } catch (Exception exception) {
+            return error(exception);
+        }
+    }
+
+    public static String documentUri(Context context, String source, String relative, String documentId) {
+        try {
+            Uri tree = DocumentMetadata.grantedUri(context, source);
+            // An ID from entriesTree() needs no lookup; opening a directory fails anyway.
+            if (documentId != null && !documentId.isEmpty())
+                return DocumentsContract.buildDocumentUriUsingTree(tree, documentId).toString();
             ChildDocument entry = resolveChild(context, tree, relative);
             if (entry == null || entry.directory) return "";
             return DocumentsContract.buildDocumentUriUsingTree(tree, entry.documentId).toString();
@@ -117,71 +117,67 @@ public final class SafTreeIo {
         }
     }
 
-    private static void copyDirectory(Context context, Uri tree, String documentId,
-                                      File destination, int depth) throws IOException {
-        if (depth > 64) throw new IOException("Directory nesting is too deep.");
-        if (!destination.isDirectory() && !destination.mkdirs()) {
-            throw new IOException("Cannot create destination directory.");
-        }
-        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId);
-        String[] columns = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
-                            Document.COLUMN_MIME_TYPE};
-        try (Cursor cursor = context.getContentResolver().query(children, columns, null, null, null)) {
-            if (cursor == null) throw new IOException("Cannot list the selected directory.");
-            while (cursor.moveToNext()) {
-                String id = cursor.getString(0);
-                String name = cursor.getString(1);
-                String mime = cursor.getString(2);
-                if (name == null || name.isEmpty() || name.equals(".") || name.equals("..")
-                        || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) {
-                    throw new IOException("Invalid document name.");
-                }
-                File target = new File(destination, name);
-                if (target.exists()) throw new IOException("Duplicate document name: " + name);
-                if (Document.MIME_TYPE_DIR.equals(mime)) {
-                    copyDirectory(context, tree, id, target, depth + 1);
-                } else {
-                    Uri document = DocumentsContract.buildDocumentUriUsingTree(tree, id);
-                    try (InputStream input = context.getContentResolver().openInputStream(document);
-                         FileOutputStream output = new FileOutputStream(target)) {
-                        if (input == null) throw new IOException("Cannot read " + name);
-                        byte[] buffer = new byte[256 * 1024];
-                        int count;
-                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                    }
-                }
-            }
-        }
+    private static String error(Exception exception) {
+        String message = exception.getMessage();
+        return "ERR:" + (message != null ? message : exception.getClass().getSimpleName());
     }
+
+    private static final String[] DOCUMENT_COLUMNS = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
+                                                      Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE,
+                                                      Document.COLUMN_LAST_MODIFIED};
 
     private static final class ChildDocument {
         final String documentId;
         final boolean directory;
+        final long size;
+        /** Seconds since the Unix epoch. */
+        final long modified;
 
-        ChildDocument(String documentId, boolean directory) {
+        ChildDocument(String documentId, boolean directory, long size, long modified) {
             this.documentId = documentId;
             this.directory = directory;
+            this.size = size;
+            this.modified = modified;
+        }
+
+        /** Reads a row queried with DOCUMENT_COLUMNS. */
+        static ChildDocument of(Cursor cursor) {
+            return new ChildDocument(cursor.getString(0), Document.MIME_TYPE_DIR.equals(cursor.getString(2)),
+                                     cursor.isNull(3) ? 0 : cursor.getLong(3),
+                                     cursor.isNull(4) ? 0 : cursor.getLong(4) / 1000);
         }
     }
 
     private static Map<String, ChildDocument> listChildren(Context context, Uri tree, String parentId)
             throws IOException {
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
-        String[] columns = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
-                            Document.COLUMN_MIME_TYPE};
         Map<String, ChildDocument> result = new HashMap<>();
-        try (Cursor cursor = context.getContentResolver().query(children, columns, null, null, null)) {
+        try (Cursor cursor = context.getContentResolver().query(children, DOCUMENT_COLUMNS, null, null, null)) {
             if (cursor == null) throw new IOException("Cannot list the selected directory.");
             while (cursor.moveToNext()) {
                 String id = cursor.getString(0);
                 String name = cursor.getString(1);
-                String mime = cursor.getString(2);
                 if (id == null || name == null || name.isEmpty()) continue;
-                if (result.put(name, new ChildDocument(id, Document.MIME_TYPE_DIR.equals(mime))) != null)
+                if (result.put(name, ChildDocument.of(cursor)) != null)
                     throw new IOException("Duplicate document name: " + name);
             }
         }
         return result;
+    }
+
+    /** Metadata of one document, or null when the provider no longer has it. */
+    private static ChildDocument queryDocument(Context context, Uri tree, String documentId) throws IOException {
+        Uri document = DocumentsContract.buildDocumentUriUsingTree(tree, documentId);
+        try (Cursor cursor = context.getContentResolver().query(document, DOCUMENT_COLUMNS, null, null, null)) {
+            if (cursor == null) throw new IOException("Cannot read the selected document.");
+            return cursor.moveToFirst() ? ChildDocument.of(cursor) : null;
+        }
+    }
+
+    private static ChildDocument resolveEntry(Context context, Uri tree, String relative, String documentId)
+            throws IOException {
+        if (documentId != null && !documentId.isEmpty()) return queryDocument(context, tree, documentId);
+        return resolveChild(context, tree, relative);
     }
 
     private static boolean validName(String name) {
@@ -201,7 +197,7 @@ public final class SafTreeIo {
 
     private static ChildDocument resolveChild(Context context, Uri tree, String relative) throws IOException {
         String rootId = DocumentsContract.getTreeDocumentId(tree);
-        if (relative == null || relative.isEmpty()) return new ChildDocument(rootId, true);
+        if (relative == null || relative.isEmpty()) return queryDocument(context, tree, rootId);
         String currentId = rootId;
         ChildDocument entry = null;
         for (String segment : pathSegments(relative)) {
