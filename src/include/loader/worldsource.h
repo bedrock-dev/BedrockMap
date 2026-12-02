@@ -7,16 +7,17 @@
 #include <string>
 #include <vector>
 
+/// Where a world source comes from. Release and Legacy name the storage
+/// layout generation, not a game channel: Windows UWP and Android shared
+/// storage are Legacy, Windows GDK and Android app storage are Release.
 enum class WorldSourceKind {
     Release,
-    Preview,
+    Legacy,
     NetEase,
     Levi,
-    AndroidLegacy,
-    AndroidReleaseInternal,
-    AndroidReleaseExternal,
     AppInternal,
-    External,
+    /// Every user-configured folder.
+    Other,
 };
 
 // UI-independent metadata describing a Bedrock world on disk.
@@ -30,17 +31,18 @@ struct WorldMetadata {
     std::int64_t sizeBytes{0};
     bool isValid{false};
     bool xorEncrypted{false};
-    WorldSourceKind sourceKind{WorldSourceKind::External};
+    WorldSourceKind sourceKind{WorldSourceKind::Other};
 };
 
 /// A parent directory containing world folders, also displayed in source settings.
 struct WorldSource {
     QString path;
-    WorldSourceKind kind{WorldSourceKind::External};
+    WorldSourceKind kind{WorldSourceKind::Other};
 };
 
-/// Builds the ordered source list for the current platform. Custom folders are
-/// passed in from the UI thread so the worker never reads mutable settings.
+/// Builds the ordered, de-duplicated source list for the current platform.
+/// Custom folders are passed in so the worker never reads mutable settings.
+/// Discovering launcher directories touches the filesystem; call on a worker.
 [[nodiscard]] std::vector<WorldSource> makeWorldSources(const QStringList& customPaths, bool scanLeviPath = true);
 /// Reads valid worlds from the source directory's direct child folders.
 [[nodiscard]] std::vector<WorldMetadata> scanWorldSource(const WorldSource& source);

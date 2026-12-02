@@ -267,6 +267,14 @@ setting::Settings setting::read() {
 
 QString setting::save() { return save(current()); }
 
+QString setting::saveCustomWorldPaths(const QStringList& paths) {
+    Settings persisted = read();
+    persisted.customWorldPaths = paths;
+    if (QString error = save(persisted); !error.isEmpty()) return error;
+    mutableSettings().customWorldPaths = paths;
+    return {};
+}
+
 QString setting::save(const Settings& values) {
     QSettings s(app_paths::configFile(), QSettings::IniFormat);
 

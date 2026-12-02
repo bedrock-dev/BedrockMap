@@ -10,6 +10,8 @@
 #include "loader/worldsource.h"
 
 struct WorldScanResult {
+    /// Empty when only recent worlds were scanned.
+    std::vector<WorldSource> sources;
     std::vector<WorldMetadata> worlds;
     std::vector<WorldMetadata> recentWorlds;
 };
@@ -25,6 +27,7 @@ class WorldScanService final : public QObject {
 
     [[nodiscard]] bool isLoading() const { return loading_; }
     [[nodiscard]] QString error() const { return error_; }
+    [[nodiscard]] const std::vector<WorldSource>& sources() const { return result_.sources; }
     [[nodiscard]] const std::vector<WorldMetadata>& worlds() const { return result_.worlds; }
     [[nodiscard]] const std::vector<WorldMetadata>& recentWorlds() const { return result_.recentWorlds; }
 

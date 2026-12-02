@@ -93,6 +93,7 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
     });
     connect(&world_file_watcher_, &QFutureWatcher<QString>::finished, this, &AppController::finishWorldFileOperation);
     sessions_.setWorldListModel(&worlds_);
+    connect(&settings_, &SettingsViewModel::worldSourcesChanged, &worlds_, &WorldListModel::refresh);
     initializePermissionListeners();
     connect(&sessions_, &SessionController::activeSessionChanged, this, &AppController::activeSessionChanged);
     connect(&sessions_, &SessionController::activeIndexChanged, this, &AppController::workspaceIndexChanged);

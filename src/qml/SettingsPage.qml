@@ -92,13 +92,17 @@ Item {
         return "<a href=\"" + credit.licenseUrl + "\">" + credit.license + "</a>"
     }
 
+    function addWorldPath(path) {
+        const error = App.settings.addCustomWorldPath(path)
+        if (error.length > 0)
+            App.notifications.error(error)
+        return error.length === 0
+    }
+
     FolderDialog {
         id: worldFolderDialog
         title: qsTr("Add world folder")
-        onAccepted: {
-            App.settings.addCustomWorldPath(String(selectedFolder))
-            App.settings.saveWorldSources()
-        }
+        onAccepted: page.addWorldPath(String(selectedFolder))
     }
 
     FileUrlDialog {
@@ -476,12 +480,33 @@ Item {
                                 visible: !Theme.touch
                                 onClicked: worldFolderDialog.open()
                             }
+                            // Android pickers return content URIs and cannot select
+                            // Android/data, so touch platforms take a typed path.
+                            AppTextField {
+                                id: worldPathField
+                                Layout.fillWidth: true
+                                visible: Theme.touch
+                                text: App.settings.externalStorageDirectory + "/"
+                                placeholderText: qsTr("Absolute path to a folder containing worlds")
+                                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                                                  | Qt.ImhUrlCharactersOnly
+                            }
+                            AppButton {
+                                compact: true
+                                text: qsTr("Add")
+                                visible: Theme.touch
+                                onClicked: {
+                                    if (page.addWorldPath(worldPathField.text))
+                                        worldPathField.text = App.settings.externalStorageDirectory + "/"
+                                }
+                            }
                             Item {
                                 Layout.fillWidth: true
+                                visible: !Theme.touch
                             }
                         }
                         Repeater {
-                            model: App.settings.worldSources
+                            model: App.worlds.sources
                             delegate: RowLayout {
                                 required property var modelData
                                 Layout.fillWidth: true
@@ -498,20 +523,15 @@ Item {
                                     font.pixelSize: Theme.fontSmall
                                     elide: Text.ElideMiddle
                                 }
-                                Text {
-                                    visible: !modelData.path
-                                    text: qsTr("Not configured")
-                                    color: Theme.warning
-                                    font.pixelSize: Theme.fontSmall
-                                }
                                 AppIconButton {
                                     visible: modelData.removable
                                     iconName: "close"
                                     label: qsTr("Remove world folder")
                                     buttonSize: Theme.iconButtonSmallSize
                                     onClicked: {
-                                        App.settings.removeCustomWorldPath(modelData.path)
-                                        App.settings.saveWorldSources()
+                                        const error = App.settings.removeCustomWorldPath(modelData.path)
+                                        if (error.length > 0)
+                                            App.notifications.error(error)
                                     }
                                 }
                             }
@@ -550,6 +570,8 @@ Item {
                     }
                     SettingGroup {
                         title: qsTr("Startup")
+                        // LeviLauncher discovery exists only on Windows.
+                        visible: Qt.platform.os === "windows"
                         SettingSwitchRow {
                             label: qsTr("Scan LeviLauncher paths")
                             setting: "scanLeviPath"

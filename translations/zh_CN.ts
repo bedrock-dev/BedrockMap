@@ -2254,6 +2254,14 @@
         <translation>图片路径</translation>
     </message>
     <message>
+        <source>Absolute path to a folder containing worlds</source>
+        <translation>包含世界的文件夹的绝对路径</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>添加</translation>
+    </message>
+    <message>
         <source>Secret key</source>
         <translation>密钥</translation>
     </message>
@@ -2510,10 +2518,6 @@
         <translation>添加目录</translation>
     </message>
     <message>
-        <source>Not configured</source>
-        <translation>未配置</translation>
-    </message>
-    <message>
         <source>Remove world folder</source>
         <translation>移除世界目录</translation>
     </message>
@@ -2639,6 +2643,10 @@
     <message>
         <source>Could not import the background image: %1</source>
         <translation>无法导入背景图片：%1</translation>
+    </message>
+    <message>
+        <source>Enter an absolute folder path.</source>
+        <translation>请输入文件夹的绝对路径。</translation>
     </message>
 </context>
 <context>
@@ -3522,11 +3530,7 @@ Continue?</source>
     <name>WorldSource</name>
     <message>
         <source>Release</source>
-        <translation>正式版</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>测试版</translation>
+        <translation>新版</translation>
     </message>
     <message>
         <source>NetEase</source>
@@ -3537,24 +3541,16 @@ Continue?</source>
         <translation>Levi</translation>
     </message>
     <message>
+        <source>Other</source>
+        <translation>其他</translation>
+    </message>
+    <message>
         <source>Legacy</source>
         <translation>旧版</translation>
     </message>
     <message>
-        <source>Release internal</source>
-        <translation>正式版内部</translation>
-    </message>
-    <message>
-        <source>Release external</source>
-        <translation>正式版外部</translation>
-    </message>
-    <message>
         <source>App internal</source>
         <translation>软件内部</translation>
-    </message>
-    <message>
-        <source>External</source>
-        <translation>外部</translation>
     </message>
 </context>
 <context>

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/platform.h"
 #include "io/documentio.h"
 #include "level_dat.h"
 #include "loader/leveldbxor.h"
@@ -79,41 +80,31 @@ namespace {
         return info;
     }
 
-    void appendWindowsWorldSources(std::vector<WorldSource>& sources, bool scanLeviPath) {
-        const QString games = QStringLiteral("games/com.mojang/minecraftWorlds");
-        QSet<QString> seen;
-        const auto append = [&](WorldSource source) {
-            source.path = io::DocumentIo::canonicalLocalPath(source.path);
-            if (source.path.isEmpty() || seen.contains(source.path)) return;
-            seen.insert(source.path);
-            sources.push_back(std::move(source));
-        };
+    /// Bedrock's worlds directory below an installation data root.
+    QString bedrockWorlds(const QString& root) { return QDir(root).filePath(QStringLiteral("games/com.mojang/minecraftWorlds")); }
 
+    void appendWindowsWorldSources(std::vector<WorldSource>& sources, bool scanLeviPath) {
         const QString local = qEnvironmentVariable("LOCALAPPDATA");
         if (!local.isEmpty()) {
-            for (bool preview : {false, true}) {
-                const QString package = preview ? QStringLiteral("Packages/Microsoft.MinecraftWindowsBeta_8wekyb3d8bbwe/LocalState")
-                                                : QStringLiteral("Packages/Microsoft.MinecraftUWP_8wekyb3d8bbwe/LocalState");
-                append({.path = QDir(local + QLatin1Char('/') + package).filePath(games),
-                        .kind = preview ? WorldSourceKind::Preview : WorldSourceKind::Release});
+            for (const char* package : {"Microsoft.MinecraftUWP_8wekyb3d8bbwe", "Microsoft.MinecraftWindowsBeta_8wekyb3d8bbwe"}) {
+                const QString root = QDir(local).filePath(QStringLiteral("Packages/%1/LocalState").arg(QLatin1StringView(package)));
+                sources.push_back({.path = bedrockWorlds(root), .kind = WorldSourceKind::Legacy});
             }
         }
 
         const QString appData = qEnvironmentVariable("APPDATA");
         if (appData.isEmpty()) return;
-        append(
+        sources.push_back(
             {.path = QDir(appData).filePath(QStringLiteral("MinecraftPC_Netease_PB/minecraftWorlds")), .kind = WorldSourceKind::NetEase});
 
-        const auto appendUserWorldSources = [&](const QString& base, bool levi) {
-            for (bool preview : {false, true}) {
-                const QString product = preview ? QStringLiteral("Minecraft Bedrock Preview") : QStringLiteral("Minecraft Bedrock");
-                for (const auto& user : childDirectories(QDir(base).filePath(product + QStringLiteral("/Users")))) {
-                    append({.path = QDir(user).filePath(games),
-                            .kind = levi ? WorldSourceKind::Levi : (preview ? WorldSourceKind::Preview : WorldSourceKind::Release)});
-                }
+        // GDK builds keep one data root per signed-in user.
+        const auto appendUserWorldSources = [&](const QString& base, WorldSourceKind kind) {
+            for (const char* product : {"Minecraft Bedrock", "Minecraft Bedrock Preview"}) {
+                for (const auto& user : childDirectories(QDir(base).filePath(QStringLiteral("%1/Users").arg(QLatin1StringView(product)))))
+                    sources.push_back({.path = bedrockWorlds(user), .kind = kind});
             }
         };
-        appendUserWorldSources(appData, false);
+        appendUserWorldSources(appData, WorldSourceKind::Release);
 
         if (!scanLeviPath) return;
         QStringList leviRoots;
@@ -133,46 +124,48 @@ namespace {
 
         for (const auto& root : leviRoots) {
             for (const auto& version : childDirectories(QDir(root).filePath(QStringLiteral("versions")))) {
-                appendUserWorldSources(version, true);
+                appendUserWorldSources(version, WorldSourceKind::Levi);
             }
             if (QFileInfo(root).fileName().compare(QStringLiteral("Instances"), Qt::CaseInsensitive) == 0) {
-                for (const auto& instance : childDirectories(root)) appendUserWorldSources(instance, true);
+                for (const auto& instance : childDirectories(root)) appendUserWorldSources(instance, WorldSourceKind::Levi);
             }
         }
     }
 
     void appendAndroidWorldSources(std::vector<WorldSource>& sources) {
-        sources.push_back({.path = QStringLiteral("/data/user/0/com.mojang.minecraftpe/games/com.mojang/minecraftWorlds"),
-                           .kind = WorldSourceKind::AndroidLegacy});
-        sources.push_back({.path = QStringLiteral("/data/data/com.mojang.minecraftpe/files/games/com.mojang/minecraftWorlds"),
-                           .kind = WorldSourceKind::AndroidReleaseInternal});
         sources.push_back(
-            {.path = QStringLiteral("/storage/emulated/0/Android/data/com.mojang.minecraftpe/files/games/com.mojang/minecraftWorlds"),
-             .kind = WorldSourceKind::AndroidReleaseExternal});
+            {.path = bedrockWorlds(QStringLiteral("/data/data/com.mojang.minecraftpe/files")), .kind = WorldSourceKind::Release});
+        const QString storage = platform::externalStorageDirectory();
+        if (storage.isEmpty()) return;
+        sources.push_back({.path = bedrockWorlds(QDir(storage).filePath(QStringLiteral("Android/data/com.mojang.minecraftpe/files"))),
+                           .kind = WorldSourceKind::Release});
+        sources.push_back({.path = bedrockWorlds(storage), .kind = WorldSourceKind::Legacy});
+        // NetEase and Levi locations on Android are not discovered yet.
     }
 }  // namespace
 
 std::vector<WorldSource> makeWorldSources(const QStringList& customPaths, bool scanLeviPath) {
-    std::vector<WorldSource> sources;
-    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
-    if (!appData.isEmpty()) {
-        sources.push_back({.path = QDir(appData).filePath(QStringLiteral("worlds")), .kind = WorldSourceKind::AppInternal});
-    }
+    std::vector<WorldSource> candidates;
+    if (const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation); !appData.isEmpty())
+        candidates.push_back({.path = QDir(appData).filePath(QStringLiteral("worlds")), .kind = WorldSourceKind::AppInternal});
 #if defined(Q_OS_WIN)
-    appendWindowsWorldSources(sources, scanLeviPath);
+    appendWindowsWorldSources(candidates, scanLeviPath);
 #elif defined(Q_OS_ANDROID)
     Q_UNUSED(scanLeviPath);
-    appendAndroidWorldSources(sources);
+    appendAndroidWorldSources(candidates);
 #else
     Q_UNUSED(scanLeviPath);
 #endif
+    for (const auto& path : customPaths) candidates.push_back({.path = path, .kind = WorldSourceKind::Other});
 
+    // Keep one entry per directory; built-in kinds come first and win.
+    std::vector<WorldSource> sources;
     QSet<QString> seen;
-    for (const auto& path : customPaths) {
-        const QString normalized = io::DocumentIo::canonicalLocalPath(path);
-        if (normalized.isEmpty() || seen.contains(normalized)) continue;
-        seen.insert(normalized);
-        sources.push_back({.path = normalized, .kind = WorldSourceKind::External});
+    for (auto& source : candidates) {
+        source.path = io::DocumentIo::canonicalLocalPath(source.path);
+        if (source.path.isEmpty() || seen.contains(source.path)) continue;
+        seen.insert(source.path);
+        sources.push_back(std::move(source));
     }
     return sources;
 }
@@ -208,22 +201,16 @@ QString worldSourceLabel(WorldSourceKind kind) {
     switch (kind) {
         case WorldSourceKind::Release:
             return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "Release"));
-        case WorldSourceKind::Preview:
-            return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "Preview"));
+        case WorldSourceKind::Legacy:
+            return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "Legacy"));
         case WorldSourceKind::NetEase:
             return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "NetEase"));
         case WorldSourceKind::Levi:
             return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "Levi"));
-        case WorldSourceKind::AndroidLegacy:
-            return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "Legacy"));
-        case WorldSourceKind::AndroidReleaseInternal:
-            return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "Release internal"));
-        case WorldSourceKind::AndroidReleaseExternal:
-            return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "Release external"));
         case WorldSourceKind::AppInternal:
             return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "App internal"));
-        case WorldSourceKind::External:
-            return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "External"));
+        case WorldSourceKind::Other:
+            return QString::fromUtf8(QT_TRANSLATE_NOOP("WorldSource", "Other"));
     }
     return {};
 }

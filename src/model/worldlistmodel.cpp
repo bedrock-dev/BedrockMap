@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QUrl>
+#include <QVariantMap>
 #include <utility>
 
 #include "loader/worldsource.h"
@@ -99,8 +100,8 @@ WorldListModel::WorldListModel(QObject* parent)
 void WorldListModel::setSourceFilter(const QString& source) {
     if (source_filter_ == source) return;
     source_filter_ = source;
-    // Match the complete stable label, so "Release" does not also accept
-    // "Release internal". An empty filter represents all sources.
+    // Match the complete stable label rather than a substring. An empty
+    // filter represents all sources.
     filtered_model_.setFilterRegularExpression(source.isEmpty() ? QString{}
                                                                 : QRegularExpression::anchoredPattern(QRegularExpression::escape(source)));
     emit sourceFilterChanged();
@@ -119,7 +120,16 @@ void WorldListModel::recordRecentWorld(const QString& path) {
 }
 
 void WorldListModel::updateWorldLists(bool scannedSources) {
-    if (scannedSources) setWorlds(scan_service_.worlds());
+    if (scannedSources) {
+        setWorlds(scan_service_.worlds());
+        sources_.clear();
+        for (const auto& source : scan_service_.sources()) {
+            sources_.append(QVariantMap{{QStringLiteral("path"), source.path},
+                                        {QStringLiteral("label"), worldSourceLabel(source.kind)},
+                                        {QStringLiteral("removable"), source.kind == WorldSourceKind::Other}});
+        }
+        emit sourcesChanged();
+    }
     recent_model_.setWorlds(scan_service_.recentWorlds());
     QStringList sources;
     for (const auto& world : worlds()) {

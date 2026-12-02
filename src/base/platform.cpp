@@ -295,6 +295,22 @@ namespace platform {
 #endif
     }
 
+    QString externalStorageDirectory() {
+#if defined(Q_OS_ANDROID)
+        static const QString directory = [] {
+            const auto file =
+                QJniObject::callStaticObjectMethod("android/os/Environment", "getExternalStorageDirectory", "()Ljava/io/File;");
+            QJniEnvironment env;
+            if (env.checkAndClearExceptions() || !file.isValid()) return QString{};
+            const QString path = file.callObjectMethod<jstring>("getAbsolutePath").toString();
+            return env.checkAndClearExceptions() ? QString{} : path;
+        }();
+        return directory;
+#else
+        return {};
+#endif
+    }
+
     void requestAllFilesPermission() {
 #if defined(Q_OS_ANDROID)
         const auto context = QNativeInterface::QAndroidApplication::context();

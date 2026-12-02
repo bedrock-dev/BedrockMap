@@ -31,6 +31,10 @@ namespace platform {
     /// no equivalent restriction.
     bool hasAllFilesPermission();
 
+    /// Primary shared storage root, e.g. /storage/emulated/0 for the current
+    /// Android user; empty on other platforms.
+    [[nodiscard]] QString externalStorageDirectory();
+
     /// Opens Android's storage permission request after a user clicks a button.
     void requestAllFilesPermission();
 

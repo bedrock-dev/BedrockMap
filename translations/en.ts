@@ -2254,6 +2254,14 @@
         <translation>Image path</translation>
     </message>
     <message>
+        <source>Absolute path to a folder containing worlds</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">Add</translation>
+    </message>
+    <message>
         <source>Secret key</source>
         <translation>Secret key</translation>
     </message>
@@ -2510,10 +2518,6 @@
         <translation>Add folder</translation>
     </message>
     <message>
-        <source>Not configured</source>
-        <translation>Not configured</translation>
-    </message>
-    <message>
         <source>Remove world folder</source>
         <translation>Remove world folder</translation>
     </message>
@@ -2639,6 +2643,10 @@
     <message>
         <source>Could not import the background image: %1</source>
         <translation>Could not import the background image: %1</translation>
+    </message>
+    <message>
+        <source>Enter an absolute folder path.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -3525,10 +3533,6 @@ Continue?</translation>
         <translation>Release</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>Preview</translation>
-    </message>
-    <message>
         <source>NetEase</source>
         <translation>NetEase</translation>
     </message>
@@ -3537,24 +3541,16 @@ Continue?</translation>
         <translation>Levi</translation>
     </message>
     <message>
+        <source>Other</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Legacy</source>
         <translation>Legacy</translation>
     </message>
     <message>
-        <source>Release internal</source>
-        <translation>Release internal</translation>
-    </message>
-    <message>
-        <source>Release external</source>
-        <translation>Release external</translation>
-    </message>
-    <message>
         <source>App internal</source>
         <translation>App internal</translation>
-    </message>
-    <message>
-        <source>External</source>
-        <translation>External</translation>
     </message>
 </context>
 <context>

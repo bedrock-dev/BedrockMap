@@ -2,18 +2,18 @@
 
 #include <QColor>
 #include <QDateTime>
+#include <QDir>
 #include <QFont>
 #include <QFontInfo>
 #include <QGuiApplication>
 #include <QSettings>
-#include <QVariantMap>
 #include <algorithm>
 #include <cmath>
 
 #include "base/apppaths.h"
 #include "base/config.h"
+#include "base/platform.h"
 #include "io/documentio.h"
-#include "loader/worldsource.h"
 
 namespace {
     constexpr qint64 kMaximumBackgroundImageBytes = 64LL * 1024 * 1024;
@@ -45,18 +45,6 @@ bool SettingsViewModel::save() {
     emit settingsSaved();
     return true;
 }
-bool SettingsViewModel::saveWorldSources() {
-    setting::Settings persisted = setting::read();
-    persisted.customWorldPaths = values_.customWorldPaths;
-    const QString error = setting::save(persisted);
-    if (!error.isEmpty()) {
-        emit errorChanged(error);
-        return false;
-    }
-    emit settingsSaved();
-    return true;
-}
-
 void SettingsViewModel::acknowledgeStartupNotice() {
     if (!startup_notice_required_) return;
     QSettings settings(app_paths::configFile(), QSettings::IniFormat);
@@ -94,17 +82,7 @@ QString SettingsViewModel::clearBackgroundImage() {
     return stat.info.exists ? io::DocumentIo::remove(location) : QString{};
 }
 
-QVariantList SettingsViewModel::worldSources() const {
-    QVariantList result;
-    for (const auto& source : makeWorldSources(values_.customWorldPaths, values_.scanLeviPath)) {
-        QVariantMap entry;
-        entry.insert(QStringLiteral("path"), source.path);
-        entry.insert(QStringLiteral("label"), worldSourceLabel(source.kind));
-        entry.insert(QStringLiteral("removable"), source.kind == WorldSourceKind::External);
-        result.append(entry);
-    }
-    return result;
-}
+QString SettingsViewModel::externalStorageDirectory() const { return platform::externalStorageDirectory(); }
 void SettingsViewModel::setColorTheme(const QString& v) {
     if (v != QStringLiteral("light") && v != QStringLiteral("dark") && v != QStringLiteral("black") && v != QStringLiteral("system"))
         return;
@@ -288,26 +266,28 @@ void SettingsViewModel::setScanLeviPath(bool v) {
     emit settingsChanged();
 }
 
-void SettingsViewModel::addCustomWorldPath(const QString& path) {
-    const QString normalized = io::DocumentIo::canonicalLocalPath(path.trimmed());
-    if (normalized.isEmpty()) return;
-    for (const auto& existing : values_.customWorldPaths) {
-        if (io::DocumentIo::canonicalLocalPath(existing) == normalized) return;
-    }
-    values_.customWorldPaths.append(normalized);
-    emit settingsChanged();
+QString SettingsViewModel::addCustomWorldPath(const QString& path) {
+    const QString local = io::resolveLocalPath(path.trimmed());
+    if (local.isEmpty() || !QDir::isAbsolutePath(local)) return tr("Enter an absolute folder path.");
+    const QString normalized = io::DocumentIo::canonicalLocalPath(local);
+    if (values_.customWorldPaths.contains(normalized)) return {};
+    QStringList paths = values_.customWorldPaths;
+    paths.append(normalized);
+    return applyCustomWorldPaths(std::move(paths));
 }
 
-void SettingsViewModel::removeCustomWorldPath(const QString& path) {
-    const QString normalized = io::DocumentIo::canonicalLocalPath(path.trimmed());
-    if (normalized.isEmpty()) return;
-    for (int i = 0; i < values_.customWorldPaths.size(); ++i) {
-        if (io::DocumentIo::canonicalLocalPath(values_.customWorldPaths.at(i)) == normalized) {
-            values_.customWorldPaths.removeAt(i);
-            emit settingsChanged();
-            return;
-        }
-    }
+QString SettingsViewModel::removeCustomWorldPath(const QString& path) {
+    const QString normalized = io::DocumentIo::canonicalLocalPath(path);
+    QStringList paths = values_.customWorldPaths;
+    if (paths.removeIf([&](const QString& existing) { return io::DocumentIo::canonicalLocalPath(existing) == normalized; }) == 0) return {};
+    return applyCustomWorldPaths(std::move(paths));
+}
+
+QString SettingsViewModel::applyCustomWorldPaths(QStringList paths) {
+    if (QString error = setting::saveCustomWorldPaths(paths); !error.isEmpty()) return error;
+    values_.customWorldPaths = std::move(paths);
+    emit worldSourcesChanged();
+    return {};
 }
 
 #undef BM_SET_STRING

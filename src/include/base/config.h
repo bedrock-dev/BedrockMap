@@ -157,6 +157,9 @@ namespace setting {
     /// Persist settings without changing the active process snapshot.
     [[nodiscard]] QString save();
     [[nodiscard]] QString save(const Settings& settings);
+    /// World sources apply immediately: persist only the custom folders and
+    /// update the active snapshot so the next scan uses them.
+    [[nodiscard]] QString saveCustomWorldPaths(const QStringList& paths);
 
     /// Round down to a supported power of two, clamped to [2, 4096].
     constexpr int normalizeZoomScale(int value) {

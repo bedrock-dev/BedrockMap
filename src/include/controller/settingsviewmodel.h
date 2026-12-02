@@ -3,8 +3,8 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
-#include <QVariantList>
 
 #include "base/config.h"
 
@@ -72,8 +72,7 @@ class SettingsViewModel final : public QObject {
     Q_PROPERTY(bool checkUpdate READ checkUpdate WRITE setCheckUpdate NOTIFY settingsChanged)
     Q_PROPERTY(bool scanLeviPath READ scanLeviPath WRITE setScanLeviPath NOTIFY settingsChanged)
     Q_PROPERTY(bool startupNoticeRequired READ startupNoticeRequired NOTIFY startupNoticeRequiredChanged)
-    Q_PROPERTY(QStringList customWorldPaths READ customWorldPaths NOTIFY settingsChanged)
-    Q_PROPERTY(QVariantList worldSources READ worldSources NOTIFY settingsChanged)
+    Q_PROPERTY(QString externalStorageDirectory READ externalStorageDirectory CONSTANT)
 
    public:
     explicit SettingsViewModel(QObject* parent);
@@ -135,14 +134,12 @@ class SettingsViewModel final : public QObject {
     bool checkUpdate() const { return values_.checkUpdate; }
     bool scanLeviPath() const { return values_.scanLeviPath; }
     bool startupNoticeRequired() const { return startup_notice_required_; }
-    QStringList customWorldPaths() const { return values_.customWorldPaths; }
-    QVariantList worldSources() const;
+    QString externalStorageDirectory() const;
 
     Q_INVOKABLE bool save();
     Q_INVOKABLE void acknowledgeStartupNotice();
     /// Persists only the custom world folder list, leaving unrelated pending
     /// settings untouched.
-    Q_INVOKABLE bool saveWorldSources();
     Q_INVOKABLE void reset();
     Q_INVOKABLE QString importBackgroundImage(const QUrl& source);
     Q_INVOKABLE QString clearBackgroundImage();
@@ -202,10 +199,13 @@ class SettingsViewModel final : public QObject {
     void setHeightMapCacheSize(int value);
     void setCheckUpdate(bool value);
     void setScanLeviPath(bool value);
-    Q_INVOKABLE void addCustomWorldPath(const QString& path);
-    Q_INVOKABLE void removeCustomWorldPath(const QString& path);
+    /// Custom world folders apply immediately and emit worldSourcesChanged.
+    /// Accepts a file URL or an absolute path; returns an error, or empty on success.
+    Q_INVOKABLE QString addCustomWorldPath(const QString& path);
+    Q_INVOKABLE QString removeCustomWorldPath(const QString& path);
 
    signals:
+    void worldSourcesChanged();
     void colorThemeChanged();
     void languageChanged();
     void fontSizeChanged();
@@ -217,6 +217,7 @@ class SettingsViewModel final : public QObject {
 
    private:
     void emitAllChanged();
+    [[nodiscard]] QString applyCustomWorldPaths(QStringList paths);
     setting::Settings values_;
     bool startup_notice_required_{true};
 };

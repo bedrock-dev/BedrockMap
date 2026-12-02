@@ -5,6 +5,7 @@
 #include <QSortFilterProxyModel>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 
 #include "loader/recentworldstore.h"
 #include "loader/worldscanservice.h"
@@ -46,6 +47,8 @@ class WorldListModel final : public WorldMetadataListModel {
     Q_PROPERTY(QAbstractItemModel* recentWorlds READ recentWorlds CONSTANT)
     Q_PROPERTY(QAbstractItemModel* allWorlds READ allWorlds CONSTANT)
     Q_PROPERTY(QStringList sourceOptions READ sourceOptions NOTIFY sourceOptionsChanged)
+    /// Scanned world sources: path, label and whether the user can remove it.
+    Q_PROPERTY(QVariantList sources READ sources NOTIFY sourcesChanged)
     Q_PROPERTY(QString sourceFilter READ sourceFilter WRITE setSourceFilter NOTIFY sourceFilterChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
@@ -56,6 +59,7 @@ class WorldListModel final : public WorldMetadataListModel {
     [[nodiscard]] QAbstractItemModel* recentWorlds() { return &recent_model_; }
     [[nodiscard]] QAbstractItemModel* allWorlds() { return &filtered_model_; }
     [[nodiscard]] QStringList sourceOptions() const { return source_options_; }
+    [[nodiscard]] QVariantList sources() const { return sources_; }
     [[nodiscard]] QString sourceFilter() const { return source_filter_; }
     void setSourceFilter(const QString& source);
     [[nodiscard]] bool loading() const { return scan_service_.isLoading(); }
@@ -68,6 +72,7 @@ class WorldListModel final : public WorldMetadataListModel {
     void loadingChanged();
     void errorChanged();
     void sourceOptionsChanged();
+    void sourcesChanged();
     void sourceFilterChanged();
 
    private:
@@ -78,6 +83,7 @@ class WorldListModel final : public WorldMetadataListModel {
     WorldMetadataListModel recent_model_;
     QSortFilterProxyModel filtered_model_;
     QStringList source_options_;
+    QVariantList sources_;
     QString source_filter_;
 };
 

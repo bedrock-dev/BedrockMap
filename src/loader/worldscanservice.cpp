@@ -18,17 +18,17 @@ namespace {
     WorldScanResult collectWorlds(const QStringList& customPaths, bool scanLeviPath, const QStringList& recentPaths, bool scanSources) {
         QElapsedTimer timer;
         timer.start();
-        const auto sources = scanSources ? makeWorldSources(customPaths, scanLeviPath) : std::vector<WorldSource>{};
-        qInfo() << "[WorldScan] Scan started: scanSources=" << scanSources << "sources=" << sources.size()
+        WorldScanResult result;
+        if (scanSources) result.sources = makeWorldSources(customPaths, scanLeviPath);
+        qInfo() << "[WorldScan] Scan started: scanSources=" << scanSources << "sources=" << result.sources.size()
                 << "customPaths=" << customPaths.size() << "recentPaths=" << recentPaths.size();
 #ifdef Q_OS_ANDROID
         qInfo().noquote() << "[WorldScan] Permissions: allFiles=" << platform::hasAllFilesPermission()
                           << "shizuku=" << platform::shizukuPermission();
 #endif
 
-        WorldScanResult result;
         QHash<QString, std::size_t> seen;
-        for (const auto& source : sources) {
+        for (const auto& source : result.sources) {
             for (auto& info : scanWorldSource(source)) {
                 const auto path = io::DocumentIo::canonicalLocalPath(QString::fromStdString(info.path));
                 if (path.isEmpty() || seen.contains(path)) continue;
