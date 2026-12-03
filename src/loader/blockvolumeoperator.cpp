@@ -39,14 +39,13 @@ namespace {
     }
 
     std::string_view blockName(const bl::nbt::compound_tag* block) {
-        static constexpr std::string_view unknown = "minecraft:unknown";
-        if (!block) return unknown;
+        if (!block) return bl::UNKNOWN_BLOCK_NAME;
         const auto* nameTag = block->get("name");
         const auto* name = nameTag ? nameTag->as<const bl::nbt::string_tag*>() : nullptr;
-        return name ? std::string_view(name->value) : unknown;
+        return name ? std::string_view(name->value) : bl::UNKNOWN_BLOCK_NAME;
     }
 
-    bool isAirBlockName(std::string_view name) { return bl::is_air_block_name(name) || name == "minecraft:unknown"; }
+    bool isAirBlockName(std::string_view name) { return bl::is_air_block_name(name) || bl::is_unknown_block_name(name); }
 
     bool readBlockEntityPosition(const bl::nbt::compound_tag* entity, bl::block_pos& position) {
         if (!entity) return false;

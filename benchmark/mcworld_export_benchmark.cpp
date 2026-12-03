@@ -10,11 +10,9 @@
 #include <QString>
 #include <QTemporaryDir>
 
-#include <charconv>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
-#include <system_error>
 #include <vector>
 
 namespace benchmark {
@@ -34,40 +32,9 @@ namespace benchmark {
             qint64 output_bytes{0};
         };
 
-        bool parsePositiveInt(std::string_view text, int& value) {
-            int parsed = 0;
-            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), parsed);
-            if (error != std::errc{} || end != text.data() + text.size() || parsed <= 0) return false;
-            value = parsed;
-            return true;
-        }
-
         bool parseOptions(const std::vector<std::string_view>& arguments, Options& options) {
-            if (arguments.empty() || arguments.front() == "--help" || arguments.front() == "-h") return false;
+            if (arguments.size() != 1 || arguments.front() == "--help" || arguments.front() == "-h") return false;
             options.world_path = QString::fromUtf8(arguments.front().data(), qsizetype(arguments.front().size()));
-
-            for (std::size_t index = 1; index < arguments.size(); ++index) {
-                const auto option = arguments[index];
-                if (option != "--warmup" && option != "--repeat") {
-                    std::printf("mcworld-export: unknown option '%.*s'.\n", static_cast<int>(option.size()), option.data());
-                    return false;
-                }
-                if (++index == arguments.size()) {
-                    std::printf("mcworld-export: '%.*s' requires a positive integer.\n", static_cast<int>(option.size()),
-                                option.data());
-                    return false;
-                }
-                int value = 0;
-                if (!parsePositiveInt(arguments[index], value)) {
-                    std::printf("mcworld-export: '%.*s' is not a positive integer.\n", static_cast<int>(arguments[index].size()),
-                                arguments[index].data());
-                    return false;
-                }
-                if (option == "--warmup")
-                    options.timer.warmup_runs = value;
-                else
-                    options.timer.measured_runs = value;
-            }
             return true;
         }
 
@@ -93,12 +60,11 @@ namespace benchmark {
             return bytes;
         }
 
-        PackResult packWorld(const std::vector<SourceEntry>& entries, QZipWriter::CompressionPolicy policy,
-                             const QString& output_path) {
+        PackResult packWorld(const std::vector<SourceEntry>& entries, const QString& output_path) {
             QFile::remove(output_path);
             QZipWriter writer(output_path);
             if (!writer.isWritable()) return {QStringLiteral("cannot create benchmark archive"), 0};
-            writer.setCompressionPolicy(policy);
+            writer.setCompressionPolicy(QZipWriter::NeverCompress);
 
             for (const auto& entry : entries) {
                 QFile input(entry.path);
@@ -113,28 +79,12 @@ namespace benchmark {
             return {{}, QFileInfo(output_path).size()};
         }
 
-        struct PolicyResult {
-            BenchmarkTiming timing;
-            PackResult pack;
-        };
-
-        PolicyResult measurePolicy(const char* label, QZipWriter::CompressionPolicy policy,
-                                   const std::vector<SourceEntry>& entries, const QString& output_path,
-                                   const BenchmarkTimerOptions& timer_options) {
-            const BenchmarkTimer timer(timer_options);
-            PackResult pack;
-            const auto timing = timer.measure(label, [&] {
-                pack = packWorld(entries, policy, output_path);
-                if (!pack.error.isEmpty()) throw std::runtime_error(pack.error.toStdString());
-            });
-            return {timing, pack};
-        }
     }  // namespace
 
     int runMcworldExport(const std::vector<std::string_view>& arguments) {
         Options options;
         if (!parseOptions(arguments, options)) {
-            std::printf("Usage: BedrockMapBenchmark mcworld-export <world-path> [--warmup N] [--repeat N]\n");
+            std::printf("Usage: BedrockMapBenchmark mcworld-export <world-path>\n");
             return 1;
         }
         if (!QFileInfo(options.world_path).isDir()) {
@@ -155,36 +105,28 @@ namespace benchmark {
         }
         const QString output_path = output_dir.filePath(QStringLiteral("benchmark.mcworld"));
 
-        std::printf("\n== mcworld ZIP compression ==\n");
+        std::printf("\n== mcworld ZIP export ==\n");
         std::printf("world: %s\n", options.world_path.toUtf8().constData());
         std::printf("source: %lld files, %.2f MiB\n", static_cast<long long>(entries.size()),
                     static_cast<double>(source_bytes) / 1048576.0);
-        std::printf("runs: %d warmup, %d measured\n", options.timer.warmup_runs, options.timer.measured_runs);
-        std::printf("Packing only: includes ZIP writes and file reads; excludes VFS destination copying.\n");
+        std::printf("runs: 1 warmup, 3 measured\n");
+        std::printf("Production NeverCompress mode: includes ZIP writes and file reads; excludes VFS destination copying.\n");
         std::fflush(stdout);
 
         try {
-            const auto deflated =
-                measurePolicy("always-compress", QZipWriter::AlwaysCompress, entries, output_path, options.timer);
-            const auto stored = measurePolicy("never-compress", QZipWriter::NeverCompress, entries, output_path, options.timer);
-
-            const auto print_result = [source_bytes](const PolicyResult& result) {
-                const double median_seconds = result.timing.median_ms / 1000.0;
-                const double throughput =
-                    median_seconds > 0.0 ? static_cast<double>(source_bytes) / 1048576.0 / median_seconds : 0.0;
-                std::printf("\n%s\n", result.timing.label.c_str());
-                std::printf("wall: min %.2f, median %.2f, mean %.2f, max %.2f ms\n", result.timing.minimum_ms,
-                            result.timing.median_ms, result.timing.mean_ms, result.timing.maximum_ms);
-                std::printf("source throughput: %.2f MiB/s\n", throughput);
-                std::printf("output: %.2f MiB\n", static_cast<double>(result.pack.output_bytes) / 1048576.0);
-            };
-            print_result(deflated);
-            print_result(stored);
-
-            const double speedup = stored.timing.median_ms > 0.0 ? deflated.timing.median_ms / stored.timing.median_ms : 0.0;
-            const double size_ratio =
-                stored.pack.output_bytes > 0 ? static_cast<double>(deflated.pack.output_bytes) / stored.pack.output_bytes : 0.0;
-            std::printf("\nstored speedup: %.2fx; stored output size: %.2fx deflated output\n", speedup, size_ratio);
+            const BenchmarkTimer timer(options.timer);
+            PackResult pack;
+            const auto timing = timer.measure("mcworld-export", [&] {
+                pack = packWorld(entries, output_path);
+                if (!pack.error.isEmpty()) throw std::runtime_error(pack.error.toStdString());
+            });
+            const double median_seconds = timing.median_ms / 1000.0;
+            const double throughput =
+                median_seconds > 0.0 ? static_cast<double>(source_bytes) / 1048576.0 / median_seconds : 0.0;
+            std::printf("wall: min %.2f, median %.2f, mean %.2f, max %.2f ms\n", timing.minimum_ms, timing.median_ms,
+                        timing.mean_ms, timing.maximum_ms);
+            std::printf("source throughput: %.2f MiB/s\n", throughput);
+            std::printf("output: %.2f MiB\n", static_cast<double>(pack.output_bytes) / 1048576.0);
             return 0;
         } catch (const std::exception& error) {
             std::printf("mcworld-export: %s\n", error.what());

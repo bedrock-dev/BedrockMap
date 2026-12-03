@@ -25,29 +25,31 @@ namespace {
                            int y_solid) {
         const int x = (rw << 4) + chx;
         const int z = (rh << 4) + chz;
-        const auto raw_info = chunk.get_block_with_color(chx, y, chz);
+        const auto* raw_info = chunk.get_block_entry(chx, y, chz);
+        if (!raw_info) return;
         const auto biome = chunk.get_biome(chx, y, chz);
 
-        bl::block_appearance solid_info = raw_info;
+        const auto* solid_info = raw_info;
         int16_t solid_height = static_cast<int16_t>(y);
         if (y_solid >= 0 && y_solid < y) {
-            solid_info = chunk.get_block_with_color(chx, y_solid, chz);
-            solid_height = static_cast<int16_t>(y_solid);
+            const auto* solid_entry = chunk.get_block_entry(chx, y_solid, chz);
+            if (solid_entry) {
+                solid_info = solid_entry;
+                solid_height = static_cast<int16_t>(y_solid);
+            }
         }
 
-        bl::block_appearance render_info = raw_info;
-        const bool transparent_water_overlay =
-            setting::current().transparentWater && raw_info.name == "minecraft:water" && y_solid >= 0 && y_solid < y;
-        if (transparent_water_overlay) render_info = solid_info;
+        const bool transparent_water_overlay = setting::current().transparentWater && raw_info->is_water && y_solid >= 0 && y_solid < y;
+        const auto& render_info = transparent_water_overlay ? solid_info : raw_info;
 
         auto& tips = region.tips_info_[x][z];
-        tips.block_id = region.internBlockName(render_info.name);
+        tips.block_id = render_info->runtime_id >= 0 ? render_info->runtime_id : region.internBlockName(render_info->name);
         tips.biome = chunk.get_top_biome(chx, chz);
         tips.height = static_cast<int16_t>(y);
         tips.solid_height = solid_height;
         const auto& gpu_base = transparent_water_overlay ? solid_info : raw_info;
-        tips.gpu_base_color = qRgba(gpu_base.color.r, gpu_base.color.g, gpu_base.color.b, gpu_base.color.a);
-        tips.gpu_tint_kind = static_cast<uint8_t>(bl::block_biome_tint_kind(gpu_base.name));
+        tips.gpu_base_color = qRgba(gpu_base->base_color.r, gpu_base->base_color.g, gpu_base->base_color.b, gpu_base->base_color.a);
+        tips.gpu_tint_kind = static_cast<uint8_t>(gpu_base->tint_kind);
         tips.gpu_water_overlay = transparent_water_overlay;
         tips.gpu_biome_visible = (filter.biomes_list_.count(biome) == 0) == filter.biome_black_mode_;
     }
@@ -70,7 +72,7 @@ namespace {
         if (filter.isBlockFilterDefault()) {
             for (int x = 0; x < 16; ++x) {
                 for (int z = 0; z < 16; ++z) {
-                    auto [top_y, solid_y] = chunk.get_top_y(x, z, 319);
+                    auto [top_y, solid_y] = chunk.get_top_y(x, z, max_y);
                     if (top_y >= min_y) readTerrainColumn(region, chunk, filter, rw, rh, x, z, top_y, solid_y);
                 }
             }
@@ -89,14 +91,14 @@ namespace {
                     if (!found && (filter.blocks_list_.count(block) == 0) == filter.block_black_mode_) {
                         found = true;
                         found_y = y;
-                        if (block != "minecraft:water") {
+                        if (!bl::is_water_block_name(block)) {
                             solid_y = y;
                             break;
                         }
                         --y;
                         continue;
                     }
-                    if (found && !bl::is_air_block_name(block) && block != "minecraft:water") {
+                    if (found && !bl::is_air_block_name(block) && !bl::is_water_block_name(block)) {
                         solid_y = y;
                         break;
                     }
@@ -168,13 +170,28 @@ void LoadRegionTask::run() {
             for (int j = 0; j < constant::RW; j++) {
                 bl::chunk_pos p{this->pos_.x + i, this->pos_.z + j, this->pos_.dim};
                 if (this->loader_->isChunkAbsent(p)) continue;
-                chunks_[i * constant::RW + j] = this->loader_->getChunk(
-                    p, bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Actor | bl::chunk_load_policy::Others);
+                chunks_[i * constant::RW + j] =
+                    this->loader_->getChunk(p, bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Actor | bl::chunk_load_policy::HSA);
             }
         }
     }
 
     auto load_end = std::chrono::steady_clock::now();
+
+    int64_t raw_read_ns = 0;
+    int64_t subchunk_decode_ns = 0;
+    int64_t biome_decode_ns = 0;
+    int64_t actor_decode_ns = 0;
+    int64_t other_decode_ns = 0;
+    for (auto* chunk : chunks_) {
+        if (!chunk) continue;
+        const auto& load_timings = chunk->load_timings();
+        raw_read_ns += load_timings.raw_read_ns;
+        subchunk_decode_ns += load_timings.subchunk_decode_ns;
+        biome_decode_ns += load_timings.biome_decode_ns;
+        actor_decode_ns += load_timings.actor_decode_ns;
+        other_decode_ns += load_timings.other_decode_ns;
+    }
 
     for (auto& chunk : chunks_) {
         if (chunk && chunk->loaded()) {
@@ -235,6 +252,12 @@ void LoadRegionTask::run() {
     result.pos = pos_;
     result.region = std::shared_ptr<ChunkRegion>(region);
     result.load_time = load_time;
+    const auto mean_load_time = [chunk_count](int64_t total_ns) { return chunk_count > 0 ? total_ns / chunk_count / 1000 : 0; };
+    result.raw_read_time = mean_load_time(raw_read_ns);
+    result.subchunk_decode_time = mean_load_time(subchunk_decode_ns);
+    result.biome_decode_time = mean_load_time(biome_decode_ns);
+    result.actor_decode_time = mean_load_time(actor_decode_ns);
+    result.other_decode_time = mean_load_time(other_decode_ns);
     result.render_time = render_time;
     result.tile = std::move(tile);
     emit finish(std::move(result));

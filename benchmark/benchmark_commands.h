@@ -10,8 +10,11 @@ namespace benchmark {
     /// name itself and start with the path to a Bedrock world.
     int runChunkCoordsRead(const std::vector<std::string_view>& arguments);
 
-    /// Compares ZIP packing with stored and deflated entries for a world folder.
+    /// Measures production ZIP packing for a world folder.
     int runMcworldExport(const std::vector<std::string_view>& arguments);
+
+    /// Measures the production region bake task for one 8x8 chunk region.
+    int runRegionBake(const std::vector<std::string_view>& arguments);
 
     void printUsage(const char* executable);
 

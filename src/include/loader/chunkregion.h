@@ -74,7 +74,6 @@ struct ChunkRegion {
     // Region-local table for block names that are absent from the global color table.
     std::vector<std::string> local_block_names_;
     std::unordered_map<std::string, int> local_block_ids_;
-
 };
 
 struct RegionTimer {
@@ -106,6 +105,11 @@ struct RegionRenderResult {
     region_pos pos;
     std::shared_ptr<ChunkRegion> region;
     qint64 load_time{0};
+    qint64 raw_read_time{0};
+    qint64 subchunk_decode_time{0};
+    qint64 biome_decode_time{0};
+    qint64 actor_decode_time{0};
+    qint64 other_decode_time{0};
     qint64 render_time{0};
     TerrainTileSnapshot tile;
 };

@@ -43,7 +43,7 @@ namespace {
                         if (!entry || !entry->tag) continue;
                         if (!includeAir && bl::is_air_block_name(entry->name)) continue;
                         if (!includeStructureVoid && bl::is_structure_void_block_name(entry->name)) continue;
-                        if (entry->name == "minecraft:unknown") continue;
+                        if (bl::is_unknown_block_name(entry->name)) continue;
                         builder.set_block(layer, bl::block_pos{x, y, z} - bounds.min_pos, entry->tag);
                     }
                 }

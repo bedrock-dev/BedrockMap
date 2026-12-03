@@ -11,7 +11,7 @@
 /// Filters which biomes/blocks/actors get loaded for a region.
 struct MapFilter {
     std::unordered_set<int> biomes_list_{};
-    std::unordered_set<std::string> blocks_list_{"minecraft:air", "minecraft:unknown"};
+    std::unordered_set<std::string> blocks_list_{"minecraft:air", std::string{bl::UNKNOWN_BLOCK_NAME}};
     std::unordered_set<std::string> actors_list_{"item"};
     int layer{64};
     bool enable_layer_{false};
@@ -23,7 +23,8 @@ struct MapFilter {
     [[nodiscard]] bool isBlockFilterDefault() const {
         const bool hasAir =
             std::any_of(blocks_list_.begin(), blocks_list_.end(), [](const std::string& name) { return bl::is_air_block_name(name); });
-        return block_black_mode_ && !enable_layer_ && blocks_list_.size() == 2 && hasAir && blocks_list_.count("minecraft:unknown");
+        return block_black_mode_ && !enable_layer_ && blocks_list_.size() == 2 && hasAir &&
+               blocks_list_.count(std::string{bl::UNKNOWN_BLOCK_NAME});
     }
 
     void print() {
