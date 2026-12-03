@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.system.ErrnoException;
+import android.system.Os;
 
 import org.qtproject.qt.android.bindings.QtActivity;
 
@@ -12,6 +14,7 @@ import org.qtproject.qt.android.bindings.QtActivity;
 public final class BedrockMapActivity extends QtActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        disableQtAccessibility();
         setIntent(asFileViewIntent(getIntent()));
         super.onCreate(savedInstanceState);
     }
@@ -21,6 +24,22 @@ public final class BedrockMapActivity extends QtActivity {
         Intent normalized = asFileViewIntent(intent);
         setIntent(normalized);
         super.onNewIntent(normalized);
+    }
+
+    /**
+     * Qt's accessibility bridge blocks the Android UI thread on the Qt thread
+     * while the render thread waits for the EGL surface; on surface recreation
+     * (switching apps) Qt aborts with "Failed to acquire deadlock protector".
+     * The app has no screen-reader support worth that crash. Qt reads this
+     * variable each time the accessibility state changes, including once when
+     * its delegate is created, so set it before QtActivity.onCreate().
+     */
+    private static void disableQtAccessibility() {
+        try {
+            Os.setenv("QT_ANDROID_DISABLE_ACCESSIBILITY", "1", true);
+        } catch (ErrnoException exception) {
+            AppLog.w("BedrockMap", "Cannot disable Qt accessibility.", exception);
+        }
     }
 
     @SuppressWarnings("deprecation")
