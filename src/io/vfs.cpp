@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
@@ -107,6 +108,7 @@ namespace io {
             StatResult stat(const QUrl& url) const override { return backend(url).stat(url); }
             ListResult list(const QUrl& url) const override { return backend(url).list(url); }
             EntriesResult entries(const QUrl& directory) const override { return backend(directory).entries(directory); }
+            TreeStatsResult treeStats(const QUrl& directory) const override { return backend(directory).treeStats(directory); }
             QString makeDirectory(const QUrl& url, bool recursive) const override { return backend(url).makeDirectory(url, recursive); }
             QString remove(const QUrl& url, bool recursive) const override { return backend(url).remove(url, recursive); }
             QString rename(const QUrl& from, const QUrl& to) const override {
@@ -228,6 +230,27 @@ namespace io {
         }
         return result;
     }
+
+    TreeStatsResult Vfs::treeStats(const QUrl& directory) const {
+        std::vector<QUrl> pending{directory};
+        TreeStats stats;
+        while (!pending.empty()) {
+            const QUrl current = pending.back();
+            pending.pop_back();
+            const auto listed = entries(current);
+            if (!listed.ok()) return {{}, listed.error};
+            for (const auto& entry : listed.entries) {
+                if (!entry.info.exists || entry.info.isLink) continue;
+                if (entry.info.isDirectory) {
+                    pending.push_back(entry.url);
+                } else if (entry.info.isFile) {
+                    stats.size += entry.info.size;
+                    stats.modified = std::max(stats.modified, entry.info.modified);
+                }
+            }
+        }
+        return {stats, {}};
+    }
     QString Vfs::makeDirectory(const QUrl&, bool) const { return unsupported(); }
     QString Vfs::remove(const QUrl&, bool) const { return unsupported(); }
     QString Vfs::rename(const QUrl&, const QUrl&) const { return unsupported(); }
@@ -325,6 +348,24 @@ namespace io {
         result.names.sort();
 #endif
         return result;
+    }
+
+    TreeStatsResult LocalVfsBackend::treeStats(const QUrl& directory) const {
+        const QString path = resolveLocalPath(directory);
+        if (path.isEmpty()) return {{}, QCoreApplication::translate("Vfs", "The local file path is invalid.")};
+        const QFileInfo root(path);
+        if (!root.exists() || !root.isDir()) return {{}, QCoreApplication::translate("Vfs", "Directory unavailable.")};
+
+        TreeStats stats;
+        QDirIterator iterator(path, QDir::Files | QDir::NoSymLinks | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);
+        while (iterator.hasNext()) {
+            iterator.next();
+            const QFileInfo info = iterator.fileInfo();
+            if (!info.exists() || !info.isFile() || info.isSymLink()) continue;
+            stats.size += static_cast<std::uint64_t>(std::max<qint64>(0, info.size()));
+            stats.modified = std::max(stats.modified, info.lastModified().toSecsSinceEpoch());
+        }
+        return {stats, {}};
     }
 
     QString LocalVfsBackend::makeDirectory(const QUrl& url, bool recursive) const {

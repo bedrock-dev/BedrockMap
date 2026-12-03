@@ -69,7 +69,7 @@ public final class ShizukuPermission {
             initialized = true;
             serviceComponent = new ComponentName(context, WorldFileService.class);
             serviceArgs = new Shizuku.UserServiceArgs(serviceComponent)
-                    .daemon(false).processNameSuffix("world_files").version(10);
+                    .daemon(false).processNameSuffix("world_files").version(11);
             AppLog.i(TAG, "Initialized: appUid=" + android.os.Process.myUid() + ", package=" + context.getPackageName());
             Shizuku.addBinderReceivedListenerSticky(() -> {
                 requesting = false;

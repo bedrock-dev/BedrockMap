@@ -18,6 +18,9 @@ public final class WorldFileAccess {
     /** Layout of IWorldFiles.stat(): {status, st_mode, st_size, st_mtime, st_uid, st_gid}. */
     private static long[] failedStat(int errno) { return new long[] {-errno, 0, 0, 0, -1, -1}; }
 
+    /** Layout of IWorldFiles.directoryStats(): {status, total_size, latest_mtime}. */
+    private static long[] failedDirectoryStats(int errno) { return new long[] {-errno, 0, 0}; }
+
     private static IWorldFiles service() { return ShizukuPermission.files(); }
 
     public static boolean available() { return service() != null; }
@@ -59,6 +62,17 @@ public final class WorldFileAccess {
             AppLog.w(TAG, "Cannot list directory: " + path, exception);
             error[0] = OsConstants.EIO;
             return null;
+        }
+    }
+
+    public static long[] directoryStats(String path) {
+        IWorldFiles files = service();
+        if (files == null) return failedDirectoryStats(OsConstants.ENOSYS);
+        try {
+            long[] result = files.directoryStats(path);
+            return result != null ? result : failedDirectoryStats(OsConstants.EIO);
+        } catch (RemoteException | RuntimeException exception) {
+            return failedDirectoryStats(OsConstants.EIO);
         }
     }
 

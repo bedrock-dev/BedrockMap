@@ -59,22 +59,9 @@ namespace {
         if (!thumbnail.isEmpty()) {
             info.thumbnailDataUrl = "data:image/jpeg;base64," + thumbnail.toBase64().toStdString();
         }
-        QStringList directories{path};
-        while (!directories.empty()) {
-            const QString current = directories.takeLast();
-            const auto children = io::DocumentIo::list(fileUrl(current));
-            if (!children.ok()) continue;
-            for (const auto& name : children.names) {
-                const QString entry = QDir(current).filePath(name);
-                const auto status = io::DocumentIo::stat(fileUrl(entry));
-                if (!status.ok() || status.info.isLink) continue;
-                if (status.info.isDirectory)
-                    directories.push_back(entry);
-                else if (status.info.isFile) {
-                    info.sizeBytes += status.info.size;
-                    info.lastModified = std::max(info.lastModified, status.info.modified);
-                }
-            }
+        if (const auto tree = io::DocumentIo::treeStats(fileUrl(path)); tree.ok()) {
+            info.sizeBytes = static_cast<std::int64_t>(tree.stats.size);
+            info.lastModified = tree.stats.modified;
         }
         info.isValid = true;
         return info;

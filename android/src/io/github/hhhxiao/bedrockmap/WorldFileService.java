@@ -9,6 +9,7 @@ import android.system.StructStat;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
+import java.util.ArrayDeque;
 
 /** Privileged filesystem operations hosted in the Shizuku UserService process. */
 public final class WorldFileService extends IWorldFiles.Stub {
@@ -85,6 +86,43 @@ public final class WorldFileService extends IWorldFiles.Stub {
             return 0;
         } catch (ErrnoException exception) {
             return -exception.errno;
+        }
+    }
+
+    @Override
+    public long[] directoryStats(String path) {
+        try {
+            StructStat root = Os.lstat(path);
+            if (!OsConstants.S_ISDIR(root.st_mode)) return new long[] {-OsConstants.ENOTDIR, 0, 0};
+
+            long totalSize = 0;
+            long latestModified = 0;
+            ArrayDeque<String> pending = new ArrayDeque<>();
+            pending.add(path);
+            while (!pending.isEmpty()) {
+                String directory = pending.removeLast();
+                String[] names = new File(directory).list();
+                if (names == null) continue;
+                for (String name : names) {
+                    String child = new File(directory, name).getPath();
+                    StructStat info;
+                    try {
+                        info = Os.lstat(child);
+                    } catch (ErrnoException exception) {
+                        continue;
+                    }
+                    if (OsConstants.S_ISLNK(info.st_mode)) continue;
+                    if (OsConstants.S_ISDIR(info.st_mode)) {
+                        pending.add(child);
+                    } else if (OsConstants.S_ISREG(info.st_mode)) {
+                        totalSize += Math.max(0, info.st_size);
+                        latestModified = Math.max(latestModified, info.st_mtime);
+                    }
+                }
+            }
+            return new long[] {0, totalSize, latestModified};
+        } catch (ErrnoException exception) {
+            return new long[] {-exception.errno, 0, 0};
         }
     }
 

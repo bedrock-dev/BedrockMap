@@ -12,4 +12,6 @@ interface IWorldFiles {
     int mkdir(String path, int mode) = 3;
     int rename(String from, String to) = 4;
     int remove(String path) = 5;
+    // {status, total_size, latest_mtime}
+    long[] directoryStats(String path) = 6;
 }

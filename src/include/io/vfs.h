@@ -67,6 +67,19 @@ namespace io {
         [[nodiscard]] bool ok() const { return error.isEmpty(); }
     };
 
+    struct TreeStats {
+        std::uint64_t size{0};
+        /// Seconds since the Unix epoch.
+        std::int64_t modified{0};
+    };
+
+    struct TreeStatsResult {
+        TreeStats stats;
+        QString error;
+
+        [[nodiscard]] bool ok() const { return error.isEmpty(); }
+    };
+
     /// Portable open flags for descriptor-level access, e.g. a future LevelDB Env.
     enum class NativeOpen : unsigned {
         Read = 1u << 0,
@@ -123,6 +136,8 @@ namespace io {
         /// Children with metadata, in list() order. The default uses list() and
         /// stat() on local paths; backends override it when one query is cheaper.
         [[nodiscard]] virtual EntriesResult entries(const QUrl& directory) const;
+        /// Total regular-file bytes and latest modification time below a directory.
+        [[nodiscard]] virtual TreeStatsResult treeStats(const QUrl& directory) const;
         /// Succeeds when the directory already exists.
         [[nodiscard]] virtual QString makeDirectory(const QUrl& url, bool recursive = true) const;
         /// Removes a file, link or empty directory.
@@ -141,6 +156,7 @@ namespace io {
         [[nodiscard]] QString resolveNativeDirectory(const QUrl& source) const override;
         [[nodiscard]] StatResult stat(const QUrl& url) const override;
         [[nodiscard]] ListResult list(const QUrl& url) const override;
+        [[nodiscard]] TreeStatsResult treeStats(const QUrl& directory) const override;
         [[nodiscard]] QString makeDirectory(const QUrl& url, bool recursive = true) const override;
         [[nodiscard]] QString remove(const QUrl& url, bool recursive = false) const override;
         [[nodiscard]] QString rename(const QUrl& from, const QUrl& to) const override;

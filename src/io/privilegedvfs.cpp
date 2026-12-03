@@ -73,6 +73,27 @@ namespace io {
             return {values[0], values[1], values[2], values[3], values[4], values[5]};
         }
 
+        /// WorldFileAccess.directoryStats(): {status, total_size, latest_mtime}.
+        struct RawDirectoryStats {
+            jlong status{-EIO};
+            jlong size{0};
+            jlong modified{0};
+        };
+
+        RawDirectoryStats rawDirectoryStats(const QString& path) {
+            const auto name = QJniObject::fromString(path);
+            const auto result =
+                QJniObject::callStaticObjectMethod(kAccessClass, "directoryStats", "(Ljava/lang/String;)[J", name.object<jstring>());
+            QJniEnvironment env;
+            if (env.checkAndClearExceptions() || !result.isValid()) return {};
+            const auto array = result.object<jlongArray>();
+            if (env->GetArrayLength(array) != 3) return {};
+            jlong values[3];
+            env->GetLongArrayRegion(array, 0, 3, values);
+            if (env.checkAndClearExceptions()) return {};
+            return {values[0], values[1], values[2]};
+        }
+
         /// "path mode=2750 uid=10396 gid=1078", or the stat error.
         QString describeEntry(const QString& path, const RawStat& info) {
             if (info.status < 0) return QStringLiteral("%1 stat: %2").arg(path, errnoText(static_cast<int>(-info.status)));
@@ -226,6 +247,14 @@ namespace io {
         if (env.checkAndClearExceptions()) return {{}, errnoText(EIO)};
         result.names.sort();
         return result;
+    }
+
+    TreeStatsResult PrivilegedVfsBackend::treeStats(const QUrl& directory) const {
+        const QString path = pathOf(directory);
+        if (path.isEmpty()) return {{}, invalidPath()};
+        const auto raw = rawDirectoryStats(path);
+        if (raw.status < 0) return {{}, errnoText(static_cast<int>(-raw.status))};
+        return {{static_cast<std::uint64_t>(std::max<jlong>(0, raw.size)), raw.modified}, {}};
     }
 
     QString PrivilegedVfsBackend::makeDirectory(const QUrl& url, bool recursive) const {

@@ -70,6 +70,8 @@ namespace io {
 
     ListResult DocumentIo::list(const QUrl& url) { return fileSystem().list(url); }
 
+    TreeStatsResult DocumentIo::treeStats(const QUrl& directory) { return fileSystem().treeStats(directory); }
+
     QString DocumentIo::makeDirectory(const QUrl& url, bool recursive) { return fileSystem().makeDirectory(url, recursive); }
 
     QString DocumentIo::remove(const QUrl& url, bool recursive) { return fileSystem().remove(url, recursive); }

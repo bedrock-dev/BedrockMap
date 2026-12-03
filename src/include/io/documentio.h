@@ -27,6 +27,7 @@ namespace io {
         [[nodiscard]] static QString resolveNativeDirectory(const QUrl& source);
         [[nodiscard]] static StatResult stat(const QUrl& url);
         [[nodiscard]] static ListResult list(const QUrl& url);
+        [[nodiscard]] static TreeStatsResult treeStats(const QUrl& directory);
         [[nodiscard]] static QString makeDirectory(const QUrl& url, bool recursive = true);
         [[nodiscard]] static QString remove(const QUrl& url, bool recursive = false);
         [[nodiscard]] static QString rename(const QUrl& from, const QUrl& to);
