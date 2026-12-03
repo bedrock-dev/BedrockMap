@@ -145,7 +145,7 @@ void LogModel::refreshHistoricalLogs() {
     const QString current_path = QFileInfo(log_file_).absoluteFilePath();
     for (const auto& file : files) {
         if (!current_path.isEmpty() && file.absoluteFilePath() == current_path) continue;
-        historical_files_.push_back({file.absoluteFilePath(), file.lastModified().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))});
+        historical_files_.push_back({file.absoluteFilePath(), file.lastModified().toString(QStringLiteral("yyyy-MM-dd HH:mm"))});
     }
     emit historicalLogsChanged();
 }
