@@ -1,14 +1,14 @@
 import BedrockMap 1.0
 import QtQuick
-import QtQuick.Controls
 import "controls"
 
 AppCard {
     id: card
     interactive: true
-    hovered: openButton.hovered || actionsButton.hovered || cardMenu.visible
-    border.width: openButton.visualFocus ? Theme.borderWidth * 3 : Theme.borderWidth
-    border.color: openButton.visualFocus ? Theme.accent : (selected ? Theme.accent : Theme.border)
+    activeFocusOnTab: true
+    hovered: cardHover.hovered || actionsButton.hovered || cardMenu.visible
+    border.width: activeFocus ? Theme.borderWidth * 3 : Theme.borderWidth
+    border.color: activeFocus ? Theme.accent : (selected ? Theme.accent : Theme.border)
     signal openRequested(string path, string title)
     signal deleteRequested(string path, string title)
     signal exportRequested(string path, string title)
@@ -24,6 +24,17 @@ AppCard {
     property bool xorMarked
     property bool gridMode: false
     property bool appInternal: false
+    Accessible.role: Accessible.Button
+    Accessible.name: title
+    Accessible.description: qsTr("%1, %2, %3").arg(versionText || qsTr("Unknown version")).arg(sizeText || "0 B").arg(sourceText
+                                                                                                                      ? qsTranslate(
+                                                                                                                            "WorldSource",
+                                                                                                                            sourceText) :
+                                                                                                                        qsTr("Bedrock"))
+    Accessible.onPressAction: openRequested(pathText, title)
+
+    Keys.onReturnPressed: openRequested(pathText, title)
+    Keys.onEnterPressed: openRequested(pathText, title)
 
     component WorldThumbnail: Rectangle {
         color: Theme.surfaceAlt
@@ -179,32 +190,20 @@ AppCard {
         }
     }
 
-    AbstractButton {
-        id: openButton
-        anchors.fill: parent
-        hoverEnabled: true
-        focusPolicy: Qt.TabFocus
-        background: null
-        contentItem: Item {}
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        onTapped: card.openRequested(card.pathText, card.title)
+    }
 
-        Keys.onReturnPressed: animateClick()
-        Keys.onEnterPressed: animateClick()
-        onClicked: card.openRequested(card.pathText, card.title)
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        acceptedDevices: PointerDevice.Mouse
+        onTapped: cardMenu.popup()
+    }
 
-        TapHandler {
-            acceptedButtons: Qt.RightButton
-            acceptedDevices: PointerDevice.Mouse
-            onTapped: cardMenu.popup()
-        }
-
-        HoverHandler {
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        Accessible.name: card.title
-        Accessible.description: qsTr("%1, %2, %3").arg(card.versionText || qsTr("Unknown version")).arg(card.sizeText
-                                                                                                        || "0 B").arg(
-                                    card.sourceText ? qsTranslate("WorldSource", card.sourceText) : qsTr("Bedrock"))
+    HoverHandler {
+        id: cardHover
+        cursorShape: Qt.PointingHandCursor
     }
 
     AppIconButton {

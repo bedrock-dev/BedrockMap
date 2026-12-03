@@ -551,6 +551,7 @@ Window {
         readonly property var item: lazyLoader.item
         Layout.fillWidth: true
         Layout.fillHeight: true
+        enabled: pageActive
 
         Loader {
             id: lazyLoader
@@ -563,6 +564,7 @@ Window {
     Component {
         id: worldsPage
         WorldListPage {
+            pageActive: !window.workspaceOpen && window.currentPage === window.navigation.pageWorlds
             onOpenWorld: (path, title) => window.openWorld(path, title)
             onAddRequested: window.openWorldDialog()
             onNewNbtRequested: window.newNbtDocument()
