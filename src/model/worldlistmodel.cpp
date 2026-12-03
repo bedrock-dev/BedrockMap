@@ -52,6 +52,7 @@ QHash<int, QByteArray> WorldMetadataListModel::roleNames() const {
 }
 
 void WorldMetadataListModel::setWorlds(std::vector<WorldMetadata> worlds) {
+    if (worlds_ == worlds) return;
     beginResetModel();
     worlds_ = std::move(worlds);
     endResetModel();
@@ -92,9 +93,9 @@ WorldListModel::WorldListModel(QObject* parent)
     filtered_model_.setSourceModel(this);
     filtered_model_.setFilterRole(SourceRole);
     connect(&scan_service_, &WorldScanService::finished, this, &WorldListModel::updateWorldLists);
+    connect(&scan_service_, &WorldScanService::partialWorldsChanged, this, &WorldListModel::updatePartialWorlds);
     connect(&scan_service_, &WorldScanService::loadingChanged, this, &WorldListModel::loadingChanged);
     connect(&scan_service_, &WorldScanService::errorChanged, this, &WorldListModel::errorChanged);
-    refresh();
 }
 
 void WorldListModel::setSourceFilter(const QString& source) {
@@ -108,9 +109,8 @@ void WorldListModel::setSourceFilter(const QString& source) {
 }
 
 void WorldListModel::refresh() {
-    recent_store_.load();
     recent_store_.pruneMissing();
-    scan_service_.start(recent_store_.paths());
+    scan_service_.start(recent_store_.paths(), true, worlds().empty());
 }
 
 void WorldListModel::recordRecentWorld(const QString& path) {
@@ -120,24 +120,38 @@ void WorldListModel::recordRecentWorld(const QString& path) {
 }
 
 void WorldListModel::updateWorldLists(bool scannedSources) {
-    if (scannedSources) {
-        setWorlds(scan_service_.worlds());
-        sources_.clear();
-        for (const auto& source : scan_service_.sources()) {
-            sources_.append(QVariantMap{{QStringLiteral("path"), source.path},
-                                        {QStringLiteral("label"), worldSourceLabel(source.kind)},
-                                        {QStringLiteral("removable"), source.kind == WorldSourceKind::Other}});
-        }
-        emit sourcesChanged();
-    }
+    if (scannedSources) setWorlds(scan_service_.worlds());
     recent_model_.setWorlds(scan_service_.recentWorlds());
-    QStringList sources;
+    emit recentWorldCountChanged();
+    updateSourceLists(scannedSources, scannedSources);
+}
+
+void WorldListModel::updatePartialWorlds() {
+    setWorlds(scan_service_.worlds());
+    updateSourceLists(false, false);
+}
+
+void WorldListModel::updateSourceLists(bool updateScanSources, bool allowFilterReset) {
+    if (updateScanSources) {
+        QVariantList scan_sources;
+        for (const auto& source : scan_service_.sources()) {
+            scan_sources.append(QVariantMap{{QStringLiteral("path"), source.path},
+                                            {QStringLiteral("label"), worldSourceLabel(source.kind)},
+                                            {QStringLiteral("removable"), source.kind == WorldSourceKind::Other}});
+        }
+        if (sources_ != scan_sources) {
+            sources_ = std::move(scan_sources);
+            emit sourcesChanged();
+        }
+    }
+
+    QStringList source_options;
     for (const auto& world : worlds()) {
         const QString source = worldSourceLabel(world.sourceKind);
-        if (!sources.contains(source)) sources.append(source);
+        if (!source_options.contains(source)) source_options.append(source);
     }
-    const bool sourcesChanged = source_options_ != sources;
-    source_options_ = std::move(sources);
-    if (!source_filter_.isEmpty() && !source_options_.contains(source_filter_)) setSourceFilter({});
+    const bool sourcesChanged = source_options_ != source_options;
+    source_options_ = std::move(source_options);
+    if (allowFilterReset && !source_filter_.isEmpty() && !source_options_.contains(source_filter_)) setSourceFilter({});
     if (sourcesChanged) emit sourceOptionsChanged();
 }

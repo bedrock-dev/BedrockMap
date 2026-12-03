@@ -152,6 +152,7 @@ class AppController final : public QObject {
     int current_page_{0};
     bool workspace_open_{false};
     QString last_shizuku_permission_;
+    bool permission_state_initialized_{false};
     SessionController sessions_;
     QString world_task_title_;
     QString world_task_detail_;

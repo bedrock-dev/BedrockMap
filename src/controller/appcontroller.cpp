@@ -95,6 +95,8 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
     sessions_.setWorldListModel(&worlds_);
     connect(&settings_, &SettingsViewModel::worldSourcesChanged, &worlds_, &WorldListModel::refresh);
     initializePermissionListeners();
+    refreshPermissions();
+    worlds_.refresh();
     connect(&sessions_, &SessionController::activeSessionChanged, this, &AppController::activeSessionChanged);
     connect(&sessions_, &SessionController::activeIndexChanged, this, &AppController::workspaceIndexChanged);
     connect(&sessions_, &SessionController::closeRequested, this,
@@ -212,11 +214,13 @@ void AppController::requestShizukuPermission() { platform::requestShizukuPermiss
 
 void AppController::refreshPermissions() {
     const QString currentShizukuPermission = shizukuPermission();
+    const bool had_previous_state = permission_state_initialized_;
     const bool shizukuJustGranted =
         last_shizuku_permission_ != QStringLiteral("Granted") && currentShizukuPermission == QStringLiteral("Granted");
     last_shizuku_permission_ = currentShizukuPermission;
+    permission_state_initialized_ = true;
     emit permissionsChanged();
-    if (shizukuJustGranted) worlds_.refresh();
+    if (had_previous_state && shizukuJustGranted) worlds_.refresh();
 }
 
 void AppController::selectWorkspace(int index) {

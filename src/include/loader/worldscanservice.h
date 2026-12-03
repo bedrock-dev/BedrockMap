@@ -32,16 +32,18 @@ class WorldScanService final : public QObject {
     [[nodiscard]] const std::vector<WorldMetadata>& recentWorlds() const { return result_.recentWorlds; }
 
     /// Scan recent worlds and optionally all configured world sources.
-    bool start(const QStringList& recentPaths = {}, bool scanSources = true);
+    bool start(const QStringList& recentPaths = {}, bool scanSources = true, bool publishPartials = false);
 
    signals:
     void loadingChanged();
     void errorChanged();
+    void partialWorldsChanged();
     void finished(bool scannedSources);
 
    private:
     void setLoading(bool value);
     void setError(const QString& value);
+    void appendPartialWorlds(quint64 generation, std::vector<WorldMetadata> worlds);
     void onFinished();
 
     QFutureWatcher<WorldScanResult> watcher_;
@@ -51,6 +53,7 @@ class WorldScanService final : public QObject {
     bool active_scan_sources_{true};
     bool loading_{false};
     bool restart_pending_{false};
+    quint64 scan_generation_{0};
     QString error_;
 };
 

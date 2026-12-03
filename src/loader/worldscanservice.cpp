@@ -6,6 +6,8 @@
 #include <QSet>
 #include <QtConcurrent>
 #include <exception>
+#include <functional>
+#include <iterator>
 #include <utility>
 
 #include "base/config.h"
@@ -15,7 +17,8 @@
 
 namespace {
 
-    WorldScanResult collectWorlds(const QStringList& customPaths, bool scanLeviPath, const QStringList& recentPaths, bool scanSources) {
+    WorldScanResult collectWorlds(const QStringList& customPaths, bool scanLeviPath, const QStringList& recentPaths, bool scanSources,
+                                  const std::function<void(std::vector<WorldMetadata>)>& publishPartials) {
         QElapsedTimer timer;
         timer.start();
         WorldScanResult result;
@@ -29,13 +32,16 @@ namespace {
 
         QHash<QString, std::size_t> seen;
         for (const auto& source : result.sources) {
+            std::vector<WorldMetadata> accepted;
             for (auto& info : scanWorldSource(source)) {
                 const auto path = io::DocumentIo::canonicalLocalPath(QString::fromStdString(info.path));
                 if (path.isEmpty() || seen.contains(path)) continue;
                 seen.insert(path, result.worlds.size());
                 info.path = path.toStdString();
+                accepted.push_back(info);
                 result.worlds.push_back(std::move(info));
             }
+            if (!accepted.empty()) publishPartials(std::move(accepted));
         }
         QSet<QString> recent_seen;
         for (const auto& path : recentPaths) {
@@ -61,7 +67,7 @@ WorldScanService::~WorldScanService() {
     if (watcher_.isRunning()) watcher_.waitForFinished();
 }
 
-bool WorldScanService::start(const QStringList& recentPaths, bool scanSources) {
+bool WorldScanService::start(const QStringList& recentPaths, bool scanSources, bool publishPartials) {
     recent_paths_ = recentPaths;
     scan_sources_ = scanSources;
     if (loading_) {
@@ -73,11 +79,20 @@ bool WorldScanService::start(const QStringList& recentPaths, bool scanSources) {
     setError({});
     result_ = {};
     setLoading(true);
+    ++scan_generation_;
+    const quint64 generation = scan_generation_;
     active_scan_sources_ = scanSources;
     const QStringList custom_paths = setting::current().customWorldPaths;
     const bool scan_levi = setting::current().scanLeviPath;
-    watcher_.setFuture(QtConcurrent::run(
-        [custom_paths, scan_levi, recentPaths, scanSources] { return collectWorlds(custom_paths, scan_levi, recentPaths, scanSources); }));
+    const auto publish = [this, generation, publishPartials](std::vector<WorldMetadata> worlds) {
+        if (!publishPartials) return;
+        QMetaObject::invokeMethod(
+            this, [this, generation, worlds = std::move(worlds)]() mutable { appendPartialWorlds(generation, std::move(worlds)); },
+            Qt::QueuedConnection);
+    };
+    watcher_.setFuture(QtConcurrent::run([custom_paths, scan_levi, recentPaths, scanSources, publish] {
+        return collectWorlds(custom_paths, scan_levi, recentPaths, scanSources, publish);
+    }));
     return true;
 }
 
@@ -91,6 +106,12 @@ void WorldScanService::setError(const QString& value) {
     if (error_ == value) return;
     error_ = value;
     emit errorChanged();
+}
+
+void WorldScanService::appendPartialWorlds(quint64 generation, std::vector<WorldMetadata> worlds) {
+    if (!loading_ || generation != scan_generation_ || worlds.empty()) return;
+    result_.worlds.insert(result_.worlds.end(), std::make_move_iterator(worlds.begin()), std::make_move_iterator(worlds.end()));
+    emit partialWorldsChanged();
 }
 
 void WorldScanService::onFinished() {
@@ -108,6 +129,6 @@ void WorldScanService::onFinished() {
     emit finished(scanned_sources);
     if (restart_pending_) {
         restart_pending_ = false;
-        start(recent_paths_, scan_sources_);
+        start(recent_paths_, scan_sources_, false);
     }
 }

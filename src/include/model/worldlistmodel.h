@@ -49,6 +49,7 @@ class WorldListModel final : public WorldMetadataListModel {
     Q_PROPERTY(QStringList sourceOptions READ sourceOptions NOTIFY sourceOptionsChanged)
     /// Scanned world sources: path, label and whether the user can remove it.
     Q_PROPERTY(QVariantList sources READ sources NOTIFY sourcesChanged)
+    Q_PROPERTY(int recentWorldCount READ recentWorldCount NOTIFY recentWorldCountChanged)
     Q_PROPERTY(QString sourceFilter READ sourceFilter WRITE setSourceFilter NOTIFY sourceFilterChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
@@ -60,6 +61,7 @@ class WorldListModel final : public WorldMetadataListModel {
     [[nodiscard]] QAbstractItemModel* allWorlds() { return &filtered_model_; }
     [[nodiscard]] QStringList sourceOptions() const { return source_options_; }
     [[nodiscard]] QVariantList sources() const { return sources_; }
+    [[nodiscard]] int recentWorldCount() const { return recent_model_.rowCount(); }
     [[nodiscard]] QString sourceFilter() const { return source_filter_; }
     void setSourceFilter(const QString& source);
     [[nodiscard]] bool loading() const { return scan_service_.isLoading(); }
@@ -73,10 +75,13 @@ class WorldListModel final : public WorldMetadataListModel {
     void errorChanged();
     void sourceOptionsChanged();
     void sourcesChanged();
+    void recentWorldCountChanged();
     void sourceFilterChanged();
 
    private:
     void updateWorldLists(bool scannedSources);
+    void updatePartialWorlds();
+    void updateSourceLists(bool updateScanSources, bool allowFilterReset);
 
     RecentWorldStore recent_store_;
     WorldScanService scan_service_;

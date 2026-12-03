@@ -32,6 +32,8 @@ struct WorldMetadata {
     bool isValid{false};
     bool xorEncrypted{false};
     WorldSourceKind sourceKind{WorldSourceKind::Other};
+
+    bool operator==(const WorldMetadata&) const = default;
 };
 
 /// A parent directory containing world folders, also displayed in source settings.
