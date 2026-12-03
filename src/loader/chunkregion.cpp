@@ -135,28 +135,6 @@ void RegionTimer::push(int64_t value) {
 
 ChunkRegion::~ChunkRegion() = default;
 
-qint64 ChunkRegion::memoryCost() const {
-    qint64 bytes = static_cast<qint64>(sizeof(ChunkRegion));
-    for (const auto& [image, positions] : actors_) {
-        Q_UNUSED(image);
-        bytes += static_cast<qint64>(positions.capacity() * sizeof(bl::vec3));
-    }
-    for (const auto& [chunk, counts] : actors_counts_) {
-        Q_UNUSED(chunk);
-        for (const auto& [image, count] : counts) {
-            Q_UNUSED(image);
-            bytes += static_cast<qint64>(sizeof(count));
-        }
-    }
-    bytes += static_cast<qint64>(HSAs_.capacity() * sizeof(bl::hardcoded_spawn_area));
-    for (const auto& name : local_block_names_) bytes += static_cast<qint64>(name.capacity());
-    for (const auto& [name, id] : local_block_ids_) {
-        Q_UNUSED(id);
-        bytes += static_cast<qint64>(sizeof(name) + name.capacity());
-    }
-    return std::max<qint64>(bytes, 1);
-}
-
 int ChunkRegion::internBlockName(const std::string& name) {
     const int gid = bl::block_name_to_runtime_id(name);
     if (gid >= 0) return gid;

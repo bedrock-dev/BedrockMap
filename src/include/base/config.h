@@ -129,7 +129,7 @@ namespace setting {
 
         // Cache
         int threadCount{8};
-        int regionCacheSize{16384};       // Populated 8x8-chunk region entries.
+        int regionCacheSize{16384};       // Approximate populated 8x8-chunk region entries.
         int emptyRegionCacheSize{65536};  // Empty-region markers.
 
         // Misc

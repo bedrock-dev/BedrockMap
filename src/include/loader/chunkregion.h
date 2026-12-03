@@ -75,9 +75,6 @@ struct ChunkRegion {
     std::vector<std::string> local_block_names_;
     std::unordered_map<std::string, int> local_block_ids_;
 
-    /// Approximate retained heap size, including the block tips grid, actors
-    /// and local block-name tables.
-    [[nodiscard]] qint64 memoryCost() const;
 };
 
 struct RegionTimer {

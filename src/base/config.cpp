@@ -230,7 +230,7 @@ setting::Settings setting::read() {
     s.endGroup();
 
     s.beginGroup("Cache");
-    loaded.regionCacheSize = s.value("region_cache_size", loaded.regionCacheSize).toInt();
+    loaded.regionCacheSize = std::max(0, s.value("region_cache_size", loaded.regionCacheSize).toInt());
     loaded.emptyRegionCacheSize = s.value("empty_cache_size", loaded.emptyRegionCacheSize).toInt();
     loaded.threadCount = s.value("max_thread_num", loaded.threadCount).toInt();
     s.endGroup();
