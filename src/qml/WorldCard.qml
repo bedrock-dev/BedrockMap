@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import BedrockMap 1.0
 import QtQuick
+import QtQuick.Effects
 import "controls"
 
 AppCard {
@@ -52,13 +53,32 @@ AppCard {
             opacity: 0.75
         }
         Image {
+            id: thumbnailImage
             anchors.fill: parent
             source: card.thumbnailSource
-            visible: status === Image.Ready
+            visible: false
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true
             smooth: true
+            layer.enabled: true
+        }
+        Rectangle {
+            id: thumbnailMask
+            anchors.fill: parent
+            visible: false
+            radius: parent.radius
+            color: "white"
+            layer.enabled: true
+            antialiasing: false
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: thumbnailImage
+            visible: thumbnailImage.status === Image.Ready
+            maskEnabled: true
+            maskSource: thumbnailMask
+            autoPaddingEnabled: false
         }
     }
 

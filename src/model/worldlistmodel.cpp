@@ -43,6 +43,7 @@ QHash<int, QByteArray> WorldMetadataListModel::roleNames() const {
         {VersionRole, "version"},
         {TimeRole, "time"},
         {SizeRole, "size"},
+        {SizeBytesRole, "sizeBytes"},
         {ModifiedRole, "modified"},
         {SourceRole, "source"},
         {ThumbnailRole, "thumbnail"},
@@ -71,6 +72,8 @@ QVariant WorldMetadataListModel::valueForRole(const WorldMetadata& metadata, int
             return formatTime(metadata.lastModified);
         case SizeRole:
             return formatSize(metadata.sizeBytes);
+        case SizeBytesRole:
+            return static_cast<qlonglong>(metadata.sizeBytes);
         case ModifiedRole:
             return static_cast<qlonglong>(metadata.lastModified);
         case SourceRole:
@@ -89,9 +92,13 @@ QVariant WorldMetadataListModel::valueForRole(const WorldMetadata& metadata, int
 }
 
 WorldListModel::WorldListModel(QObject* parent)
-    : WorldMetadataListModel(parent), scan_service_(this), recent_model_(this), filtered_model_(this) {
+    : WorldMetadataListModel(parent), scan_service_(this), recent_model_(this), recent_model_proxy_(this), filtered_model_(this) {
+    recent_model_proxy_.setSourceModel(&recent_model_);
+    recent_model_proxy_.setSortCaseSensitivity(Qt::CaseInsensitive);
     filtered_model_.setSourceModel(this);
     filtered_model_.setFilterRole(SourceRole);
+    filtered_model_.setSortCaseSensitivity(Qt::CaseInsensitive);
+    applyWorldSort();
     connect(&scan_service_, &WorldScanService::finished, this, &WorldListModel::updateWorldLists);
     connect(&scan_service_, &WorldScanService::partialWorldsChanged, this, &WorldListModel::updatePartialWorlds);
     connect(&scan_service_, &WorldScanService::loadingChanged, this, &WorldListModel::loadingChanged);
@@ -106,6 +113,31 @@ void WorldListModel::setSourceFilter(const QString& source) {
     filtered_model_.setFilterRegularExpression(source.isEmpty() ? QString{}
                                                                 : QRegularExpression::anchoredPattern(QRegularExpression::escape(source)));
     emit sourceFilterChanged();
+}
+
+void WorldListModel::setWorldSort(const QString& sort) {
+    const QString normalized = sort == QStringLiteral("size") || sort == QStringLiteral("name") || sort == QStringLiteral("modified")
+                                   ? sort
+                                   : QStringLiteral("modified");
+    if (world_sort_ == normalized) return;
+    world_sort_ = normalized;
+    applyWorldSort();
+    emit worldSortChanged();
+}
+
+void WorldListModel::applyWorldSort() {
+    int role = ModifiedRole;
+    Qt::SortOrder order = Qt::DescendingOrder;
+    if (world_sort_ == QStringLiteral("size")) {
+        role = SizeBytesRole;
+    } else if (world_sort_ == QStringLiteral("name")) {
+        role = NameRole;
+        order = Qt::AscendingOrder;
+    }
+    recent_model_proxy_.setSortRole(role);
+    recent_model_proxy_.sort(0, order);
+    filtered_model_.setSortRole(role);
+    filtered_model_.sort(0, order);
 }
 
 void WorldListModel::refresh() {

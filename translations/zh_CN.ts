@@ -3479,6 +3479,18 @@ Continue?</source>
         <translation>刷新世界</translation>
     </message>
     <message>
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>修改时间</translation>
+    </message>
+    <message>
         <source>Recent worlds</source>
         <translation>最近的世界</translation>
     </message>

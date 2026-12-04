@@ -15,8 +15,12 @@ Item {
     property bool pageActive: true
     readonly property bool listOnly: !Theme.showWorldCards
     readonly property bool effectiveTableMode: listOnly || tableMode
+    readonly property var worldSortKeys: ["size", "name", "modified"]
+    readonly property int worldSortIndex: App.worlds ? Math.max(0, worldSortKeys.indexOf(App.worlds.worldSort)) : 2
     property var recentWorlds: App.worlds ? App.worlds.recentWorlds : []
     property var allWorlds: App.worlds ? App.worlds.allWorlds : []
+    property bool refreshFeedbackActive: false
+    readonly property bool worldRefreshBusy: refreshFeedbackActive || (App.worlds ? App.worlds.loading : false)
     readonly property int recentWorldCount: App.worlds ? App.worlds.recentWorldCount : 0
     readonly property var sourceOptions: App.worlds ? App.worlds.sourceOptions : []
     readonly property var sourceLabels: {
@@ -29,6 +33,20 @@ Item {
     onPageActiveChanged: {
         if (!pageActive && worldListLoader.item && worldListLoader.item.cancelFlick)
         worldListLoader.item.cancelFlick()
+    }
+
+    function refreshWorlds() {
+        if (!App.worlds || worldRefreshBusy)
+            return
+        refreshFeedbackActive = true
+        refreshFeedbackTimer.restart()
+        App.worlds.refresh()
+    }
+
+    Timer {
+        id: refreshFeedbackTimer
+        interval: 600
+        onTriggered: page.refreshFeedbackActive = false
     }
 
     function confirmWorldDeletion(path, title) {
@@ -276,6 +294,15 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.gapSmall
                 AppSegmentedControl {
+                    fitLabels: true
+                    options: [qsTr("Size"), qsTr("Name"), qsTr("Modified")]
+                    currentIndex: page.worldSortIndex
+                    onActivated: index => {
+                        if (App.worlds)
+                            App.worlds.worldSort = page.worldSortKeys[index]
+                    }
+                }
+                AppSegmentedControl {
                     id: viewMode
                     visible: Theme.showWorldCards
                     fitLabels: true
@@ -288,7 +315,10 @@ Item {
                     iconName: "refresh"
                     label: qsTr("Refresh worlds")
                     buttonSize: Theme.iconButtonSmallSize
-                    onClicked: App.worlds.refresh()
+                    busy: page.worldRefreshBusy
+                    selected: page.worldRefreshBusy
+                    enabled: !page.worldRefreshBusy
+                    onClicked: page.refreshWorlds()
                 }
             }
         }

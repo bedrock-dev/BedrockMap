@@ -19,6 +19,7 @@ class WorldMetadataListModel : public QAbstractListModel {
         VersionRole,
         TimeRole,
         SizeRole,
+        SizeBytesRole,
         ModifiedRole,
         SourceRole,
         ThumbnailRole,
@@ -51,19 +52,22 @@ class WorldListModel final : public WorldMetadataListModel {
     Q_PROPERTY(QVariantList sources READ sources NOTIFY sourcesChanged)
     Q_PROPERTY(int recentWorldCount READ recentWorldCount NOTIFY recentWorldCountChanged)
     Q_PROPERTY(QString sourceFilter READ sourceFilter WRITE setSourceFilter NOTIFY sourceFilterChanged)
+    Q_PROPERTY(QString worldSort READ worldSort WRITE setWorldSort NOTIFY worldSortChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 
    public:
     explicit WorldListModel(QObject* parent);
 
-    [[nodiscard]] QAbstractItemModel* recentWorlds() { return &recent_model_; }
+    [[nodiscard]] QAbstractItemModel* recentWorlds() { return &recent_model_proxy_; }
     [[nodiscard]] QAbstractItemModel* allWorlds() { return &filtered_model_; }
     [[nodiscard]] QStringList sourceOptions() const { return source_options_; }
     [[nodiscard]] QVariantList sources() const { return sources_; }
     [[nodiscard]] int recentWorldCount() const { return recent_model_.rowCount(); }
     [[nodiscard]] QString sourceFilter() const { return source_filter_; }
     void setSourceFilter(const QString& source);
+    [[nodiscard]] const QString& worldSort() const { return world_sort_; }
+    void setWorldSort(const QString& sort);
     [[nodiscard]] bool loading() const { return scan_service_.isLoading(); }
     [[nodiscard]] QString error() const { return scan_service_.error(); }
 
@@ -77,19 +81,23 @@ class WorldListModel final : public WorldMetadataListModel {
     void sourcesChanged();
     void recentWorldCountChanged();
     void sourceFilterChanged();
+    void worldSortChanged();
 
    private:
     void updateWorldLists(bool scannedSources);
     void updatePartialWorlds();
     void updateSourceLists(bool updateScanSources, bool allowFilterReset);
+    void applyWorldSort();
 
     RecentWorldStore recent_store_;
     WorldScanService scan_service_;
     WorldMetadataListModel recent_model_;
+    QSortFilterProxyModel recent_model_proxy_;
     QSortFilterProxyModel filtered_model_;
     QStringList source_options_;
     QVariantList sources_;
     QString source_filter_;
+    QString world_sort_{QStringLiteral("modified")};
 };
 
 #endif  // BEDROCKMAP_WORLDLISTMODEL_H

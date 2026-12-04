@@ -10,6 +10,7 @@ AbstractButton {
     property bool selected: false
     property bool dirty: false
     property bool danger: false
+    property bool busy: false
     property int buttonSize: Theme.iconButtonSize
 
     readonly property real controlSize: Math.max(buttonSize, Theme.touch ? Theme.controlHeight : 0)
@@ -44,10 +45,12 @@ AbstractButton {
     hoverEnabled: true
     // Tab reaches the button without a click stealing focus from the map or editors.
     focusPolicy: Qt.TabFocus
-    opacity: enabled ? 1.0 : 0.5
+    opacity: root.enabled || root.busy ? 1.0 : 0.5
 
     Keys.onReturnPressed: animateClick()
     Keys.onEnterPressed: animateClick()
+    onBusyChanged: if (!busy)
+                       contentIcon.rotation = 0
 
     background: Item {
         Rectangle {
@@ -63,6 +66,7 @@ AbstractButton {
 
     contentItem: Item {
         AppIcon {
+            id: contentIcon
             anchors.centerIn: parent
             width: root.iconSize
             height: root.iconSize
@@ -70,6 +74,13 @@ AbstractButton {
             fallback: root.iconText
             iconSize: root.iconSize
             iconColor: root.iconColor
+            NumberAnimation on rotation {
+                running: root.busy
+                loops: Animation.Infinite
+                from: 0
+                to: 360
+                duration: 800
+            }
             AppDirtyIndicator {
                 id: dirtyIndicator
                 dirty: root.dirty
