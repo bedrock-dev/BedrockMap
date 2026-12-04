@@ -103,6 +103,9 @@ class NbtDocumentController : public QObject {
     /// LevelDB identity separately from the visible tree key.
     void loadMemory(std::vector<std::unique_ptr<bl::nbt::compound_tag>> roots, const QStringList& rawKeys, const QString& title = {},
                     const NbtItemPresenter& presenter = {});
+    /// Load a read-only root owned by another component. The document shares
+    /// ownership and does not copy or delete the tag tree.
+    void loadSharedMemory(std::shared_ptr<const bl::nbt::compound_tag> root, const QString& title = {});
     void setKeyResolver(NbtKeyResolver resolver);
     void setImportedRootInitializer(NbtImportedRootInitializer initializer);
     void setStoragePolicy(NbtStoragePolicy policy);
@@ -142,7 +145,7 @@ class NbtDocumentController : public QObject {
 
    private:
     struct Item {
-        std::unique_ptr<bl::nbt::compound_tag> root;
+        std::shared_ptr<bl::nbt::compound_tag> root;
         QString label;
         QString icon;
         QString raw_key;
@@ -154,6 +157,8 @@ class NbtDocumentController : public QObject {
 
     void replaceItems(std::vector<std::unique_ptr<bl::nbt::compound_tag>> roots, const QStringList& rawKeys, Mode mode, const QUrl& url,
                       const QString& title = {}, const NbtItemPresenter& presenter = {});
+    void replaceSharedItems(std::vector<std::shared_ptr<bl::nbt::compound_tag>> roots, const QStringList& rawKeys, Mode mode,
+                            const QUrl& url, const QString& title = {}, const NbtItemPresenter& presenter = {});
     void clearItems();
     void setDocumentOpen(bool open);
     void setDirty(bool dirty);

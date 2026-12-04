@@ -120,6 +120,14 @@ void NbtDocumentController::setDocumentOpen(bool open) {
 
 void NbtDocumentController::replaceItems(std::vector<std::unique_ptr<bl::nbt::compound_tag>> roots, const QStringList& rawKeys, Mode mode,
                                          const QUrl& url, const QString& title, const NbtItemPresenter& presenter) {
+    std::vector<std::shared_ptr<bl::nbt::compound_tag>> shared_roots;
+    shared_roots.reserve(roots.size());
+    for (auto& root : roots) shared_roots.emplace_back(std::move(root));
+    replaceSharedItems(std::move(shared_roots), rawKeys, mode, url, title, presenter);
+}
+
+void NbtDocumentController::replaceSharedItems(std::vector<std::shared_ptr<bl::nbt::compound_tag>> roots, const QStringList& rawKeys,
+                                               Mode mode, const QUrl& url, const QString& title, const NbtItemPresenter& presenter) {
     const QString old_title = documentTitle();
     loading_ = true;
     // Views may read the old rows during modelAboutToBeReset. Their tags must
@@ -196,6 +204,13 @@ bool NbtDocumentController::loadFile(const QUrl& url) {
 void NbtDocumentController::loadMemory(std::vector<std::unique_ptr<bl::nbt::compound_tag>> roots, const QStringList& rawKeys,
                                        const QString& title, const NbtItemPresenter& presenter) {
     replaceItems(std::move(roots), rawKeys, Mode::Memory, {}, title.isEmpty() ? QStringLiteral("Memory NBT") : title, presenter);
+    setError({});
+}
+
+void NbtDocumentController::loadSharedMemory(std::shared_ptr<const bl::nbt::compound_tag> root, const QString& title) {
+    std::vector<std::shared_ptr<bl::nbt::compound_tag>> roots;
+    if (root) roots.emplace_back(root, const_cast<bl::nbt::compound_tag*>(root.get()));
+    replaceSharedItems(std::move(roots), {}, Mode::Memory, {}, title.isEmpty() ? QStringLiteral("Memory NBT") : title);
     setError({});
 }
 
