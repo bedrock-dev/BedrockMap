@@ -12,11 +12,12 @@ AbstractButton {
     property bool selected: false
     property bool compact: false
     property bool stacked: false
+    property bool cardStyle: false
 
     readonly property bool hasDetail: detail.length > 0
-    readonly property real labelHeight: Theme.fontMedium + (hasDetail ? Theme.fontMedium + Theme.gapTiny : 0)
-    readonly property real rowHeight: Theme.ui(hasDetail ? (Theme.compact ? 54 : 68) : (Theme.compact ? 42 : 46))
-    readonly property real stackedHeight: Math.max(Theme.ui(Theme.compact ? 64 : 72), Theme.iconLargeSize + Theme.fontMedium
+    readonly property real labelHeight: Theme.fontMedium + (hasDetail ? Theme.fontSmall + Theme.gapTiny : 0)
+    readonly property real rowHeight: Theme.ui(hasDetail ? (Theme.compact ? 52 : 58) : (Theme.compact ? 38 : 42))
+    readonly property real stackedHeight: Math.max(Theme.ui(Theme.compact ? 58 : 66), Theme.iconLargeSize + Theme.fontMedium
                                                    + Theme.gapSmall + Theme.gapLarge * 2)
     readonly property real touchRowHeight: Math.max(Theme.controlHeight, labelHeight + Theme.gapLarge * 2)
     readonly property real regularRowHeight: Theme.touch ? touchRowHeight : 0
@@ -24,8 +25,13 @@ AbstractButton {
     readonly property color activeBackdropColor: {
         if (root.selected)
             return Theme.accentSoft
-        return root.activeBackdrop ? Theme.surfaceAlt : "transparent"
+        if (root.activeBackdrop)
+            return Theme.surfaceAlt
+        return root.cardStyle ? Theme.surface : "transparent"
     }
+    readonly property real rowBorderWidth: root.visualFocus ? Theme.focusBorderWidth : (root.cardStyle ? Theme.borderWidth :
+                                                                                                         0)
+    readonly property color rowBorderColor: root.visualFocus ? Theme.accent : Theme.border
 
     implicitWidth: parent ? parent.width : 0
     implicitHeight: stacked ? root.stackedHeight : Math.max(root.rowHeight, root.regularRowHeight)
@@ -45,18 +51,18 @@ AbstractButton {
             width: Math.min(root.width, root.height)
             height: width
             anchors.centerIn: parent
-            radius: Theme.radiusLarge
+            radius: Theme.radiusMedium
             color: root.activeBackdropColor
-            border.width: root.visualFocus ? Theme.borderWidth * 3 : 0
-            border.color: Theme.accent
+            border.width: root.rowBorderWidth
+            border.color: root.rowBorderColor
         }
         Rectangle {
             visible: !root.compact
             anchors.fill: parent
-            radius: Theme.radiusLarge
+            radius: root.cardStyle ? Theme.radiusLarge : Theme.radiusMedium
             color: root.activeBackdropColor
-            border.width: root.visualFocus ? Theme.borderWidth * 3 : 0
-            border.color: Theme.accent
+            border.width: root.rowBorderWidth
+            border.color: root.rowBorderColor
         }
     }
 
@@ -103,7 +109,7 @@ AbstractButton {
                     width: parent.width
                     text: root.detail
                     color: Theme.muted
-                    font.pixelSize: Theme.fontMedium
+                    font.pixelSize: Theme.fontSmall
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
@@ -130,10 +136,10 @@ AbstractButton {
                 }
             }
             Text {
-                width: Math.max(0, root.width - Theme.gapLarge * 2)
+                width: Math.max(0, root.width - Theme.gapMedium * 2)
                 text: root.label
                 color: root.selected ? Theme.accent : Theme.text
-                font.pixelSize: Theme.fontMedium
+                font.pixelSize: Theme.compact ? Theme.fontSmall : Theme.fontMedium
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
             }
@@ -145,8 +151,8 @@ AbstractButton {
             anchors.rightMargin: Theme.gapLarge
             anchors.verticalCenter: parent.verticalCenter
             text: "›"
-            color: Theme.accent
-            font.pixelSize: Theme.fontHuge
+            color: Theme.muted
+            font.pixelSize: Theme.fontLarge
         }
     }
 

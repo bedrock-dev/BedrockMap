@@ -19,7 +19,7 @@ ToolTip {
     background: Rectangle {
         radius: Theme.radiusSmall
         color: Theme.surface
-        border.width: Theme.borderWidth
+        border.width: Theme.hairline
         border.color: Theme.border
     }
 

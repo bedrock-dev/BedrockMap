@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -210,7 +212,7 @@ Item {
         nameFilters: FileDialogSupport.mcstructureFilters
         onAccepted: {
             if (!root.controller || !root.controller.importStructure(selectedUrl))
-                AppErrorReporter.report(qsTr("Import failed"), root.controller)
+            AppErrorReporter.report(qsTr("Import failed"), root.controller)
         }
     }
 
@@ -226,7 +228,7 @@ Item {
                                                                            root.exportEntities, root.exportNewFormat,
                                                                            root.exportIncludeAir,
                                                                            root.exportIncludeStructureVoid))
-                AppErrorReporter.report(qsTr("Export failed"), root.exportTarget)
+            AppErrorReporter.report(qsTr("Export failed"), root.exportTarget)
         }
     }
     FileUrlDialog {
@@ -239,8 +241,13 @@ Item {
         onAccepted: {
             if (!root.exportTarget || !root.exportTarget.exportGlb(selectedUrl, root.exportMinimum, root.exportMaximum,
                                                                    root.exportCompressMesh))
-                AppErrorReporter.report(qsTr("Export failed"), root.exportTarget)
+            AppErrorReporter.report(qsTr("Export failed"), root.exportTarget)
         }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.surface
     }
 
     SplitView {
@@ -293,19 +300,20 @@ Item {
             SplitView.minimumHeight: Math.min(Theme.ui(120), root.height * 0.35)
             SplitView.preferredHeight: Math.min(root.height * 0.45, contentHeight)
             contentWidth: width
-            contentHeight: sections.implicitHeight + Theme.gapSmall * 2
+            contentHeight: sections.implicitHeight + Theme.gapMedium * 2
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
             clip: true
             ScrollBar.vertical: AppScrollBar {}
             ColumnLayout {
                 id: sections
-                x: Theme.gapSmall
-                y: Theme.gapSmall
-                width: Math.max(0, controlsPanel.width - Theme.gapSmall * 2)
+                x: Theme.gapMedium
+                y: Theme.gapMedium
+                width: Math.max(0, controlsPanel.width - Theme.gapMedium * 2)
                 spacing: Theme.gapSmall
 
                 VoxelSelectionSection {
+                    showTopDivider: false
                     camera: root.camera
                     importPreviewActive: root.importPreviewActive
                     enabled: root.sectionsEnabled

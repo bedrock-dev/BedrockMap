@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 
@@ -18,6 +20,7 @@ Item {
     Component {
         id: loadingComponent
         Item {
+            id: loadingView
             property var session: page.activeSession
             Rectangle {
                 anchors.fill: parent
@@ -29,17 +32,18 @@ Item {
                 spacing: Theme.gapSection
                 Text {
                     width: parent.width
-                    text: session && session.indexLoading ? qsTr("Building world coordinate index") : qsTr(
-                                                                "Opening world")
+                    text: loadingView.session && loadingView.session.indexLoading ? qsTr(
+                                                                                        "Building world coordinate index") :
+                                                                                    qsTr("Opening world")
                     color: Theme.text
                     font.pixelSize: Theme.fontHuge
                     horizontalAlignment: Text.AlignHCenter
                 }
                 Text {
                     width: parent.width
-                    text: session && session.indexLoading ? qsTr(
-                                                                "The map will be available when indexing is complete.") :
-                                                            qsTr("Opening LevelDB and preparing the world...")
+                    text: loadingView.session && loadingView.session.indexLoading ? qsTr(
+                                                                                        "The map will be available when indexing is complete.") :
+                                                                                    qsTr("Opening LevelDB and preparing the world...")
                     color: Theme.muted
                     font.pixelSize: Theme.fontMedium
                     horizontalAlignment: Text.AlignHCenter
@@ -48,13 +52,12 @@ Item {
                 Item {
                     width: parent.width
                     height: 10
-                    visible: !!session
+                    visible: !!loadingView.session
                     Rectangle {
                         anchors.fill: parent
                         radius: height / 2
                         color: Theme.surfaceAlt
-                        border.width: Theme.borderWidth
-                        border.color: Theme.border
+                        border.width: 0
                     }
                     Rectangle {
                         id: progressFill
@@ -89,9 +92,11 @@ Item {
                 }
                 Text {
                     width: parent.width
-                    text: session && session.indexLoading ? qsTr("Scanned keys: %1   Chunks: %2").arg(
-                                                                session.scannedKeys).arg(session.indexedChunks) : qsTr(
-                                                                "Please wait...")
+                    text: loadingView.session && loadingView.session.indexLoading ? qsTr(
+                                                                                        "Scanned keys: %1   Chunks: %2").arg(
+                                                                                        loadingView.session.scannedKeys).arg(
+                                                                                        loadingView.session.indexedChunks) :
+                                                                                    qsTr("Please wait...")
                     color: Theme.muted
                     font.pixelSize: Theme.fontMedium
                     horizontalAlignment: Text.AlignHCenter

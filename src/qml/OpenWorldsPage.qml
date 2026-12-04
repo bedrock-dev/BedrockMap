@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -18,9 +20,9 @@ Item {
 
         Column {
             id: body
-            x: Theme.gapSection
+            x: Theme.pageMargin
             y: Theme.gapMedium
-            width: parent.width - Theme.gapSection * 2
+            width: parent.width - Theme.pageMargin * 2
             spacing: Theme.gapMedium
 
             Text {

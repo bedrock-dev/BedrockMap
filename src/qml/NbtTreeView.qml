@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -39,14 +41,20 @@ Item {
             height: Theme.treeRowHeight
             radius: Theme.radiusSmall
             color: index === root.selectedRow ? Theme.accentSoft : "transparent"
-            border.width: index === root.selectedRow ? Theme.borderWidth : 0
-            border.color: Theme.accent
+            border.width: 0
 
-            readonly property real arrowX: Theme.gapMedium + row.depth * Theme.iconSmallSize
-            readonly property real iconX: row.arrowX + Theme.ui(20)
-            readonly property real keyX: row.iconX + Theme.ui(22)
-            readonly property real keyWidth: Math.max(Theme.ui(90), list.width * 0.28)
-            readonly property real valueX: row.keyX + row.keyWidth + Theme.gapMedium
+            readonly property real indentStep: Theme.compact ? Theme.ui(12) : Theme.ui(15)
+            readonly property real arrowX: Theme.gapSmall + row.depth * row.indentStep
+            readonly property real iconX: row.arrowX + Theme.ui(16)
+            readonly property real keyX: row.iconX + Theme.iconSmallSize + Theme.gapSmall
+            readonly property bool hasValue: row.value.length > 0
+            readonly property real availableTextWidth: Math.max(0, list.width - row.keyX - Theme.gapMedium)
+            readonly property real maxKeyShare: row.hasValue ? Math.max(Theme.ui(64), availableTextWidth * 0.48) :
+                                                               availableTextWidth
+
+            readonly property real keyWidth: Math.min(Math.ceil(keyLabel.implicitWidth), row.maxKeyShare)
+            readonly property real valueX: row.keyX + row.keyWidth + (row.key.length > 0 ? Theme.gapSmall
+                                                                                           + Theme.gapTiny : 0)
 
             function requestContext(sceneX, sceneY) {
                 root.selectRow(row.index)
@@ -56,7 +64,7 @@ Item {
             Text {
                 x: row.arrowX
                 y: (row.height - height) / 2
-                width: Theme.iconSmallSize
+                width: Theme.ui(16)
                 visible: row.hasChildren
                 text: row.expanded ? "▾" : "▸"
                 color: Theme.muted
@@ -66,16 +74,16 @@ Item {
             }
             MouseArea {
                 id: arrowMouse
-                x: row.arrowX
+                x: row.arrowX - Theme.gapTiny
                 y: 0
-                width: Theme.iconSmallSize
+                width: Theme.ui(20)
                 height: row.height
                 enabled: row.hasChildren
                 z: 3
                 onClicked: if (root.model)
-                               root.model.toggleExpanded(row.index)
+                root.model.toggleExpanded(row.index)
                 onPressAndHold: function (mouse) {
-                    const point = row.mapToItem(null, mouse.x + row.arrowX, mouse.y)
+                    const point = row.mapToItem(null, mouse.x + arrowMouse.x, mouse.y)
                     row.requestContext(point.x, point.y)
                 }
             }
@@ -97,24 +105,6 @@ Item {
                 wrapMode: Text.NoWrap
                 maximumLineCount: 1
                 verticalAlignment: Text.AlignVCenter
-            }
-            MouseArea {
-                id: keyMouse
-                x: row.keyX
-                y: 0
-                width: row.keyWidth
-                height: row.height
-                acceptedButtons: Qt.LeftButton
-                z: 3
-                onClicked: root.selectRow(row.index)
-                onDoubleClicked: {
-                    root.selectRow(row.index)
-                    root.editRequested(row.index)
-                }
-                onPressAndHold: function (mouse) {
-                    const point = row.mapToItem(null, mouse.x + row.keyX, mouse.y)
-                    row.requestContext(point.x, point.y)
-                }
             }
             Text {
                 x: row.valueX
@@ -144,9 +134,9 @@ Item {
                 onDoubleClicked: {
                     root.selectRow(row.index)
                     if (row.hasChildren)
-                        root.model.toggleExpanded(row.index)
+                    root.model.toggleExpanded(row.index)
                     else
-                        root.editRequested(row.index)
+                    root.editRequested(row.index)
                 }
                 onPressAndHold: function (mouse) {
                     const point = rowMouse.mapToItem(null, mouse.x, mouse.y)

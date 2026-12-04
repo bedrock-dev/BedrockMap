@@ -5,20 +5,23 @@ import QtQuick.Controls
 TextField {
     id: root
 
-    implicitWidth: Theme.ui(170)
+    implicitWidth: Theme.ui(160)
     implicitHeight: Theme.controlHeight
+    leftPadding: Theme.gapMedium
+    rightPadding: Theme.gapMedium
+    topPadding: 0
+    bottomPadding: 0
+    verticalAlignment: TextInput.AlignVCenter
     font.pixelSize: Theme.fontMedium
     color: Theme.text
     placeholderTextColor: Theme.muted
     selectionColor: Theme.accent
     selectedTextColor: Theme.onAccent
     background: Rectangle {
-        y: Theme.touch ? Math.max(0, (root.height - Theme.controlVisualHeight) / 2) : 0
-        height: root.height - y * 2
         radius: Theme.radiusMedium
         color: Theme.surfaceAlt
-        border.width: Theme.borderWidth
-        border.color: root.activeFocus ? Theme.accent : Theme.border
+        border.width: root.activeFocus ? Theme.focusBorderWidth : 0
+        border.color: Theme.accent
         opacity: root.enabled ? 1.0 : 0.5
     }
 }

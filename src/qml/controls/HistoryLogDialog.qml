@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -21,14 +23,13 @@ AppDialog {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: Theme.radiusSmall
+            radius: Theme.radiusMedium
             color: Theme.surfaceAlt
-            border.width: Theme.borderWidth
-            border.color: Theme.border
+            border.width: 0
 
             ListView {
                 anchors.fill: parent
-                anchors.margins: Theme.gapTiny
+                anchors.margins: Theme.gapSmall
                 clip: true
                 spacing: Theme.gapTiny
                 model: App.logs.historicalLogs
@@ -41,7 +42,7 @@ AppDialog {
                     required property string modelData
 
                     width: ListView.view.width
-                    height: 32
+                    height: Math.max(32, Theme.controlHeight)
                     highlighted: root.selectedHistoryIndex === index
                     onClicked: root.selectedHistoryIndex = index
 
@@ -50,14 +51,13 @@ AppDialog {
                         color: historyRow.highlighted ? Theme.accentSoft : historyRow.hovered ? Theme.surface :
                                                                                                 "transparent"
 
-                        border.width: historyRow.highlighted ? Theme.borderWidth : 0
-                        border.color: Theme.accent
+                        border.width: 0
                     }
 
                     contentItem: Text {
                         leftPadding: Theme.gapMedium
                         rightPadding: Theme.gapMedium
-                        text: modelData
+                        text: historyRow.modelData
                         color: Theme.text
                         font.family: "JetBrains Mono"
                         font.pixelSize: Theme.fontMedium
@@ -97,9 +97,9 @@ AppDialog {
                 enabled: root.selectedHistoryIndex >= 0
                 onClicked: {
                     if (App.logs.openHistoricalLog(root.selectedHistoryIndex))
-                        root.close()
+                    root.close()
                     else
-                        AppErrorReporter.report(qsTr("Could not open historical log"), App.logs)
+                    AppErrorReporter.report(qsTr("Could not open historical log"), App.logs)
                 }
             }
         }
@@ -115,7 +115,7 @@ AppDialog {
             App.logs.clearHistoricalLogs()
             root.selectedHistoryIndex = -1
             if (App.logs.error.length > 0)
-                AppErrorReporter.report(qsTr("Clear failed"), App.logs)
+            AppErrorReporter.report(qsTr("Clear failed"), App.logs)
         }
     }
 }

@@ -10,14 +10,15 @@ AbstractButton {
     property bool active: false
     property bool compact: false
     property bool flat: false
-    property bool showBorder: true
-    property real visualHeight: Theme.touch ? Theme.controlVisualHeight : height
+    property bool showBorder: false
+    property real visualHeight: height
     property real cornerRadius: Theme.radiusMedium
 
     readonly property bool hot: hovered || pressed
+    readonly property real labelPadding: compact ? Theme.gapMedium + Theme.gapTiny : Theme.gapLarge
     readonly property color contentColor: {
         if (root.primary)
-            return "#ffffff"
+            return Theme.onAccent
         if (root.danger)
             return Theme.danger
         if (root.active)
@@ -26,21 +27,21 @@ AbstractButton {
     }
     readonly property color backgroundColor: {
         if (root.primary)
-            return Theme.accent
+            return root.hot ? Qt.darker(Theme.accent, 1.08) : Theme.accent
         if (root.danger)
             return Theme.dangerSoft
         if (root.active)
             return Theme.accentSoft
         if (root.flat)
             return root.hot ? Theme.surfaceAlt : "transparent"
-        return root.hot ? Theme.surface : Theme.surfaceAlt
+        return root.hot ? Qt.lighter(Theme.surfaceAlt, Theme.dark ? 1.15 : 0.96) : Theme.surfaceAlt
     }
     readonly property real visualBorderWidth: {
-        if (!root.showBorder)
-            return 0
         if (root.visualFocus)
-            return Theme.borderWidth * 3
-        return Theme.borderWidth
+            return Theme.focusBorderWidth
+        if (root.showBorder)
+            return Theme.borderWidth
+        return 0
     }
     readonly property color visualBorderColor: {
         if (root.visualFocus || root.primary)
@@ -49,7 +50,7 @@ AbstractButton {
             return Theme.danger
         return Theme.border
     }
-    implicitWidth: Math.max(Theme.ui(compact ? 60 : 82), label.implicitWidth + Theme.gapLarge * 2)
+    implicitWidth: Math.max(Theme.ui(compact ? 48 : 72), Math.ceil(label.implicitWidth) + labelPadding * 2)
     implicitHeight: compact ? Theme.compactButtonHeight : Theme.buttonHeight
     padding: 0
     hoverEnabled: true
@@ -75,7 +76,7 @@ AbstractButton {
     contentItem: Item {
         Item {
             anchors.centerIn: parent
-            width: Math.max(0, Math.min(root.width - Theme.gapLarge * 2, label.implicitWidth))
+            width: Math.max(0, Math.min(root.width - root.labelPadding * 2, label.implicitWidth))
             height: parent.height
             Text {
                 id: label

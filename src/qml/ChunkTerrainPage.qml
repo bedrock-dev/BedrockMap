@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -93,7 +95,7 @@ Item {
                 from: root.controller && root.controller.hasChunk ? root.controller.terrainMinY : 0
                 to: root.controller && root.controller.hasChunk ? root.controller.terrainMaxY : 0
                 onValueModified: if (root.controller)
-                                     root.controller.terrainY = value
+                root.controller.terrainY = value
             }
             AppSlider {
                 id: ySlider
@@ -102,7 +104,7 @@ Item {
                 to: root.controller && root.controller.hasChunk ? root.controller.terrainMaxY : 0
                 stepSize: 1
                 onMoved: if (root.controller)
-                             root.controller.terrainY = value
+                root.controller.terrainY = value
             }
         }
 
@@ -122,7 +124,7 @@ Item {
                 from: 0
                 to: root.controller ? root.controller.terrainMaxLayer : 0
                 onValueModified: if (root.controller)
-                                     root.controller.terrainLayer = value
+                root.controller.terrainLayer = value
             }
             AppCheckBox {
                 text: qsTr("Grid")
@@ -184,8 +186,9 @@ Item {
         id: square
         property bool biomeLayer: false
 
+        radius: Theme.radiusSmall
         color: Theme.surfaceAlt
-        border.width: Theme.borderWidth
+        border.width: Theme.hairline
         border.color: Theme.border
         clip: true
 
@@ -198,25 +201,31 @@ Item {
             Repeater {
                 model: root.terrainCells
                 delegate: Rectangle {
+                    id: terrainCell
                     required property int index
                     required property var modelData
 
                     width: grid.width / 16
                     height: grid.height / 16
                     color: square.biomeLayer ? modelData.biomeColor : modelData.terrainColor
-                    border.width: root.showGrid ? Theme.borderWidth : 0
+                    border.width: root.showGrid ? Theme.pixelSize : 0
                     border.color: Theme.border
 
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         preventStealing: true
-                        onClicked: function (mouse) {
-                            if (mouse.button !== Qt.RightButton)
-                                return
-                            root.contextCell = modelData
-                            const point = mapToItem(root, mouse.x, mouse.y)
+                        function openCellMenu(xPos, yPos) {
+                            root.contextCell = terrainCell.modelData
+                            const point = mapToItem(root, xPos, yPos)
                             cellMenu.popup(point.x, point.y)
+                        }
+                        onClicked: function (mouse) {
+                            if (mouse.button === Qt.RightButton || Theme.touch)
+                                openCellMenu(mouse.x, mouse.y)
+                        }
+                        onPressAndHold: function (mouse) {
+                            openCellMenu(mouse.x, mouse.y)
                         }
                     }
                 }

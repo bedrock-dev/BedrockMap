@@ -171,7 +171,7 @@ AppCard {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.borderWidth
+                Layout.preferredHeight: Theme.hairline
                 color: Theme.border
             }
 

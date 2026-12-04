@@ -29,7 +29,7 @@ Slider {
         implicitHeight: Theme.sliderHandleSize
         radius: height / 2
         color: root.enabled ? Theme.accent : Theme.muted
-        border.width: Theme.borderWidth
-        border.color: Theme.surface
+        border.width: root.visualFocus ? Theme.focusBorderWidth : 0
+        border.color: Theme.accent
     }
 }

@@ -14,7 +14,8 @@ Rectangle {
     border.width: 0
 
     Rectangle {
-        width: Theme.borderWidth
+        visible: root.headerVisible
+        width: Theme.hairline
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.left: parent.left
@@ -29,7 +30,7 @@ Rectangle {
             visible: root.headerVisible
             embedded: true
             Layout.fillWidth: true
-            Layout.preferredHeight: 48
+            Layout.preferredHeight: 44
             title: root.headerTitle
             leftInset: Theme.gapLarge
             rightInset: Theme.gapMedium

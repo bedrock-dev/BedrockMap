@@ -28,12 +28,13 @@ Item {
         ScrollBar.vertical: AppScrollBar {}
         Column {
             id: column
-            x: Theme.gapSection
+            x: Theme.pageMargin
             y: Theme.gapMedium
-            width: parent.width - Theme.gapSection * 2
-            spacing: Theme.gapLarge
+            width: parent.width - Theme.pageMargin * 2
+            spacing: Theme.gapMedium
             AppListRow {
                 visible: Qt.platform.os === "android"
+                cardStyle: true
                 label: qsTr("Permissions")
                 detail: qsTr("Manage storage access and privileged services")
                 iconName: "settings"
@@ -41,18 +42,21 @@ Item {
             }
             AppListRow {
                 visible: !Theme.touch
+                cardStyle: true
                 label: qsTr("Keyboard shortcuts")
                 detail: qsTr("View shortcuts for the application, map and 3D view")
                 iconName: "shortcuts"
                 onClicked: pageGroup.push("shortcuts")
             }
             AppListRow {
+                cardStyle: true
                 label: qsTr("Tutorial")
                 detail: qsTr("Open the online BedrockMap guide (continuously updated)")
                 iconName: "open"
                 onClicked: page.openTutorial()
             }
             AppListRow {
+                cardStyle: true
                 label: qsTr("Show logs")
                 detail: qsTr("Inspect application events and diagnostics")
                 iconName: "log"
@@ -60,6 +64,7 @@ Item {
             }
             AppListRow {
                 visible: Qt.platform.os !== "android" && Qt.platform.os !== "wasm"
+                cardStyle: true
                 label: qsTr("Open user data directory")
                 detail: qsTr("Open the application configuration and data directory")
                 iconName: "settings"
@@ -79,8 +84,8 @@ Item {
             title: pageGroup.currentTitle
             backVisible: true
             showBottomBorder: false
-            leftInset: Theme.gapSection
-            rightInset: Theme.gapSection
+            leftInset: Theme.pageMargin
+            rightInset: Theme.pageMargin
             Layout.fillWidth: true
             Layout.topMargin: Theme.gapMedium
             onBackRequested: pageGroup.pop()

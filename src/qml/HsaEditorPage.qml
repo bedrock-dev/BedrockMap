@@ -191,7 +191,9 @@ Item {
             hsaAreas: root.renderHsaAreas
         }
 
-        AppCard {
+        Item {
+            id: listPane
+            readonly property bool narrowLayout: width < Theme.ui(430)
             SplitView.fillWidth: true
             SplitView.fillHeight: true
             SplitView.minimumHeight: Theme.ui(120)
@@ -199,17 +201,18 @@ Item {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Theme.gapLarge
-                spacing: Theme.gapSmall
+                anchors.topMargin: Theme.gapSmall
+                spacing: Theme.gapTiny
 
                 Item {
+                    visible: !listPane.narrowLayout && root.hsaAreas.length > 0
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
+                    Layout.preferredHeight: 26
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.gapMedium
-                        anchors.rightMargin: Theme.gapMedium
+                        anchors.leftMargin: Theme.gapSmall
+                        anchors.rightMargin: Theme.gapSmall
                         spacing: Theme.gapMedium
 
                         Text {
@@ -235,6 +238,13 @@ Item {
                     }
                 }
 
+                Rectangle {
+                    visible: !listPane.narrowLayout && root.hsaAreas.length > 0
+                    Layout.fillWidth: true
+                    implicitHeight: Theme.hairline
+                    color: Theme.border
+                }
+
                 ListView {
                     id: areaList
                     Layout.fillWidth: true
@@ -249,18 +259,38 @@ Item {
 
                     delegate: Item {
                         id: areaRow
+                        required property int index
                         required property var modelData
                         readonly property int areaIndex: Number(modelData.index)
                         readonly property bool areaVisible: root.hiddenIndices.indexOf(areaIndex) < 0
                         readonly property bool editing: root.editingIndex === areaIndex
+                        readonly property string boundsLabel: root.coordinateText(areaRow.modelData.minX,
+                                                                                  areaRow.modelData.minY,
+                                                                                  areaRow.modelData.minZ) + "  ~  "
+                                                              + root.coordinateText(areaRow.modelData.maxX,
+                                                                                    areaRow.modelData.maxY,
+                                                                                    areaRow.modelData.maxZ)
 
                         width: areaList.width
-                        height: Math.max(38, Theme.controlHeight + Theme.gapSmall * 2)
+                        height: listPane.narrowLayout ? narrowAreaCol.implicitHeight + Theme.gapSmall * 2 : Math.max(38,
+                                                                                                                     Theme.controlHeight
+                                                                                                                     + Theme.gapSmall
+                                                                                                                     * 2)
+
+                        Rectangle {
+                            visible: areaRow.index > 0
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            height: Theme.hairline
+                            color: Theme.border
+                        }
 
                         RowLayout {
+                            visible: !listPane.narrowLayout
                             anchors.fill: parent
-                            anchors.leftMargin: Theme.gapMedium
-                            anchors.rightMargin: Theme.gapMedium
+                            anchors.leftMargin: Theme.gapSmall
+                            anchors.rightMargin: Theme.gapSmall
                             spacing: Theme.gapMedium
 
                             AppComboBox {
@@ -281,10 +311,9 @@ Item {
                                 Text {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
-                                    text: root.coordinateText(areaRow.modelData.minX, areaRow.modelData.minY,
-                                                              areaRow.modelData.minZ) + "  ~  " + root.coordinateText(
-                                              areaRow.modelData.maxX, areaRow.modelData.maxY, areaRow.modelData.maxZ)
+                                    text: areaRow.boundsLabel
                                     color: areaRow.areaVisible ? Theme.text : Theme.muted
+                                    font.family: "JetBrains Mono"
                                     font.pixelSize: Theme.fontSmall
                                     elide: Text.ElideMiddle
                                     verticalAlignment: Text.AlignVCenter
@@ -297,7 +326,6 @@ Item {
                                     onClicked: root.setHsaVisible(areaRow.areaIndex, !areaRow.areaVisible)
                                 }
                                 AppButton {
-                                    Layout.preferredWidth: root.editButtonWidth
                                     compact: true
                                     text: areaRow.editing ? qsTr("Editing") : qsTr("Edit")
                                     primary: areaRow.editing
@@ -319,6 +347,64 @@ Item {
                                 }
                             }
                         }
+
+                        ColumnLayout {
+                            id: narrowAreaCol
+                            visible: listPane.narrowLayout
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.leftMargin: Theme.gapTiny
+                            anchors.rightMargin: Theme.gapTiny
+                            spacing: Theme.gapTiny
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.gapSmall
+                                AppComboBox {
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: Theme.ui(156)
+                                    model: root.hsaTypeNames
+                                    currentIndex: root.hsaTypeIndex(areaRow.modelData.type)
+                                    enabled: root.controller && root.controller.hasChunk
+                                    onActivated: function (index) {
+                                        root.controller.setHsaType(areaRow.areaIndex, root.hsaTypeValues[index])
+                                    }
+                                }
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+                                AppIconButton {
+                                    iconName: areaRow.areaVisible ? "visible" : "hidden"
+                                    label: areaRow.areaVisible ? qsTr("Hide HSA") : qsTr("Show HSA")
+                                    selected: areaRow.areaVisible
+                                    buttonSize: root.iconButtonSize
+                                    onClicked: root.setHsaVisible(areaRow.areaIndex, !areaRow.areaVisible)
+                                }
+                                AppButton {
+                                    compact: true
+                                    text: areaRow.editing ? qsTr("Editing") : qsTr("Edit")
+                                    primary: areaRow.editing
+                                    enabled: root.controller && root.controller.hasVoxelModel
+                                    onClicked: root.startEditing(areaRow.areaIndex)
+                                }
+                                AppIconButton {
+                                    iconName: "close"
+                                    label: qsTr("Delete HSA")
+                                    danger: true
+                                    buttonSize: root.iconButtonSize
+                                    onClicked: root.deleteHsa(areaRow.areaIndex)
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: areaRow.boundsLabel
+                                color: areaRow.areaVisible ? Theme.text : Theme.muted
+                                font.family: "JetBrains Mono"
+                                font.pixelSize: Theme.fontSmall
+                                elide: Text.ElideMiddle
+                            }
+                        }
                     }
 
                     footer: Item {
@@ -327,9 +413,8 @@ Item {
 
                         AppButton {
                             anchors.left: parent.left
-                            anchors.leftMargin: Theme.gapMedium
+                            anchors.leftMargin: listPane.narrowLayout ? Theme.gapTiny : Theme.gapSmall
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 60
                             compact: true
                             text: qsTr("Add")
                             enabled: root.controller && root.controller.hasVoxelModel

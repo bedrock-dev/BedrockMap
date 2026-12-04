@@ -25,7 +25,9 @@ Popup {
     x: parent ? Math.round((parent.width - width) / 2) : 0
     y: topOffset
 
-    background: AppCard {}
+    background: AppCard {
+        border.width: Theme.hairline
+    }
 
     component NavigationItem: AbstractButton {
         id: item
@@ -52,7 +54,7 @@ Popup {
                 return item.hovered || item.pressed ? Theme.surfaceAlt : "transparent"
             }
 
-            border.width: item.modelData.selected || item.visualFocus ? Theme.borderWidth : 0
+            border.width: item.visualFocus ? Theme.focusBorderWidth : 0
             border.color: Theme.accent
         }
 

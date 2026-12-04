@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -7,13 +9,16 @@ import "controls"
 Item {
     id: page
     onVisibleChanged: if (visible)
-                          App.refreshPermissions()
+    App.refreshPermissions()
     Component.onCompleted: App.refreshPermissions()
 
     ScrollView {
         id: scroll
         anchors.fill: parent
-        anchors.margins: Theme.gapSection
+        leftPadding: Theme.pageMargin
+        rightPadding: Theme.pageMargin
+        topPadding: Theme.gapMedium
+        bottomPadding: Theme.gapSection
         contentWidth: availableWidth
         clip: true
         ScrollBar.vertical: AppScrollBar {}
@@ -34,32 +39,32 @@ Item {
                 title: qsTr("Shizuku service")
                 detail: {
                     switch (App.shizukuPermission) {
-                    case "Unavailable":
+                        case "Unavailable":
                         return qsTr("Install and start Shizuku, then return here to request access.")
-                    case "Unsupported":
+                        case "Unsupported":
                         return qsTr("Update Shizuku to version 11 or later.")
-                    case "Denied":
+                        case "Denied":
                         return qsTr(
-                                    "Access was permanently denied. Allow this app in Shizuku's authorized applications.")
-                    default:
+                            "Access was permanently denied. Allow this app in Shizuku's authorized applications.")
+                        default:
                         return qsTr("Tap the button to request Shizuku access.")
                     }
                 }
                 status: {
                     switch (App.shizukuPermission) {
-                    case "Granted":
+                        case "Granted":
                         return qsTr("Granted")
-                    case "NotGranted":
+                        case "NotGranted":
                         return qsTr("Not granted")
-                    case "Requesting":
+                        case "Requesting":
                         return qsTr("Waiting for authorization…")
-                    case "Denied":
+                        case "Denied":
                         return qsTr("Denied")
-                    case "Unsupported":
+                        case "Unsupported":
                         return qsTr("Unsupported version")
-                    case "Error":
+                        case "Error":
                         return qsTr("Request failed")
-                    default:
+                        default:
                         return qsTr("Service unavailable")
                     }
                 }

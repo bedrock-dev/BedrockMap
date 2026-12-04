@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -89,7 +91,7 @@ Item {
                     // the messages it shows inline.
                     color: root.levelSoftColor(card.level)
                     border.color: root.levelColor(card.level)
-                    border.width: Theme.borderWidth
+                    border.width: Theme.hairline
 
                     // Only the newest card animates in: the ones above it were
                     // already on screen and should not flicker when a card leaves.

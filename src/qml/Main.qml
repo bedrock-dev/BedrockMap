@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtCore
 import QtQuick
@@ -51,6 +53,16 @@ Window {
         property: "windowWidth"
         value: window.width
     }
+    Binding {
+        target: Theme
+        property: "windowHeight"
+        value: window.height
+    }
+    Binding {
+        target: Theme
+        property: "devicePixelRatio"
+        value: Screen.devicePixelRatio
+    }
     Component.onCompleted: {
         sidebarCollapsed = App.runtimeSettings.collapseSidebarOnStartup
         Qt.callLater(function () {
@@ -74,9 +86,9 @@ Window {
     // tools page. The shell owns the back button and title for it.
     readonly property PageGroup childPages: {
         if (workspaceOpen)
-            return worldWorkspace ? worldWorkspace.childPages : null
+        return worldWorkspace ? worldWorkspace.childPages : null
         if (currentPage === navigation.pageTools && toolsPageLazy.item)
-            return toolsPageLazy.item.childPages
+        return toolsPageLazy.item.childPages
         return null
     }
     readonly property bool childPageOpen: !!childPages && childPages.isChildOpen
@@ -84,15 +96,15 @@ Window {
     readonly property bool sessionTitleBarActions: workspaceOpen && Theme.showTopbar && !!activeSession &&
                                                    !childPageOpen
     onChildPageOpenChanged: if (childPageOpen)
-                                workspaceNavigationPanel.close()
+    workspaceNavigationPanel.close()
     readonly property bool canNavigateBack: childPageOpen || (!!worldWorkspace && worldWorkspace.canGoBack) || (Theme.showTopbar
                                                                                                                 && workspaceOpen)
     readonly property string shellTitle: {
         if (childPageOpen)
-            return childPages.currentTitle
+        return childPages.currentTitle
         if (workspaceOpen)
-            return activeSession ? (activeSession.title || SessionKindRegistry.untitledTitle(activeSession.kind)) + (
-                                       activeSession.dirty ? " *" : "") : qsTr("Open world")
+        return activeSession ? (activeSession.title || SessionKindRegistry.untitledTitle(activeSession.kind)) + (
+                                   activeSession.dirty ? " *" : "") : qsTr("Open world")
         return window.navigation.pages[currentPage].title
     }
     Shortcut {
@@ -337,14 +349,14 @@ Window {
         id: sidebar
         navigation: window.navigation
         visible: Theme.showSidebar
-        width: window.sidebarCollapsed ? Theme.sidebarCollapsedWidth : Theme.sidebarWidth
+        width: (window.sidebarCollapsed ? Theme.sidebarCollapsedWidth : Theme.sidebarWidth) + window.safeLeft
         collapsed: window.sidebarCollapsed
+        topInset: window.safeTop
+        bottomInset: window.safeBottom
+        leftInset: window.safeLeft
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.left: parent.left
-        anchors.leftMargin: window.safeLeft
-        anchors.topMargin: window.safeTop
-        anchors.bottomMargin: window.safeBottom
         currentIndex: window.workspaceOpen ? -1 : window.currentPage
         darkMode: Theme.dark
         onToggleCollapsed: window.sidebarCollapsed = !window.sidebarCollapsed
@@ -489,13 +501,13 @@ Window {
         id: mobileNav
         navigation: window.navigation
         visible: Theme.showBottomNavigation
-        readonly property real gestureBottomMargin: Theme.touch ? Theme.gapSmall : 0
+        readonly property real gestureBottomMargin: Theme.touch ? Theme.gapTiny : 0
         height: Theme.bottomNavigationHeight + window.safeBottom + mobileNav.gestureBottomMargin
         bottomInset: window.safeBottom + mobileNav.gestureBottomMargin
+        leftInset: window.safeLeft
+        rightInset: window.safeRight
         anchors.left: parent.left
-        anchors.leftMargin: window.safeLeft
         anchors.right: parent.right
-        anchors.rightMargin: window.safeRight
         anchors.bottom: parent.bottom
         currentIndex: window.workspaceOpen ? -1 : window.currentPage
         onNavigate: index => window.navigateToPage(index)

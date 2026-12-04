@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -86,7 +88,7 @@ AppDialog {
     }
 
     contentItem: ColumnLayout {
-        spacing: Theme.gapTiny
+        spacing: Theme.gapSmall
         RowLayout {
             Layout.fillWidth: true
             Text {
@@ -164,10 +166,6 @@ AppDialog {
                 padding: 0
                 clip: true
                 ScrollBar.vertical: AppScrollBar {}
-                background: Rectangle {
-                    radius: Theme.radiusMedium
-                    color: Theme.surfaceAlt
-                }
                 TextArea {
                     id: valueField
                     text: root.tagValue
@@ -175,17 +173,18 @@ AppDialog {
                     font.family: "JetBrains Mono"
                     font.pixelSize: Theme.fontMedium
                     color: Theme.text
+                    placeholderTextColor: Theme.muted
                     placeholderText: root.tagType === 9 || root.tagType === 10 ? qsTr(
                                                                                      "Container children are edited in the tree") :
                                                                                  qsTr("Enter a value; arrays accept spaces or commas")
                     wrapMode: TextArea.Wrap
-                    selectByMouse: true
+                    selectByMouse: !Theme.touch
                     onTextChanged: root.tagValue = text
                     background: Rectangle {
                         radius: Theme.radiusMedium
                         color: Theme.surfaceAlt
-                        border.width: Theme.borderWidth
-                        border.color: valueField.activeFocus ? Theme.accent : Theme.border
+                        border.width: valueField.activeFocus ? Theme.focusBorderWidth : 0
+                        border.color: Theme.accent
                     }
                 }
             }

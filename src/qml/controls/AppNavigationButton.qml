@@ -11,7 +11,8 @@ AbstractButton {
 
     readonly property color activeColor: root.selected ? Theme.accent : Theme.muted
     readonly property bool hot: pressed || hovered
-    readonly property real iconSlotSize: Theme.touch ? Theme.ui(36) : Theme.ui(34)
+    readonly property real iconSlotWidth: Theme.ui(44)
+    readonly property real iconSlotHeight: Theme.ui(26)
 
     width: parent.width
     height: parent.height
@@ -25,22 +26,22 @@ AbstractButton {
     background: Rectangle {
         radius: Theme.radiusMedium
         color: root.visualFocus ? Theme.accentSoft : "transparent"
-        border.width: root.visualFocus ? Theme.borderWidth * 3 : 0
+        border.width: root.visualFocus ? Theme.focusBorderWidth : 0
         border.color: Theme.accent
     }
 
     contentItem: Column {
         width: parent.width
         anchors.centerIn: parent
-        spacing: 0
+        spacing: Theme.gapTiny
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: root.iconSlotSize
-            height: width
+            width: root.iconSlotWidth
+            height: root.iconSlotHeight
             Rectangle {
                 anchors.fill: parent
-                radius: width / 2
-                color: root.hot && !root.selected ? Theme.surfaceAlt : "transparent"
+                radius: height / 2
+                color: root.hot ? Theme.surfaceAlt : "transparent"
             }
             AppIcon {
                 anchors.centerIn: parent

@@ -25,7 +25,7 @@ Dialog {
     background: Rectangle {
         radius: Theme.radiusLarge
         color: Theme.surface
-        border.width: Theme.borderWidth
+        border.width: Theme.hairline
         border.color: Theme.border
     }
 

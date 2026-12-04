@@ -23,15 +23,15 @@ CheckBox {
         width: Theme.checkBoxSize
         height: width
         radius: Theme.radiusSmall
-        color: root.checked ? Theme.accentSoft : Theme.surfaceAlt
-        border.width: Theme.borderWidth
-        border.color: root.checked ? Theme.accent : Theme.border
+        color: root.checked ? Theme.accent : Theme.surfaceAlt
+        border.width: root.checked ? 0 : Theme.hairline
+        border.color: Theme.border
         Text {
             anchors.centerIn: parent
             visible: root.checked
             text: "✓"
-            color: Theme.accent
-            font.pixelSize: Theme.fontMedium
+            color: Theme.onAccent
+            font.pixelSize: Theme.fontSmall
         }
     }
 }

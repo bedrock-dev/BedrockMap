@@ -1,6 +1,8 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+
 import BedrockMap 1.0
 import "controls"
 
@@ -165,7 +167,7 @@ Item {
                 }
                 Rectangle {
                     width: Math.max(0, renderPanel.width - Theme.gapMedium * 2)
-                    height: Theme.borderWidth
+                    height: Theme.hairline
                     color: Theme.overlayBorder
                 }
                 Text {

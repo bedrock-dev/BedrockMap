@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtCore
 import QtQuick
@@ -20,13 +22,13 @@ Item {
     readonly property var sourceLabels: {
         const labels = [qsTr("All")]
         for (let i = 0; i < sourceOptions.length; ++i)
-            labels.push(qsTranslate("WorldSource", sourceOptions[i]))
+        labels.push(qsTranslate("WorldSource", sourceOptions[i]))
         return labels
     }
 
     onPageActiveChanged: {
         if (!pageActive && worldListLoader.item && worldListLoader.item.cancelFlick)
-            worldListLoader.item.cancelFlick()
+        worldListLoader.item.cancelFlick()
     }
 
     function confirmWorldDeletion(path, title) {
@@ -81,7 +83,7 @@ Item {
             worldPath = ""
             worldTitle = ""
             if (destination.toString().length === 0)
-                return
+            return
             const folderState = App.exportFolderState(destination)
             if (folderState === "empty") {
                 App.exportWorldFolder(path, destination)
@@ -176,13 +178,16 @@ Item {
         property string title
         property int count
         property bool sourceFiltering: false
+        property real bottomSpacing: 0
+        readonly property real barHeight: Math.max(sectionTitle.height, sourceSelector.visible ? sourceSelector.height :
+                                                                                                 0)
         width: parent ? parent.width : 0
-        height: Math.max(sectionTitle.height, sourceSelector.visible ? sourceSelector.height : 0)
+        height: barHeight + bottomSpacing
 
         SectionTitle {
             id: sectionTitle
             anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
+            y: (header.barHeight - height) / 2
             title: header.title
             count: header.count
         }
@@ -190,7 +195,7 @@ Item {
             id: sourceSelector
             visible: header.sourceFiltering
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            y: (header.barHeight - height) / 2
             width: Math.max(0, Math.min(implicitWidth, parent.width - sectionTitle.width - Theme.gapMedium))
             fitLabels: true
             options: page.sourceLabels
@@ -213,19 +218,21 @@ Item {
         Text {
             text: qsTr("Getting Started")
             color: Theme.text
-            font.pixelSize: Theme.fontHuge
+            font.pixelSize: Theme.compact ? Theme.fontLarge : Theme.fontExtraLarge
         }
-        Row {
+        Grid {
             id: welcomeActions
             width: parent.width
-            spacing: Theme.gapMedium
-            readonly property real minimumActionWidth: Theme.ui(180)
-            readonly property int actionColumns: Math.max(1, Math.min(3, Math.floor((width + spacing) / (
-                                                                                        minimumActionWidth + spacing))))
-            readonly property real actionWidth: (width - spacing * (actionColumns - 1)) / actionColumns
+            columnSpacing: Theme.gapMedium
+            rowSpacing: Theme.gapMedium
+            columns: width <= 0 ? 3 : (Theme.compact ? (width < Theme.ui(240) ? 1 : 3) : Math.max(1, Math.min(3, Math.floor(
+                                                                                                                  (width + columnSpacing)
+                                                                                                                  / (Theme.ui(
+                                                                                                                         200) + columnSpacing)))))
+            readonly property real actionWidth: Math.max(0, (width - columnSpacing * (columns - 1)) / columns)
             AppListRow {
                 width: welcomeActions.actionWidth
-                height: Theme.touch ? implicitHeight : (Theme.compact ? 64 : 68)
+                cardStyle: true
                 stacked: Theme.compact
                 iconName: "opened_world_list"
                 label: qsTr("Open world folder")
@@ -234,7 +241,7 @@ Item {
             }
             AppListRow {
                 width: welcomeActions.actionWidth
-                height: Theme.touch ? implicitHeight : (Theme.compact ? 64 : 68)
+                cardStyle: true
                 stacked: Theme.compact
                 iconName: "open"
                 label: qsTr("Open file")
@@ -243,7 +250,7 @@ Item {
             }
             AppListRow {
                 width: welcomeActions.actionWidth
-                height: Theme.touch ? implicitHeight : (Theme.compact ? 64 : 68)
+                cardStyle: true
                 stacked: Theme.compact
                 iconName: "new_file"
                 label: qsTr("New NBT document")
@@ -261,7 +268,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Worlds")
                 color: Theme.text
-                font.pixelSize: Theme.fontHuge
+                font.pixelSize: Theme.compact ? Theme.fontLarge : Theme.fontExtraLarge
             }
             Row {
                 id: worldsActions
@@ -299,24 +306,25 @@ Item {
         Row {
             anchors.fill: parent
             anchors.margins: Theme.gapMedium
-            spacing: Theme.gapLarge
+            spacing: Theme.gapMedium
             Rectangle {
-                width: 74
+                width: 42
                 height: 42
-                radius: Theme.radiusSmall
+                anchors.verticalCenter: parent.verticalCenter
+                radius: Theme.radiusMedium
                 color: Theme.accentSoft
                 AppIcon {
                     anchors.centerIn: parent
-                    width: 22
-                    height: 22
-                    name: "world_list"
+                    width: 20
+                    height: 20
+                    name: "opened_world_list"
                     iconSize: width
                     iconColor: Theme.accent
                 }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.gapSmall
+                spacing: Theme.gapTiny
                 Text {
                     text: qsTr("No worlds yet")
                     color: Theme.text
@@ -325,7 +333,7 @@ Item {
                 Text {
                     text: qsTr("Open a Bedrock world folder to add one")
                     color: Theme.muted
-                    font.pixelSize: Theme.fontMedium
+                    font.pixelSize: Theme.fontSmall
                 }
             }
         }
@@ -363,12 +371,13 @@ Item {
         GridView {
             id: gridView
             visible: !page.effectiveTableMode
-            width: parent.width
+            x: -Theme.gapSmall
+            width: parent.width + Theme.gapSmall * 2
             height: count > 0 ? contentHeight : 42
             interactive: false
-            cellWidth: Math.max(1, width / Math.max(1, Math.floor(width / Math.round(230 * Theme.metricScale))))
-            cellHeight: Math.round((Theme.compact ? 166 : 178) * Theme.metricScale)
-            model: gridView.visible ? section.worlds : null
+            cellWidth: Math.max(1, width / Math.max(1, Math.floor(width / Math.round(220 * Theme.metricScale))))
+            cellHeight: Math.round((Theme.compact ? 154 : 166) * Theme.metricScale)
+            model: !page.effectiveTableMode ? section.worlds : null
             delegate: WorldDelegate {
                 width: GridView.view.cellWidth
                 height: GridView.view.cellHeight
@@ -382,11 +391,11 @@ Item {
             width: parent.width
             height: count > 0 ? contentHeight : 42
             interactive: false
-            spacing: Theme.gapLarge
-            model: listView.visible ? section.worlds : null
+            spacing: Theme.gapMedium
+            model: page.effectiveTableMode ? section.worlds : null
             delegate: WorldDelegate {
                 width: ListView.view.width
-                height: Math.round((Theme.compact ? 76 : 92) * Theme.metricScale)
+                height: Math.round((Theme.compact ? 68 : 78) * Theme.metricScale)
                 gridMode: false
             }
             Text {
@@ -409,39 +418,61 @@ Item {
         id: cardWorldsView
         GridView {
             id: cardWorldsGrid
+            property real lastOriginY: originY
             anchors.fill: parent
-            anchors.leftMargin: Theme.compact ? Theme.gapMedium : Theme.gapSection
-            anchors.rightMargin: Theme.compact ? Theme.gapMedium : Theme.gapSection
+            anchors.leftMargin: Theme.pageMargin - Theme.gapSmall
+            anchors.rightMargin: Theme.pageMargin - Theme.gapSmall
             anchors.topMargin: Theme.gapMedium
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             interactive: page.pageActive && contentHeight > height
             model: page.allWorlds
-            cellWidth: Math.max(1, width / Math.max(1, Math.floor(width / Math.round(230 * Theme.metricScale))))
-            cellHeight: Math.round((Theme.compact ? 166 : 178) * Theme.metricScale)
+            cellWidth: Math.max(1, width / Math.max(1, Math.floor(width / Math.round(220 * Theme.metricScale))))
+            cellHeight: Math.round((Theme.compact ? 154 : 166) * Theme.metricScale)
+            onOriginYChanged: {
+                const wasAtTop = Math.abs(contentY - lastOriginY) <= 1 && !dragging && !flicking
+                lastOriginY = originY
+                if (wasAtTop) {
+                    positionViewAtBeginning()
+                    contentY = originY
+                }
+            }
+            Component.onCompleted: {
+                positionViewAtBeginning()
+                contentY = originY
+                lastOriginY = originY
+            }
 
-            header: Column {
+            header: Item {
                 width: cardWorldsGrid.width
-                spacing: Theme.gapMedium
+                height: cardHeaderCol.height
 
-                WelcomeHeader {
-                    width: parent.width
-                    onAddRequested: page.addRequested()
-                    onOpenFileRequested: page.openFile()
-                    onNewNbtRequested: page.newNbtRequested()
-                }
+                Column {
+                    id: cardHeaderCol
+                    x: Theme.gapSmall
+                    width: Math.max(0, parent.width - Theme.gapSmall * 2)
+                    spacing: Theme.gapLarge
 
-                WorldSection {
-                    visible: count > 0
-                    title: qsTr("Recent worlds")
-                    worlds: page.recentWorlds
-                }
+                    WelcomeHeader {
+                        width: parent.width
+                        onAddRequested: page.addRequested()
+                        onOpenFileRequested: page.openFile()
+                        onNewNbtRequested: page.newNbtRequested()
+                    }
 
-                WorldSectionHeader {
-                    visible: page.sourceOptions.length > 0
-                    title: qsTr("All worlds")
-                    count: cardWorldsGrid.count
-                    sourceFiltering: true
+                    WorldSection {
+                        visible: count > 0
+                        title: qsTr("Recent worlds")
+                        worlds: page.recentWorlds
+                    }
+
+                    WorldSectionHeader {
+                        visible: page.sourceOptions.length > 0
+                        title: qsTr("All worlds")
+                        count: cardWorldsGrid.count
+                        sourceFiltering: true
+                        bottomSpacing: Theme.gapSmall
+                    }
                 }
             }
 
@@ -458,7 +489,8 @@ Item {
                                                                                              && App.worlds.loading)
 
                 EmptyWorldsState {
-                    width: parent.width
+                    x: Theme.gapSmall
+                    width: Math.max(0, parent.width - Theme.gapSmall * 2)
                     onAddRequested: page.addRequested()
                 }
             }
@@ -469,19 +501,33 @@ Item {
         id: tableWorldsView
         ListView {
             id: tableWorldList
+            property real lastOriginY: originY
             anchors.fill: parent
-            anchors.leftMargin: Theme.compact ? Theme.gapMedium : Theme.gapSection
-            anchors.rightMargin: Theme.compact ? Theme.gapMedium : Theme.gapSection
+            anchors.leftMargin: Theme.pageMargin
+            anchors.rightMargin: Theme.pageMargin
             anchors.topMargin: Theme.gapMedium
             clip: true
-            spacing: Theme.gapLarge
+            spacing: Theme.gapMedium
             boundsBehavior: Flickable.StopAtBounds
             interactive: page.pageActive && contentHeight > height
             model: page.allWorlds
+            onOriginYChanged: {
+                const wasAtTop = Math.abs(contentY - lastOriginY) <= 1 && !dragging && !flicking
+                lastOriginY = originY
+                if (wasAtTop) {
+                    positionViewAtBeginning()
+                    contentY = originY
+                }
+            }
+            Component.onCompleted: {
+                positionViewAtBeginning()
+                contentY = originY
+                lastOriginY = originY
+            }
 
             header: Column {
                 width: tableWorldList.width
-                spacing: Theme.gapMedium
+                spacing: Theme.gapLarge
 
                 WelcomeHeader {
                     width: parent.width
@@ -501,12 +547,13 @@ Item {
                     title: qsTr("All worlds")
                     count: tableWorldList.count
                     sourceFiltering: true
+                    bottomSpacing: Theme.gapMedium
                 }
             }
 
             delegate: WorldDelegate {
                 width: tableWorldList.width
-                height: Math.round((Theme.compact ? 76 : 92) * Theme.metricScale)
+                height: Math.round((Theme.compact ? 68 : 78) * Theme.metricScale)
                 gridMode: false
             }
 

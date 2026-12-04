@@ -6,22 +6,25 @@ import BedrockMap 1.0
 QtObject {
     id: root
 
-    // Window-level responsive state. Main.qml feeds windowWidth; everything
-    // else consumes the derived layout policy below.
+    // Window-level responsive state. Main.qml feeds windowWidth, windowHeight
+    // and devicePixelRatio; everything else consumes the derived layout policy.
     property real windowWidth: 0
+    property real windowHeight: 0
+    property real devicePixelRatio: 1.0
     readonly property int compactBreakpoint: 720
     readonly property bool compact: windowWidth > 0 && windowWidth < compactBreakpoint
+    readonly property bool shortWindow: windowHeight > 0 && windowHeight < 480
     readonly property bool touch: Qt.platform.os === "android" || Qt.platform.os === "ios"
 
     // Scale mobile geometry independently from the user's font size. All values
     // are logical pixels; Qt handles the device pixel ratio separately.
     readonly property real mobileUiScale: 1.0
     readonly property real uiScale: touch ? mobileUiScale : 1.0
-    readonly property int minimumTouchTarget: 32
-    readonly property int touchTarget: Math.max(minimumTouchTarget, ui(32))
+    readonly property int minimumTouchTarget: 34
+    readonly property int touchTarget: Math.max(minimumTouchTarget, ui(34))
     readonly property int iconSmallSize: ui(16)
     readonly property int iconSize: ui(18)
-    readonly property int iconLargeSize: ui(24)
+    readonly property int iconLargeSize: ui(22)
     // Spacing scale on a 4px grid. Narrow windows and touch devices share the
     // dense values; touch only enlarges hit targets, not spacing.
     readonly property bool dense: compact || touch
@@ -29,31 +32,30 @@ QtObject {
     readonly property int gapSmall: ui(4)
     readonly property int gapMedium: ui(8)
     readonly property int gapLarge: ui(dense ? 8 : 12)
-    readonly property int gapSection: ui(dense ? 16 : 24)
-    readonly property int checkBoxSize: touch ? ui(20) : 18
-    readonly property int switchWidth: ui(40)
-    readonly property int switchHeight: touch ? ui(24) : 22
+    readonly property int gapSection: ui(dense ? 12 : 24)
+    readonly property int pageMargin: ui(compact ? 12 : 24)
+    readonly property int checkBoxSize: touch ? ui(18) : 16
+    readonly property int switchWidth: ui(38)
+    readonly property int switchHeight: ui(22)
     readonly property int switchInset: ui(3)
     readonly property int switchThumbSize: switchHeight - switchInset * 2
     readonly property int sliderHandleSize: touch ? ui(18) : 14
     readonly property int sliderTrackHeight: ui(4)
-    readonly property int spinBoxArrowWidth: touch ? ui(28) : 20
-    // Keep touch hit areas large without inflating the visible control surface.
-    readonly property int controlVisualHeight: Math.max(ui(28), fontMedium + ui(8))
-    readonly property int controlHeight: touch ? Math.max(touchTarget, controlVisualHeight) : 28
-    readonly property int buttonHeight: touch ? controlHeight : 32
-    readonly property int compactButtonHeight: touch ? controlHeight : 28
-    readonly property int segmentedHeight: touch ? Math.max(controlHeight, controlVisualHeight + gapTiny * 2) :
-                                                   controlHeight + gapTiny * 2
-    readonly property int menuItemHeight: touch ? controlHeight : 30
-    readonly property int treeRowHeight: touch ? controlHeight : 28
-    readonly property int settingRowHeight: compact ? 36 : 38
-    readonly property int touchSessionRowHeight: Math.max(ui(52), controlHeight + ui(8), fontMedium + fontSmall
-                                                          + gapTiny + gapLarge * 2)
-    readonly property int sessionRowHeight: touch ? touchSessionRowHeight : (compact ? 52 : 64)
+    readonly property int spinBoxArrowWidth: touch ? ui(22) : 20
+    readonly property int controlHeight: touch ? Math.max(touchTarget, fontMedium + ui(18)) : Math.max(28, fontMedium
+                                                                                                       + 14)
+    readonly property int controlVisualHeight: controlHeight
+    readonly property int buttonHeight: touch ? Math.max(ui(36), controlHeight) : Math.max(30, controlHeight)
+    readonly property int compactButtonHeight: touch ? controlHeight : Math.max(26, fontSmall + 14)
+    readonly property int segmentedHeight: compactButtonHeight + gapTiny * 2
+    readonly property int menuItemHeight: touch ? Math.max(ui(36), controlHeight) : 30
+    readonly property int treeRowHeight: touch ? Math.max(ui(34), fontMedium + ui(16)) : 26
+    readonly property int settingRowHeight: compact ? 34 : 36
+    readonly property int touchSessionRowHeight: Math.max(ui(52), fontMedium + fontSmall + gapTiny + gapLarge * 2)
+    readonly property int sessionRowHeight: touch ? touchSessionRowHeight : (compact ? 48 : 56)
     readonly property int iconButtonSize: ui(34)
     readonly property int iconButtonSmallSize: ui(28)
-    readonly property int dirtyIndicatorSize: touch ? ui(10) : 9
+    readonly property int dirtyIndicatorSize: touch ? ui(9) : 8
 
     function ui(value) {
         return Math.round(value * uiScale)
@@ -65,14 +67,16 @@ QtObject {
     readonly property bool showBottomNavigation: compact
     readonly property bool showTopbar: compact
     readonly property bool showWorldCards: !compact
-    readonly property real sidebarWidth: ui(232)
-    readonly property real sidebarCollapsedWidth: ui(52)
+    readonly property real sidebarWidth: ui(220)
+    readonly property real sidebarCollapsedWidth: ui(50)
     readonly property real sidebarCollapsedItemSize: sidebarCollapsedWidth - gapMedium * 2
-    readonly property real touchBottomNavigationHeight: Math.max(ui(56), iconSize + fontSmall + ui(22))
-    readonly property real bottomNavigationHeight: touch ? touchBottomNavigationHeight : (compact ? 64 : 72)
-    readonly property real topbarHeight: touch ? Math.max(ui(52), controlHeight + ui(8)) : (compact ? 52 : 72)
+    readonly property real touchBottomNavigationHeight: Math.max(ui(54), iconSize + fontSmall + ui(20))
+    readonly property real bottomNavigationHeight: touch ? touchBottomNavigationHeight : (compact ? 56 : 64)
+    readonly property real topbarHeight: touch ? Math.max(ui(50), controlHeight + ui(14)) : (compact ? 48 : 64)
 
-    readonly property real fontScale: App.settings.fontSize / 12.0
+    readonly property real fontScale: App.settings.defaultFontSize > 0 ? App.settings.fontSize
+                                                                         / App.settings.defaultFontSize :
+                                                                         App.settings.fontSize / 14.0
     readonly property bool systemDark: Application.styleHints.colorScheme !== Qt.Light
     readonly property bool black: App.settings.colorTheme === "black"
     readonly property bool dark: {
@@ -88,9 +92,9 @@ QtObject {
     }
     readonly property var blackPalette: themeWith({
                                                       background: "#000000",
-                                                      surface: "#080808",
-                                                      surfaceAlt: "#111111",
-                                                      border: "#272727",
+                                                      surface: "#101010",
+                                                      surfaceAlt: "#1c1c1c",
+                                                      border: "#2a2a2a",
                                                       text: "#f3f3f3",
                                                       muted: "#999999",
                                                       accent: "#72d572",
@@ -102,15 +106,15 @@ QtObject {
                                                       warningSoft: "#3b2f16",
                                                       map: "#030504",
                                                       overlay: "#e6000000",
-                                                      overlayTranslucent: "#b8000000",
-                                                      overlayBorder: "#66888888",
+                                                      overlayTranslucent: "#cc080808",
+                                                      overlayBorder: "#55888888",
                                                       overlayText: "#f0f0f0",
                                                       overlayMuted: "#d0d0d0"
                                                   })
     readonly property var darkPalette: themeWith({
                                                      background: "#111419",
                                                      surface: "#191e26",
-                                                     surfaceAlt: "#202631",
+                                                     surfaceAlt: "#242b38",
                                                      border: "#303846",
                                                      text: "#f1f4f8",
                                                      muted: "#929baa",
@@ -122,9 +126,9 @@ QtObject {
                                                      warning: "#e6b455",
                                                      warningSoft: "#4a3d1d",
                                                      map: "#18241f",
-                                                     overlay: "#d9212121",
-                                                     overlayTranslucent: "#b8212121",
-                                                     overlayBorder: "#66888888",
+                                                     overlay: "#e0191e26",
+                                                     overlayTranslucent: "#cc191e26",
+                                                     overlayBorder: "#55888888",
                                                      overlayText: "#f0f0f0",
                                                      overlayMuted: "#d0d0d0"
                                                  })
@@ -174,6 +178,9 @@ QtObject {
 
     readonly property real metricScale: palette.metricScale
     readonly property real borderWidth: palette.borderWidth
+    readonly property real pixelSize: devicePixelRatio > 0 ? 1.0 / devicePixelRatio : 1.0
+    readonly property real hairline: Math.max(pixelSize, borderWidth)
+    readonly property real focusBorderWidth: Math.max(ui(1), borderWidth * 2)
     readonly property int radiusSmall: palette.radiusSmall
     readonly property int radiusMedium: palette.radiusMedium
     readonly property int radiusLarge: palette.radiusLarge
@@ -185,20 +192,18 @@ QtObject {
 
     function themeWith(palette) {
         const scale = fontScale
-        // Only the two small text tiers need a mobile readability bump. Larger
-        // headings stay unchanged, and geometry does not scale with this tweak.
-        const text = base => Math.max(8, Math.round(base * scale) + (touch && base <= 12 ? 1 : 0))
+        const text = base => Math.max(8, Math.round(base * scale))
         return Object.assign({}, palette, accentTones(palette), {
                                  metricScale: Math.max(1.0, scale) * uiScale,
                                  borderWidth: App.settings.borderWidth * uiScale,
-                                 radiusSmall: ui(3),
+                                 radiusSmall: ui(4),
                                  radiusMedium: ui(6),
                                  radiusLarge: ui(8),
-                                 fontSmall: text(10),
-                                 fontMedium: text(12),
-                                 fontLarge: text(14),
-                                 fontExtraLarge: text(18),
-                                 fontHuge: text(24)
+                                 fontSmall: text(12),
+                                 fontMedium: text(touch ? 14 : 13),
+                                 fontLarge: text(touch ? 16 : 15),
+                                 fontExtraLarge: text(touch ? 20 : 18),
+                                 fontHuge: text(touch ? 22 : (compact ? 20 : 22))
                              })
     }
 

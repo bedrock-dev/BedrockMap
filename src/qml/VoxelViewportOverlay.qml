@@ -129,7 +129,8 @@ Item {
         visible: root.directionControlsVisible
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Theme.gapLarge
+        anchors.bottomMargin: root.width < Theme.ui(340) ? settingsToolbar.height + Theme.gapLarge + Theme.gapSmall :
+                                                           Theme.gapLarge
         width: directionGrid.implicitWidth + Theme.gapSmall * 2
         height: directionGrid.implicitHeight + Theme.gapSmall * 2
 
@@ -148,17 +149,18 @@ Item {
             rowSpacing: 0
 
             Item {
-                width: Theme.iconButtonSize
-                height: width
+                width: upButton.width
+                height: upButton.height
             }
             ViewButton {
+                id: upButton
                 iconName: "caret_up"
                 label: qsTr("Rotate up")
                 onClicked: root.camera.rotateView(0, -90)
             }
             Item {
-                width: Theme.iconButtonSize
-                height: width
+                width: upButton.width
+                height: upButton.height
             }
 
             ViewButton {
@@ -178,8 +180,8 @@ Item {
             }
 
             Item {
-                width: Theme.iconButtonSize
-                height: width
+                width: upButton.width
+                height: upButton.height
             }
             ViewButton {
                 iconName: "caret_down"
@@ -187,8 +189,8 @@ Item {
                 onClicked: root.camera.rotateView(0, 90)
             }
             Item {
-                width: Theme.iconButtonSize
-                height: width
+                width: upButton.width
+                height: upButton.height
             }
         }
     }

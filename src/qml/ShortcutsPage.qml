@@ -1,6 +1,8 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+
 import BedrockMap 1.0
 import "controls"
 
@@ -30,6 +32,7 @@ Item {
             Repeater {
                 model: shortcutSection.entries
                 delegate: RowLayout {
+                    id: shortcutRow
                     required property var modelData
 
                     width: content.width
@@ -37,7 +40,7 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        text: modelData.description
+                        text: shortcutRow.modelData.description
                         color: Theme.muted
                         font.pixelSize: Theme.fontMedium
                         wrapMode: Text.WordWrap
@@ -51,7 +54,7 @@ Item {
                         Text {
                             id: shortcutLabel
                             anchors.centerIn: parent
-                            text: modelData.sequence
+                            text: shortcutRow.modelData.sequence
                             color: Theme.accent
                             font.pixelSize: Theme.fontSmall
                         }
@@ -70,10 +73,10 @@ Item {
 
         Column {
             id: body
-            x: Theme.gapSection
-            y: Theme.gapSection
-            width: Math.max(0, page.width - Theme.gapSection * 2)
-            spacing: Theme.gapSection
+            x: Theme.pageMargin
+            y: Theme.gapMedium
+            width: Math.max(0, page.width - Theme.pageMargin * 2)
+            spacing: Theme.gapLarge
 
             Column {
                 width: parent.width

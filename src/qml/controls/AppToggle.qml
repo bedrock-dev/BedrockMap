@@ -7,12 +7,12 @@ AbstractButton {
     property bool compact: false
 
     readonly property bool hot: hovered || pressed
-    readonly property real horizontalTextPadding: Theme.touch ? Theme.gapLarge * 2 : (root.compact ? 14 : 20)
-    readonly property real visualHeight: Theme.touch ? Math.min(root.height, Theme.controlVisualHeight) : root.height
+    readonly property real horizontalTextPadding: root.compact ? Theme.gapMedium * 2 : Theme.ui(18)
+    readonly property real visualHeight: root.height
     readonly property color backgroundColor: {
         if (root.checked || root.pressed)
             return Theme.accentSoft
-        return root.hovered ? Theme.surface : Theme.surfaceAlt
+        return root.hovered ? Qt.lighter(Theme.surfaceAlt, Theme.dark ? 1.15 : 0.96) : Theme.surfaceAlt
     }
     readonly property color labelColor: {
         if (root.checked)
@@ -20,9 +20,9 @@ AbstractButton {
         return root.hot ? Theme.text : Theme.muted
     }
 
-    implicitWidth: Math.max(Theme.ui(compact ? 54 : 68), Math.ceil(labelMetrics.advanceWidth)
+    implicitWidth: Math.max(Theme.ui(compact ? 48 : 60), Math.ceil(labelMetrics.advanceWidth)
                             + root.horizontalTextPadding)
-    implicitHeight: Theme.touch ? Theme.controlHeight : (compact ? 24 : Theme.controlHeight)
+    implicitHeight: compact ? Theme.compactButtonHeight : Theme.controlHeight
     width: implicitWidth
     height: implicitHeight
     padding: 0
@@ -42,8 +42,8 @@ AbstractButton {
             height: root.visualHeight
             radius: Theme.radiusMedium
             color: root.backgroundColor
-            border.width: root.visualFocus ? Theme.borderWidth * 3 : Theme.borderWidth
-            border.color: root.checked || root.visualFocus ? Theme.accent : Theme.border
+            border.width: root.visualFocus ? Theme.focusBorderWidth : 0
+            border.color: Theme.accent
         }
     }
 

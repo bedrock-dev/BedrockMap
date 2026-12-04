@@ -13,6 +13,7 @@ Item {
     property string itemListTitle: qsTr("Records")
     property bool showItemList: true
     property bool detailsHidden: false
+    property bool embedded: false
     property string filterText
     property bool filterRegex: false
     property real itemListWidth: 190
@@ -216,9 +217,12 @@ Item {
                     Layout.fillWidth: root.detailsHidden
                     Layout.preferredWidth: root.itemListWidth
                     Layout.fillHeight: true
+                    radius: root.embedded ? Theme.radiusMedium : Theme.radiusLarge
+                    color: root.embedded ? Theme.surfaceAlt : Theme.surface
+                    border.width: root.embedded ? 0 : Theme.borderWidth
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: Theme.gapLarge
+                        anchors.margins: Theme.gapMedium
                         spacing: Theme.gapSmall
                         RowLayout {
                             Layout.fillWidth: true
@@ -314,12 +318,12 @@ Item {
                     visible: !root.detailsHidden
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: root.compact ? 0 : Theme.radiusLarge
-                    color: root.compact ? "transparent" : Theme.surface
-                    border.width: root.compact ? 0 : Theme.borderWidth
+                    radius: root.embedded ? 0 : Theme.radiusLarge
+                    color: root.embedded ? "transparent" : Theme.surface
+                    border.width: root.embedded ? 0 : Theme.borderWidth
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: root.compact ? 0 : Theme.gapSmall
+                        anchors.margins: root.embedded ? 0 : Theme.gapMedium
                         spacing: Theme.gapSmall
                         GridLayout {
                             id: nodeToolbar

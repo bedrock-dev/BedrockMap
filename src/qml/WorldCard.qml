@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import "controls"
@@ -7,7 +9,7 @@ AppCard {
     interactive: true
     activeFocusOnTab: true
     hovered: cardHover.hovered || actionsButton.hovered || cardMenu.visible
-    border.width: activeFocus ? Theme.borderWidth * 3 : Theme.borderWidth
+    border.width: activeFocus ? Theme.focusBorderWidth : (selected ? Math.max(1, Theme.borderWidth) : Theme.borderWidth)
     border.color: activeFocus ? Theme.accent : (selected ? Theme.accent : Theme.border)
     signal openRequested(string path, string title)
     signal deleteRequested(string path, string title)
@@ -77,9 +79,9 @@ AppCard {
         readonly property string sizeLabel: sizeText || "0 B"
         readonly property string sourceLabel: sourceText ? qsTranslate("WorldSource", sourceText) : qsTr("Bedrock")
         readonly property int titleSize: compact ? Theme.fontMedium : Theme.fontLarge
-        readonly property int secondarySize: compact ? Theme.fontSmall : Theme.fontMedium
+        readonly property int secondarySize: Theme.fontSmall
 
-        spacing: Theme.gapSmall
+        spacing: Theme.gapTiny
 
         Row {
             width: parent.width
@@ -139,18 +141,18 @@ AppCard {
     Row {
         visible: !card.gridMode
         anchors.fill: parent
-        anchors.margins: Theme.gapLarge
-        spacing: Theme.gapLarge
+        anchors.margins: Theme.gapMedium
+        spacing: Theme.gapMedium
 
         WorldThumbnail {
             id: listThumbnail
-            width: Theme.compact ? 64 : 76
+            width: height
             height: parent.height
         }
 
         WorldDetails {
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, parent.width - listThumbnail.width - actionsButton.width - Theme.gapLarge * 2)
+            width: Math.max(0, parent.width - listThumbnail.width - actionsButton.width - Theme.gapMedium * 2)
             title: card.title
             versionText: card.versionText
             tag: card.tag
@@ -167,12 +169,12 @@ AppCard {
         id: gridContent
         visible: card.gridMode
         anchors.fill: parent
-        anchors.margins: Theme.gapLarge
+        anchors.margins: Theme.gapMedium
         spacing: Theme.gapSmall
 
         WorldThumbnail {
             width: parent.width
-            height: Math.round((Theme.compact ? 88 : 92) * Theme.metricScale)
+            height: Math.round((Theme.compact ? 84 : 88) * Theme.metricScale)
         }
 
         WorldDetails {
@@ -226,7 +228,7 @@ AppCard {
             visible: !Theme.touch
             text: qsTr("Open containing folder")
             onTriggered: if (card.pathText.length > 0)
-                             App.revealPath(card.pathText)
+            App.revealPath(card.pathText)
         }
         AppMenuItem {
             enabled: !App.exportingWorld && !App.importingWorld && !App.deletingWorld

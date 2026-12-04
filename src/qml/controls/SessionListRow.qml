@@ -37,7 +37,7 @@ AbstractButton {
         color: root.active ? Theme.accentSoft : (root.hovered || root.pressed ? Theme.surfaceAlt : (root.pageMode
                                                                                                     ? Theme.surface :
                                                                                                       "transparent"))
-        border.width: root.visualFocus ? Theme.borderWidth * 3 : (root.pageMode ? Theme.borderWidth : 0)
+        border.width: root.visualFocus ? Theme.focusBorderWidth : (root.pageMode ? Theme.borderWidth : 0)
         border.color: root.visualFocus ? Theme.accent : Theme.border
     }
 
@@ -52,7 +52,7 @@ AbstractButton {
                 height: width
                 radius: root.railMode ? width / 2 : Theme.radiusMedium
                 anchors.verticalCenter: parent.verticalCenter
-                color: root.active ? Theme.accentSoft : "transparent"
+                color: root.active ? Theme.accentSoft : (root.pageMode ? Theme.surfaceAlt : "transparent")
                 border.width: 0
 
                 AppIcon {

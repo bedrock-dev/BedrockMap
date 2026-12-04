@@ -14,6 +14,7 @@ Item {
     property bool showItemList: true
     property bool detailsHidden: false
     property bool readOnly: false
+    property bool embedded: false
     property int contextRow: -1
     property var contextInfo: ({})
 
@@ -141,6 +142,7 @@ Item {
         anchors.fill: parent
         document: root.document
         compact: root.compact
+        embedded: root.embedded
         filterText: root.filterText
         filterRegex: root.filterRegex
         itemListTitle: root.itemListTitle

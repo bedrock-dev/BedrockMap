@@ -15,7 +15,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.background
+        color: Theme.surface
     }
 
     SplitView {
@@ -35,6 +35,7 @@ Item {
             SplitView.preferredHeight: panes.height * 0.4
             objectName: "mcstructureNbtBrowser"
             document: page.session ? page.session.document : null
+            embedded: true
             readOnly: true
             showItemList: false
         }

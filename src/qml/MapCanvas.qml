@@ -31,6 +31,9 @@ Item {
     property bool showRenderDebug: true
     property bool selectionToolActive: false
     property real inputRightInset: 0
+    property real bottomLeftReservedWidth: 0
+    property real bottomLeftReservedHeight: 0
+    readonly property real importPlacementReservedHeight: importPlacementOverlay.reservedHeight
     property string operationText: ""
     property bool hoverBlockActive: false
     property var hoverBlockInfo: ({})
@@ -834,9 +837,11 @@ Item {
         }
         readonly property var positionInfo: canvas.crosshairEnabled ? canvas.crosshairBlockInfo : canvas.hoverBlockInfo
         // Matches the height of the layer toolbar in WorldWorkspace.
-        readonly property real toolbarHeight: (Theme.touch ? Theme.controlHeight : 34) + Theme.gapSmall * 2
+        readonly property real toolbarHeight: (Theme.touch ? Theme.controlHeight : 32) + Theme.gapSmall * 2
         readonly property int statusFontSize: Theme.fontSmall
         readonly property real availableWidth: Math.max(0, parent.width - canvas.inputRightInset - edgeMargin * 2)
+        readonly property real sameRowAvailableWidth: Math.max(0, parent.width - canvas.inputRightInset - canvas.bottomLeftReservedWidth
+                                                               - edgeMargin * 2)
         readonly property string positionText: {
             const dimension = canvas.controller.dimension
             if (positionActive) {
@@ -851,10 +856,16 @@ Item {
                                                  canvas.controller.modifiedChunkCount).arg(
                                                  canvas.controller.deletedChunkCount)
         readonly property real contentWidth: Math.max(positionMetrics.advanceWidth, countsMetrics.advanceWidth)
-        width: Math.min(Math.max(Theme.ui(190), contentWidth + innerPadding * 2), availableWidth)
+        readonly property real desiredWidth: Math.min(Math.max(Theme.ui(172), contentWidth + innerPadding * 2),
+                                                      availableWidth)
+        readonly property bool stackAboveToolbar: canvas.bottomLeftReservedWidth > 0 && desiredWidth
+                                                  > sameRowAvailableWidth && importPlacementOverlay.reservedHeight === 0
+        width: desiredWidth
         height: Math.max(toolbarHeight, statusColumn.implicitHeight + Theme.gapTiny * 2)
         x: Math.max(edgeMargin, parent.width - canvas.inputRightInset - edgeMargin - width)
-        y: Math.max(edgeMargin, parent.height - importPlacementOverlay.reservedHeight - edgeMargin - height)
+        y: Math.max(edgeMargin, parent.height - importPlacementOverlay.reservedHeight - (stackAboveToolbar
+                                                                                         ? canvas.bottomLeftReservedHeight :
+                                                                                           0) - edgeMargin - height)
         color: Theme.surface
         radius: Theme.radiusLarge
         border.width: Theme.borderWidth

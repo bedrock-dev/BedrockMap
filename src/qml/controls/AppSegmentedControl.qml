@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 
@@ -7,15 +9,26 @@ Rectangle {
     property int currentIndex: 0
     property bool fitLabels: false
     readonly property int optionCount: options.length
-    readonly property real buttonWidth: optionCount > 0 ? Math.max(Theme.ui(48), (width - Theme.gapTiny * 2
-                                                                                  - Theme.gapTiny * Math.max(0,
-                                                                                                             optionCount
-                                                                                                             - 1)) / optionCount) :
-                                                          0
+    readonly property real availableTrackWidth: Math.max(0, width - Theme.gapTiny * 2)
+    readonly property real totalSpacing: Theme.gapTiny * Math.max(0, optionCount - 1)
+    readonly property real naturalContentWidth: {
+        let sum = 0
+        for (let i = 0; i < optionButtons.count; ++i) {
+            const item = optionButtons.itemAt(i)
+            if (item)
+            sum += item.implicitWidth
+        }
+        return sum + totalSpacing
+    }
+    readonly property real extraPerOption: (!fitLabels && optionCount > 0 && availableTrackWidth > naturalContentWidth) ? (
+                                                                                                                              availableTrackWidth
+                                                                                                                              - naturalContentWidth)
+                                                                                                                          / optionCount :
+                                                                                                                          0
     signal activated(int index)
 
     function ensureCurrentVisible() {
-        if (!fitLabels)
+        if (tabFlick.contentWidth <= tabFlick.width)
             return
         const button = optionButtons.itemAt(currentIndex)
         if (!button)
@@ -29,20 +42,16 @@ Rectangle {
     onWidthChanged: Qt.callLater(ensureCurrentVisible)
 
     implicitHeight: Theme.segmentedHeight
-    implicitWidth: fitLabels ? row.implicitWidth + Theme.gapTiny * 2 : 0
+    implicitWidth: fitLabels ? naturalContentWidth + Theme.gapTiny * 2 : 0
     radius: Theme.radiusLarge
     color: Theme.surfaceAlt
-    border.width: Theme.borderWidth
-    border.color: Theme.border
+    border.width: 0
     clip: true
 
     Flickable {
         id: tabFlick
         anchors.fill: parent
-        anchors.leftMargin: Theme.gapTiny
-        anchors.rightMargin: Theme.gapTiny
-        anchors.topMargin: Theme.touch ? 0 : Theme.gapTiny
-        anchors.bottomMargin: Theme.touch ? 0 : Theme.gapTiny
+        anchors.margins: Theme.gapTiny
         contentWidth: row.width
         contentHeight: height
         clip: true
@@ -59,11 +68,11 @@ Rectangle {
 
             onActiveChanged: {
                 if (active)
-                    startContentX = tabFlick.contentX
+                startContentX = tabFlick.contentX
             }
             onTranslationChanged: {
                 if (!active)
-                    return
+                return
                 const maxX = Math.max(0, tabFlick.contentWidth - tabFlick.width)
                 tabFlick.contentX = Math.max(0, Math.min(maxX, startContentX - translation.x))
             }
@@ -84,10 +93,10 @@ Rectangle {
                     flat: true
                     showBorder: false
                     active: root.currentIndex === index
-                    width: root.fitLabels ? implicitWidth : root.buttonWidth
+                    width: root.fitLabels ? implicitWidth : implicitWidth + root.extraPerOption
                     height: row.height
-                    cornerRadius: Theme.radiusLarge
-                    visualHeight: Theme.touch ? height - Theme.gapTiny * 2 : height
+                    cornerRadius: Math.max(Theme.radiusSmall, root.radius - Theme.gapTiny)
+                    visualHeight: height
                     onClicked: root.activated(index)
                 }
             }

@@ -50,8 +50,8 @@ AppDialog {
 
     component DialogButton: AppButton {
         compact: true
-        Layout.minimumWidth: Theme.ui(96)
-        Layout.preferredWidth: Theme.ui(96)
+        Layout.minimumWidth: Theme.ui(60)
+        Layout.preferredWidth: Math.max(Theme.ui(60), implicitWidth)
     }
 
     FileUrlDialog {

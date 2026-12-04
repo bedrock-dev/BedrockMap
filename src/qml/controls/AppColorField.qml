@@ -8,12 +8,12 @@ Row {
     property string value
     signal edited(string color)
 
-    width: Theme.ui(224)
+    width: Theme.ui(192)
     height: Theme.controlHeight
-    spacing: Theme.gapMedium
+    spacing: Theme.gapSmall
 
     AppTextField {
-        width: root.width - pickerButton.width - root.spacing
+        width: Math.max(0, root.width - pickerButton.width - root.spacing)
         height: root.height
         text: root.value
         placeholderText: qsTr("Color")

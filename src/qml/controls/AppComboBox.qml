@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -5,51 +7,56 @@ import QtQuick.Controls
 ComboBox {
     id: root
 
-    implicitWidth: Theme.ui(190)
+    readonly property real arrowSpace: Theme.ui(14) + Theme.gapMedium
+    implicitWidth: Theme.ui(168)
     implicitHeight: Theme.controlHeight
     font.pixelSize: Theme.fontMedium
     contentItem: Text {
-        leftPadding: Theme.gapLarge
-        rightPadding: Theme.gapLarge
+        leftPadding: Theme.gapMedium + Theme.gapTiny
+        rightPadding: root.arrowSpace + Theme.gapSmall
         text: root.displayText
         font: root.font
         color: Theme.text
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
-    indicator: Item {
-        implicitWidth: 0
-        implicitHeight: 0
+    indicator: AppIcon {
+        x: root.width - width - Theme.gapMedium
+        y: (root.height - height) / 2
+        width: Theme.ui(14)
+        height: width
+        name: "caret_down"
+        iconSize: width
+        iconColor: Theme.muted
+        opacity: root.enabled ? 0.85 : 0.45
     }
     background: Rectangle {
-        y: Theme.touch ? Math.max(0, (root.height - Theme.controlVisualHeight) / 2) : 0
-        height: root.height - y * 2
         radius: Theme.radiusMedium
         color: Theme.surfaceAlt
-        border.width: Theme.borderWidth
-        border.color: root.activeFocus ? Theme.accent : Theme.border
+        border.width: root.activeFocus || root.popup.visible ? Theme.focusBorderWidth : 0
+        border.color: Theme.accent
         opacity: root.enabled ? 1.0 : 0.5
     }
     delegate: ItemDelegate {
         id: option
         required property int index
         required property var modelData
-        width: root.width
+        width: root.width - root.popup.leftPadding - root.popup.rightPadding
         implicitHeight: Theme.controlHeight
         highlighted: root.highlightedIndex === index
         text: root.textRole ? modelData[root.textRole] : modelData
         contentItem: Text {
-            leftPadding: Theme.gapLarge
-            rightPadding: Theme.gapLarge
+            leftPadding: Theme.gapMedium
+            rightPadding: Theme.gapMedium
             text: option.text
-            color: Theme.text
+            color: option.highlighted ? Theme.accent : Theme.text
             font.pixelSize: Theme.fontMedium
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         background: Rectangle {
             radius: Theme.radiusSmall
-            color: option.highlighted ? Theme.surfaceAlt : "transparent"
+            color: option.highlighted ? Theme.accentSoft : "transparent"
         }
     }
     popup: Popup {
@@ -60,7 +67,7 @@ ComboBox {
         background: Rectangle {
             radius: Theme.radiusMedium
             color: Theme.surface
-            border.width: Theme.borderWidth
+            border.width: Theme.hairline
             border.color: Theme.border
         }
         contentItem: ListView {

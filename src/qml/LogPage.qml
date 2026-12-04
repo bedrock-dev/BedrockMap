@@ -51,11 +51,14 @@ Control {
         spacing: 0
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.margins: Theme.gapLarge
-            spacing: Theme.gapMedium
+            Layout.leftMargin: Theme.pageMargin
+            Layout.rightMargin: Theme.pageMargin
+            Layout.topMargin: Theme.gapMedium
+            Layout.bottomMargin: Theme.gapMedium
+            spacing: Theme.gapSmall
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.gapMedium
+                spacing: Theme.gapSmall
                 AppTextField {
                     id: search
                     Layout.fillWidth: true
@@ -70,60 +73,65 @@ Control {
                     }
                 }
                 AppComboBox {
-                    Layout.preferredWidth: 130
+                    Layout.preferredWidth: Theme.ui(136)
                     model: [qsTr("All levels"), qsTr("Info and above"), qsTr("Warnings and above"), qsTr("Errors")]
                     currentIndex: App.logs.minimumLevel
                     onActivated: App.logs.minimumLevel = currentIndex
                 }
             }
-            RowLayout {
+            GridLayout {
+                readonly property bool stackedActions: page.width < Theme.ui(460)
                 Layout.fillWidth: true
-                spacing: Theme.gapMedium
+                columns: stackedActions ? 1 : 2
+                columnSpacing: Theme.gapSmall
+                rowSpacing: Theme.gapTiny
                 AppCheckBox {
                     text: qsTr("Show prefix")
                     checked: App.logs.showPrefix
                     onToggled: App.logs.showPrefix = checked
                 }
-                Item {
+                Flow {
                     Layout.fillWidth: true
-                }
-                AppButton {
-                    text: App.logs.viewingHistory ? qsTr("Return to current log") : qsTr("View historical log")
-                    compact: true
-                    onClicked: {
-                        if (App.logs.viewingHistory)
-                            App.logs.showCurrentLog()
-                        else
-                            historyDialog.open()
+                    layoutDirection: parent.stackedActions ? Qt.LeftToRight : Qt.RightToLeft
+                    spacing: Theme.gapSmall
+                    AppButton {
+                        text: App.logs.viewingHistory ? qsTr("Return to current log") : qsTr("View historical log")
+                        compact: true
+                        onClicked: {
+                            if (App.logs.viewingHistory)
+                                App.logs.showCurrentLog()
+                            else
+                                historyDialog.open()
+                        }
                     }
-                }
-                AppButton {
-                    text: qsTr("Copy")
-                    compact: true
-                    enabled: App.logs.viewHtml.length > 0
-                    onClicked: App.logs.copyAll()
-                    tooltip: qsTr("Copy displayed logs")
-                }
-                AppButton {
-                    text: qsTr("Export")
-                    compact: true
-                    enabled: App.logs.logFile.length > 0 || App.logs.storedCount > 0
-                    onClicked: page.openLogExport()
-                    tooltip: qsTr("Export the complete log file")
-                }
-                AppButton {
-                    text: qsTr("Clear")
-                    compact: true
-                    visible: !App.logs.viewingHistory
-                    enabled: App.logs.storedCount > 0
-                    onClicked: App.logs.clear()
-                    tooltip: qsTr("Clear the view; keep the log file")
+                    AppButton {
+                        text: qsTr("Copy")
+                        compact: true
+                        enabled: App.logs.viewHtml.length > 0
+                        onClicked: App.logs.copyAll()
+                        tooltip: qsTr("Copy displayed logs")
+                    }
+                    AppButton {
+                        text: qsTr("Export")
+                        compact: true
+                        enabled: App.logs.logFile.length > 0 || App.logs.storedCount > 0
+                        onClicked: page.openLogExport()
+                        tooltip: qsTr("Export the complete log file")
+                    }
+                    AppButton {
+                        text: qsTr("Clear")
+                        compact: true
+                        visible: !App.logs.viewingHistory
+                        enabled: App.logs.storedCount > 0
+                        onClicked: App.logs.clear()
+                        tooltip: qsTr("Clear the view; keep the log file")
+                    }
                 }
             }
         }
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 1
+            implicitHeight: Theme.hairline
             color: Theme.border
         }
         Item {
@@ -144,14 +152,17 @@ Control {
         }
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 1
+            implicitHeight: Theme.hairline
             color: Theme.border
         }
         ColumnLayout {
             Layout.fillWidth: true
             visible: !App.logs.viewingHistory
-            Layout.margins: Theme.gapMedium
-            spacing: Theme.gapSmall
+            Layout.leftMargin: Theme.pageMargin
+            Layout.rightMargin: Theme.pageMargin
+            Layout.topMargin: Theme.gapSmall
+            Layout.bottomMargin: Theme.gapSmall
+            spacing: Theme.gapTiny
             Label {
                 Layout.fillWidth: true
                 text: qsTr("%1 displayed / %2 retained | %3 older entries omitted").arg(App.logs.count).arg(

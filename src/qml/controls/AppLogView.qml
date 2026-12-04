@@ -14,10 +14,9 @@ Control {
     }
 
     background: Rectangle {
-        radius: Theme.radiusMedium
-        color: Theme.surfaceAlt
-        border.width: Theme.borderWidth
-        border.color: Theme.border
+        radius: 0
+        color: Theme.surface
+        border.width: 0
     }
 
     contentItem: Flickable {
@@ -31,14 +30,14 @@ Control {
 
         TextEdit {
             id: editor
-            x: Theme.gapMedium
+            x: Theme.pageMargin
             y: Theme.gapMedium
-            width: view.width - Theme.gapMedium * 2
+            width: Math.max(0, view.width - Theme.pageMargin * 2)
             height: implicitHeight
             text: root.text
             textFormat: TextEdit.RichText
             readOnly: true
-            selectByMouse: true
+            selectByMouse: !Theme.touch
             wrapMode: TextEdit.WrapAnywhere
             font.family: "JetBrains Mono"
             font.pixelSize: Theme.fontSmall

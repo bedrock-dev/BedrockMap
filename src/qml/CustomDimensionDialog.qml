@@ -46,15 +46,14 @@ AppDialog {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: Theme.radiusSmall
+            radius: Theme.radiusMedium
             color: Theme.surfaceAlt
-            border.width: Theme.borderWidth
-            border.color: Theme.border
+            border.width: 0
 
             ListView {
                 id: dimensionList
                 anchors.fill: parent
-                anchors.margins: Theme.gapTiny
+                anchors.margins: Theme.gapSmall
                 clip: true
                 spacing: Theme.gapTiny
                 model: root.dimensions
@@ -67,7 +66,7 @@ AppDialog {
                     required property var modelData
 
                     width: ListView.view.width
-                    height: Theme.ui(36)
+                    height: Math.max(Theme.ui(34), Theme.controlHeight)
                     highlighted: ListView.isCurrentItem
                     onClicked: ListView.view.currentIndex = index
                     onDoubleClicked: {
@@ -78,8 +77,7 @@ AppDialog {
                     background: Rectangle {
                         radius: Theme.radiusSmall
                         color: dimensionOption.highlighted ? Theme.accentSoft : "transparent"
-                        border.width: dimensionOption.highlighted ? Theme.borderWidth : 0
-                        border.color: Theme.accent
+                        border.width: 0
                     }
 
                     contentItem: RowLayout {

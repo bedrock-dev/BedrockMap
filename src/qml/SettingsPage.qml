@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -67,16 +69,16 @@ Item {
     readonly property var colorThemeValues: ["light", "dark", "black", "system"]
     readonly property var renderBackendValues: {
         if (Qt.platform.os === "android")
-            return ["automatic", "opengl", "vulkan"]
+        return ["automatic", "opengl", "vulkan"]
         if (Qt.platform.os === "windows")
-            return ["automatic", "d3d11", "opengl", "vulkan"]
+        return ["automatic", "d3d11", "opengl", "vulkan"]
         return ["automatic", "opengl", "vulkan"]
     }
     readonly property var renderBackendNames: {
         if (Qt.platform.os === "android")
-            return [qsTr("Automatic"), qsTr("OpenGL ES"), qsTr("Vulkan")]
+        return [qsTr("Automatic"), qsTr("OpenGL ES"), qsTr("Vulkan")]
         if (Qt.platform.os === "windows")
-            return [qsTr("Automatic"), qsTr("Direct3D 11"), qsTr("OpenGL"), qsTr("Vulkan")]
+        return [qsTr("Automatic"), qsTr("Direct3D 11"), qsTr("OpenGL"), qsTr("Vulkan")]
         return [qsTr("Automatic"), qsTr("OpenGL"), qsTr("Vulkan")]
     }
 
@@ -113,7 +115,7 @@ Item {
         onAccepted: {
             const error = App.settings.importBackgroundImage(selectedUrl)
             if (error.length > 0)
-                App.notifications.error(qsTr("Background image"), "", error)
+            App.notifications.error(qsTr("Background image"), "", error)
         }
     }
 
@@ -124,12 +126,15 @@ Item {
     ColumnLayout {
         id: shell
         anchors.fill: parent
-        anchors.margins: Theme.gapSection
-        spacing: Theme.gapMedium
+        spacing: 0
 
         AppSegmentedControl {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.touch ? Theme.segmentedHeight : 40
+            Layout.leftMargin: Theme.pageMargin
+            Layout.rightMargin: Theme.pageMargin
+            Layout.topMargin: Theme.gapMedium
+            Layout.bottomMargin: Theme.gapSmall
+            Layout.preferredHeight: Theme.touch ? Theme.segmentedHeight : 36
             options: page.categoryNames
             currentIndex: page.category
             onActivated: index => page.category = index
@@ -139,22 +144,26 @@ Item {
             id: scroll
             Layout.fillWidth: true
             Layout.fillHeight: true
+            leftPadding: Theme.pageMargin
+            rightPadding: Theme.pageMargin
+            topPadding: Theme.gapSmall
+            bottomPadding: Theme.gapSection
             clip: true
             ScrollBar.vertical: AppScrollBar {}
             ColumnLayout {
                 width: scroll.availableWidth
-                spacing: Theme.gapLarge
+                spacing: Theme.gapMedium
                 RowLayout {
+                    visible: !page.compact
                     Layout.fillWidth: true
                     spacing: Theme.gapMedium
                     Label {
                         Layout.fillWidth: true
                         text: page.categoryNames[page.category]
                         color: Theme.text
-                        font.pixelSize: Theme.fontHuge
+                        font.pixelSize: Theme.fontExtraLarge
                     }
                     AppButton {
-                        visible: !page.compact
                         text: qsTr("Save")
                         primary: true
                         onClicked: App.settings.save()
@@ -173,8 +182,8 @@ Item {
                         SettingComboRow {
                             label: qsTr("Language")
                             setting: "language"
-                            values: ["zh_CN", "en"]
-                            labels: [qsTr("Chinese"), qsTr("English")]
+                            values: ["", "zh_CN", "en"]
+                            labels: [qsTr("System"), qsTr("Chinese"), qsTr("English")]
                         }
                         // The icon theme stays in config.ini and is not offered here.
                         SettingSpinRow {
@@ -184,10 +193,12 @@ Item {
                             to: 96
                         }
                         SettingRow {
+                            id: borderWidthRow
                             label: qsTr("Border width")
                             RowLayout {
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: Theme.ui(260)
+                                Layout.preferredWidth: borderWidthRow.trailingWidth
+                                Layout.maximumWidth: borderWidthRow.trailingWidth
                                 Layout.minimumWidth: 0
                                 spacing: Theme.gapSmall
                                 AppSlider {
@@ -206,24 +217,27 @@ Item {
                                     restoreMode: Binding.RestoreBindingOrValue
                                 }
                                 Label {
-                                    Layout.preferredWidth: Theme.ui(32)
+                                    Layout.preferredWidth: Theme.ui(30)
                                     text: Number(App.settings.borderWidth).toFixed(1)
-                                    color: Theme.text
+                                    color: Theme.muted
                                     font.pixelSize: Theme.fontSmall
                                     horizontalAlignment: Text.AlignRight
                                 }
                             }
                         }
                         SettingSwitchRow {
+                            visible: !Theme.touch || !page.compact
                             label: qsTr("Collapse sidebar on startup")
                             setting: "collapseSidebarOnStartup"
                         }
                         // One colour drives the whole accent family: the fill, the
                         // tinted background and the text drawn on top of it.
                         SettingRow {
+                            id: accentRow
                             label: qsTr("Accent color")
                             ColumnLayout {
-                                Layout.preferredWidth: Theme.ui(240)
+                                Layout.preferredWidth: accentRow.trailingWidth
+                                Layout.maximumWidth: accentRow.trailingWidth
                                 spacing: Theme.gapSmall
                                 Flow {
                                     Layout.fillWidth: true
@@ -234,7 +248,7 @@ Item {
                                         delegate: AbstractButton {
                                             id: swatch
                                             required property string modelData
-                                            width: Theme.touch ? Theme.controlHeight : 18
+                                            width: Theme.touch ? Theme.ui(24) : 18
                                             height: width
                                             padding: 0
                                             hoverEnabled: true
@@ -243,23 +257,23 @@ Item {
                                             onClicked: App.settings.accentColor = swatch.modelData
                                             contentItem: Rectangle {
                                                 anchors.centerIn: parent
-                                                width: Theme.touch ? Theme.iconLargeSize : 18
+                                                width: Theme.touch ? Theme.ui(20) : 18
                                                 height: width
                                                 radius: width / 2
                                                 color: swatch.modelData
                                                 border.width: App.settings.accentColor === swatch.modelData ? 2 : (
                                                                                                                   swatch.visualFocus
-                                                                                                                  ? Theme.borderWidth
-                                                                                                                    * 3 : 1)
+                                                                                                                  ? Theme.focusBorderWidth :
+                                                                                                                    0)
                                                 border.color: App.settings.accentColor === swatch.modelData
-                                                              ? Theme.text : (swatch.pressed || swatch.visualFocus
-                                                                              ? Theme.accent : Theme.border)
+                                                              ? Theme.text : Theme.accent
                                             }
                                             Accessible.name: swatch.modelData
                                         }
                                     }
                                 }
                                 RowLayout {
+                                    Layout.fillWidth: true
                                     spacing: Theme.gapSmall
                                     AppColorField {
                                         id: accentField
@@ -279,10 +293,12 @@ Item {
                     SettingGroup {
                         title: qsTr("Background image")
                         SettingRow {
+                            id: bgPathRow
                             label: qsTr("Image path")
                             RowLayout {
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: Theme.ui(260)
+                                Layout.preferredWidth: bgPathRow.trailingWidth
+                                Layout.maximumWidth: bgPathRow.trailingWidth
                                 Layout.minimumWidth: 0
                                 spacing: Theme.gapSmall
                                 Label {
@@ -298,27 +314,30 @@ Item {
                                 }
                                 AppButton {
                                     text: qsTr("Choose")
-                                    compact: page.compact
+                                    compact: true
                                     onClicked: backgroundImageDialog.open()
                                 }
                                 AppIconButton {
                                     visible: App.settings.backgroundImage.length > 0
                                     iconName: "close"
                                     label: qsTr("Clear background image")
+                                    buttonSize: Theme.iconButtonSmallSize
                                     danger: true
                                     onClicked: {
                                         const error = App.settings.clearBackgroundImage()
                                         if (error.length > 0)
-                                            App.notifications.error(qsTr("Background image"), "", error)
+                                        App.notifications.error(qsTr("Background image"), "", error)
                                     }
                                 }
                             }
                         }
                         SettingRow {
+                            id: bgOpacityRow
                             label: qsTr("Opacity")
                             RowLayout {
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: Theme.ui(260)
+                                Layout.preferredWidth: bgOpacityRow.trailingWidth
+                                Layout.maximumWidth: bgOpacityRow.trailingWidth
                                 Layout.minimumWidth: 0
                                 spacing: Theme.gapSmall
                                 AppSlider {
@@ -337,9 +356,9 @@ Item {
                                     restoreMode: Binding.RestoreBindingOrValue
                                 }
                                 Label {
-                                    Layout.preferredWidth: Theme.ui(42)
+                                    Layout.preferredWidth: Theme.ui(38)
                                     text: Math.round(App.settings.backgroundImageOpacity * 100) + "%"
-                                    color: Theme.text
+                                    color: Theme.muted
                                     font.pixelSize: Theme.fontSmall
                                     horizontalAlignment: Text.AlignRight
                                 }
@@ -497,7 +516,7 @@ Item {
                                 visible: Theme.touch
                                 onClicked: {
                                     if (page.addWorldPath(worldPathField.text))
-                                        worldPathField.text = App.settings.externalStorageDirectory + "/"
+                                    worldPathField.text = App.settings.externalStorageDirectory + "/"
                                 }
                             }
                             Item {
@@ -508,30 +527,31 @@ Item {
                         Repeater {
                             model: App.worlds.sources
                             delegate: RowLayout {
+                                id: sourceRow
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: Theme.gapSmall
                                 Text {
-                                    text: qsTranslate("WorldSource", modelData.label)
+                                    text: qsTranslate("WorldSource", sourceRow.modelData.label)
                                     color: Theme.text
                                     font.pixelSize: Theme.fontSmall
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.path
+                                    text: sourceRow.modelData.path
                                     color: Theme.muted
                                     font.pixelSize: Theme.fontSmall
                                     elide: Text.ElideMiddle
                                 }
                                 AppIconButton {
-                                    visible: modelData.removable
+                                    visible: sourceRow.modelData.removable
                                     iconName: "close"
                                     label: qsTr("Remove world folder")
                                     buttonSize: Theme.iconButtonSmallSize
                                     onClicked: {
-                                        const error = App.settings.removeCustomWorldPath(modelData.path)
+                                        const error = App.settings.removeCustomWorldPath(sourceRow.modelData.path)
                                         if (error.length > 0)
-                                            App.notifications.error(error)
+                                        App.notifications.error(error)
                                     }
                                 }
                             }
@@ -793,9 +813,9 @@ Item {
                             }
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.topMargin: Theme.gapSmall
-                                Layout.bottomMargin: Theme.gapSmall
-                                implicitHeight: Theme.borderWidth
+                                Layout.topMargin: Theme.gapTiny
+                                Layout.bottomMargin: Theme.gapTiny
+                                implicitHeight: Theme.hairline
                                 color: Theme.border
                             }
                             PersonRow {
@@ -852,15 +872,16 @@ Item {
                             Repeater {
                                 model: page.openSourceCredits
                                 delegate: RowLayout {
+                                    id: creditRow
                                     required property var modelData
                                     Layout.fillWidth: true
                                     spacing: Theme.gapMedium
                                     CreditText {
-                                        credit: modelData
+                                        credit: creditRow.modelData
                                         showName: true
                                     }
                                     CreditText {
-                                        credit: modelData
+                                        credit: creditRow.modelData
                                     }
                                 }
                             }
@@ -877,6 +898,7 @@ Item {
         spacing: Theme.gapMedium
     }
     component SettingGroup: AppCard {
+        id: settingsGroup
         property string title
         default property alias content: body.data
         Layout.fillWidth: true
@@ -888,7 +910,7 @@ Item {
             id: titleLabel
             x: Theme.gapLarge
             y: Theme.gapLarge
-            text: title
+            text: settingsGroup.title
             color: Theme.text
             font.pixelSize: Theme.fontLarge
         }
@@ -904,17 +926,22 @@ Item {
         }
     }
     component SettingRow: RowLayout {
+        id: baseRow
         property string label
+        readonly property real trailingWidth: Math.min(Theme.ui(210), Math.max(Theme.ui(132), Math.round(width * 0.54)))
         Layout.fillWidth: true
         Layout.preferredWidth: 0
-        implicitHeight: Theme.settingRowHeight
+        Layout.minimumHeight: Theme.settingRowHeight
+        spacing: Theme.gapMedium
         Label {
-            text: label
+            text: baseRow.label
             color: Theme.text
             font.pixelSize: Theme.fontMedium
             Layout.fillWidth: true
-            Layout.minimumWidth: 80
+            Layout.minimumWidth: Theme.ui(88)
             verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
             elide: Text.ElideRight
         }
         // The second child supplied by each row occupies the trailing column.
@@ -942,13 +969,21 @@ Item {
         property var labels: values
         AppComboBox {
             id: control
+            Layout.preferredWidth: Math.min(implicitWidth, row.trailingWidth)
+            Layout.maximumWidth: row.trailingWidth
             model: row.labels
             onActivated: App.settings[row.setting] = row.values[currentIndex]
         }
         Binding {
             target: control
             property: "currentIndex"
-            value: row.values ? Math.max(0, row.values.indexOf(App.settings[row.setting])) : 0
+            value: {
+                if (!row.values)
+                return 0
+                const raw = App.settings[row.setting]
+                const normalized = (row.setting === "language" && raw === "system") ? "" : raw
+                return Math.max(0, row.values.indexOf(normalized))
+            }
             restoreMode: Binding.RestoreBindingOrValue
         }
     }
@@ -960,6 +995,7 @@ Item {
         property bool controlEnabled: true
         AppSpinBox {
             id: control
+            Layout.preferredWidth: Math.min(implicitWidth, row.trailingWidth)
             enabled: row.controlEnabled
             from: row.from
             to: row.to
@@ -977,12 +1013,25 @@ Item {
         property string setting
         property real from
         property real to
-        AppSlider {
-            id: control
-            Layout.preferredWidth: 220
-            from: row.from
-            to: row.to
-            onMoved: App.settings[row.setting] = value
+        readonly property int decimals: (row.to - row.from) >= 10 ? 1 : 2
+        RowLayout {
+            Layout.preferredWidth: row.trailingWidth
+            Layout.maximumWidth: row.trailingWidth
+            spacing: Theme.gapSmall
+            AppSlider {
+                id: control
+                Layout.fillWidth: true
+                from: row.from
+                to: row.to
+                onMoved: App.settings[row.setting] = value
+            }
+            Label {
+                Layout.preferredWidth: Theme.ui(34)
+                text: Number(App.settings[row.setting] || 0).toFixed(row.decimals)
+                color: Theme.muted
+                font.pixelSize: Theme.fontSmall
+                horizontalAlignment: Text.AlignRight
+            }
         }
         Binding {
             target: control
@@ -997,6 +1046,8 @@ Item {
         property bool controlEnabled: true
         AppColorField {
             id: control
+            Layout.preferredWidth: Math.min(implicitWidth, row.trailingWidth)
+            Layout.maximumWidth: row.trailingWidth
             enabled: row.controlEnabled
             onEdited: color => App.settings[row.setting] = color
         }
@@ -1012,6 +1063,8 @@ Item {
         property string setting
         AppTextField {
             id: control
+            Layout.preferredWidth: Math.min(implicitWidth, row.trailingWidth)
+            Layout.maximumWidth: row.trailingWidth
             onEditingFinished: App.settings[row.setting] = text
         }
         Binding {
@@ -1055,7 +1108,7 @@ Item {
         background: Rectangle {
             radius: Theme.radiusMedium
             color: person.hovered || person.pressed ? Theme.surfaceAlt : "transparent"
-            border.width: person.visualFocus ? Theme.borderWidth * 3 : 0
+            border.width: person.visualFocus ? Theme.focusBorderWidth : 0
             border.color: Theme.accent
         }
 
@@ -1068,12 +1121,11 @@ Item {
             anchors.rightMargin: Theme.gapSmall
             spacing: Theme.gapMedium
             Rectangle {
-                Layout.preferredWidth: person.primary ? Theme.ui(44) : Theme.ui(32)
+                Layout.preferredWidth: person.primary ? Theme.ui(40) : Theme.ui(32)
                 Layout.preferredHeight: Layout.preferredWidth
                 radius: width / 2
                 color: person.primary ? Theme.accentSoft : Theme.surfaceAlt
-                border.width: Theme.borderWidth
-                border.color: person.primary ? Theme.accent : Theme.border
+                border.width: 0
                 Text {
                     anchors.centerIn: parent
                     text: person.name.charAt(0).toUpperCase()
@@ -1103,7 +1155,7 @@ Item {
             Text {
                 text: "›"
                 color: person.hovered || person.visualFocus ? Theme.accent : Theme.muted
-                font.pixelSize: Theme.fontHuge
+                font.pixelSize: Theme.fontLarge
             }
         }
 

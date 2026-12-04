@@ -10,7 +10,7 @@ Rectangle {
 
     radius: Theme.radiusLarge
     color: selected ? Theme.accentSoft : (interactive && hovered ? Theme.surfaceAlt : Theme.surface)
-    border.width: Theme.borderWidth
+    border.width: (danger || selected) ? Math.max(1, Theme.borderWidth) : Theme.borderWidth
     border.color: danger ? Theme.danger : (selected ? Theme.accent : Theme.border)
     opacity: enabled ? 1.0 : 0.5
 }

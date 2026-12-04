@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -19,7 +21,7 @@ Rectangle {
     border.width: 0
 
     Rectangle {
-        width: Theme.borderWidth
+        width: Theme.hairline
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.left: parent.left
@@ -43,27 +45,28 @@ Rectangle {
             Repeater {
                 model: sidebar.entries
                 delegate: Column {
+                    id: workspaceEntry
                     required property int index
                     required property var modelData
 
                     width: navigationColumn.width
                     spacing: Theme.gapTiny
                     Rectangle {
-                        visible: modelData.beginGroup && index > 0
+                        visible: workspaceEntry.modelData.beginGroup && workspaceEntry.index > 0
                         width: parent.width
-                        height: Theme.borderWidth
+                        height: Theme.hairline
                         color: Theme.border
                     }
                     AppListRow {
                         width: parent.width
-                        iconName: modelData.iconName
-                        fallbackIcon: modelData.iconText || ""
-                        dirty: !!modelData.dirty
-                        label: modelData.label
+                        iconName: workspaceEntry.modelData.iconName
+                        fallbackIcon: workspaceEntry.modelData.iconText || ""
+                        dirty: !!workspaceEntry.modelData.dirty
+                        label: workspaceEntry.modelData.label
                         compact: true
-                        selected: !!modelData.selected
-                        enabled: modelData.enabled !== false
-                        onClicked: sidebar.entryRequested(modelData)
+                        selected: !!workspaceEntry.modelData.selected
+                        enabled: workspaceEntry.modelData.enabled !== false
+                        onClicked: sidebar.entryRequested(workspaceEntry.modelData)
                     }
                 }
             }
@@ -71,7 +74,7 @@ Rectangle {
     }
     Rectangle {
         width: parent.width
-        height: Theme.borderWidth
+        height: Theme.hairline
         anchors.bottom: footer.top
         color: Theme.border
     }

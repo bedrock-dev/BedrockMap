@@ -17,8 +17,8 @@ TextArea {
     background: Rectangle {
         radius: Theme.radiusMedium
         color: Theme.surfaceAlt
-        border.width: Theme.borderWidth
-        border.color: root.activeFocus ? Theme.accent : Theme.border
+        border.width: root.activeFocus ? Theme.focusBorderWidth : 0
+        border.color: Theme.accent
         opacity: root.enabled ? 1.0 : 0.5
     }
 }

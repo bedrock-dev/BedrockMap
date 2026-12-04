@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -47,7 +49,7 @@ Menu {
     background: Rectangle {
         radius: Theme.radiusMedium
         color: Theme.surface
-        border.width: Theme.borderWidth
+        border.width: Theme.hairline
         border.color: Theme.border
     }
 }

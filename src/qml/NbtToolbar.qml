@@ -65,7 +65,8 @@ Rectangle {
     // Measure this toolbar, including translated labels, rather than the window.
     readonly property bool inlineSearch: root.showSearch && root.actionCount > 0 && root.width
                                          >= root.inlineSearchMinimumWidth
-    readonly property real actionsWidth: Math.max(0, Math.min(width, naturalActionsWidth))
+    readonly property real actionsWidth: root.inlineSearch ? Math.max(0, Math.min(width, naturalActionsWidth)) : Math.max(
+                                                                 0, width)
     readonly property real columnWidth: Math.max(1, naturalButtonWidth + gap)
     readonly property int columnCapacity: Math.max(1, Math.floor((actionsWidth + gap) / columnWidth))
     readonly property int actionRows: actionCount > 0 ? Math.ceil(actionCount / columnCapacity) : 0

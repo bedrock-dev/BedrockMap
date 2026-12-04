@@ -14,10 +14,10 @@ AbstractButton {
 
     readonly property real controlSize: Math.max(buttonSize, Theme.touch ? Theme.controlHeight : 0)
     // Keep the visual icon independent from the larger touch target.
-    readonly property real iconSize: Theme.touch ? Theme.iconSize : Math.min(20, Math.max(15, root.buttonSize - 16))
+    readonly property real iconSize: Theme.touch ? Theme.iconSize : Math.min(20, Math.max(15, root.buttonSize - 14))
     readonly property bool hot: hovered || pressed
-    readonly property real visualWidth: Theme.touch ? Math.min(root.width, Theme.controlVisualHeight) : root.width
-    readonly property real visualHeight: Theme.touch ? Math.min(root.height, Theme.controlVisualHeight) : root.height
+    readonly property real visualWidth: root.width
+    readonly property real visualHeight: root.height
     readonly property color backgroundColor: {
         if (root.selected)
             return Theme.accentSoft
@@ -27,8 +27,8 @@ AbstractButton {
     }
     readonly property real visualBorderWidth: {
         if (root.visualFocus)
-            return Theme.borderWidth * 3
-        return root.selected ? Theme.borderWidth : 0
+            return Theme.focusBorderWidth
+        return 0
     }
     readonly property color iconColor: {
         if (root.danger)

@@ -1,6 +1,8 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+
 import BedrockMap 1.0
 import "controls"
 
@@ -68,15 +70,14 @@ AppDialog {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: Theme.radiusSmall
+            radius: Theme.radiusMedium
             color: Theme.surfaceAlt
-            border.width: Theme.borderWidth
-            border.color: Theme.border
+            border.width: 0
 
             ListView {
                 id: biomeList
                 anchors.fill: parent
-                anchors.margins: Theme.gapTiny
+                anchors.margins: Theme.gapSmall
                 clip: true
                 spacing: Theme.gapTiny
                 model: root.options
@@ -89,15 +90,14 @@ AppDialog {
                     required property var modelData
 
                     width: ListView.view.width
-                    height: 32
+                    height: Math.max(32, Theme.controlHeight)
                     highlighted: ListView.isCurrentItem
                     onClicked: ListView.view.currentIndex = index
 
                     background: Rectangle {
                         radius: Theme.radiusSmall
                         color: biomeOption.highlighted ? Theme.accentSoft : "transparent"
-                        border.width: biomeOption.highlighted ? Theme.borderWidth : 0
-                        border.color: Theme.accent
+                        border.width: 0
                     }
 
                     contentItem: Item {
@@ -107,11 +107,11 @@ AppDialog {
                             spacing: Theme.gapMedium
 
                             Rectangle {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 20
-                                radius: 3
+                                Layout.preferredWidth: 18
+                                Layout.preferredHeight: 18
+                                radius: Theme.radiusSmall
                                 color: biomeOption.modelData.color
-                                border.width: Theme.borderWidth
+                                border.width: Theme.hairline
                                 border.color: Theme.border
                             }
 

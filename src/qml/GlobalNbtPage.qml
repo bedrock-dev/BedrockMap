@@ -95,8 +95,8 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Theme.gapSmall
-        spacing: Theme.gapSmall
+        anchors.margins: Theme.gapMedium
+        spacing: Theme.gapMedium
 
         NbtToolbar {
             Layout.fillWidth: true
@@ -199,7 +199,7 @@ Item {
                             height: mapImage.paintedHeight + 2
                             visible: mapImage.status === Image.Ready
                             color: "transparent"
-                            border.width: Theme.borderWidth
+                            border.width: Theme.hairline
                             border.color: Theme.muted
                         }
 

@@ -35,10 +35,11 @@ Rectangle {
     border.width: 0
 
     Rectangle {
+        visible: root.headerVisible
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.left: parent.left
-        width: Theme.borderWidth
+        width: Theme.hairline
         color: Theme.border
     }
 
@@ -50,7 +51,7 @@ Rectangle {
             visible: root.headerVisible
             embedded: true
             Layout.fillWidth: true
-            Layout.preferredHeight: 48
+            Layout.preferredHeight: 44
             title: root.headerTitle
             subtitle: root.headerSubtitle
             leftInset: Theme.gapLarge
@@ -67,9 +68,9 @@ Rectangle {
 
         AppSegmentedControl {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.touch ? Theme.segmentedHeight : 36
-            Layout.leftMargin: Theme.gapSmall
-            Layout.rightMargin: Theme.gapSmall
+            Layout.preferredHeight: Theme.segmentedHeight
+            Layout.leftMargin: Theme.gapMedium
+            Layout.rightMargin: Theme.gapMedium
             Layout.topMargin: Theme.gapSmall
             options: root.categoryNames
             currentIndex: root.category
@@ -80,7 +81,7 @@ Rectangle {
             id: pages
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.margins: Theme.gapSmall
+            Layout.margins: Theme.gapMedium
             currentIndex: root.category
 
             VoxelView {
@@ -108,9 +109,9 @@ Rectangle {
 
         AppButton {
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.gapSmall
-            Layout.rightMargin: Theme.gapSmall
-            Layout.bottomMargin: Theme.gapSmall
+            Layout.leftMargin: Theme.gapMedium
+            Layout.rightMargin: Theme.gapMedium
+            Layout.bottomMargin: Theme.gapMedium
             text: qsTr("Save chunk data")
             primary: true
             enabled: root.controller && root.controller.hasChunk && root.controller.dirty
@@ -185,6 +186,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 document: nbtPage.document
+                embedded: true
                 filterText: nbtPage.itemFilter
                 filterRegex: nbtPage.itemFilterRegex
                 itemListTitle: qsTr("Records")

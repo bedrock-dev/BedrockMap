@@ -41,16 +41,16 @@ Item {
 
                 Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: document.hasDocument ? fileToolbar.implicitHeight
-                                                                   + page.toolbarVerticalPadding * 2 : 0
+                    Layout.preferredHeight: page.document.hasDocument ? fileToolbar.implicitHeight
+                                                                        + page.toolbarVerticalPadding * 2 : 0
 
-                    visible: document.hasDocument
+                    visible: page.document.hasDocument
 
                     NbtToolbar {
                         id: fileToolbar
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.gapLarge
-                        anchors.rightMargin: Theme.gapLarge
+                        anchors.leftMargin: Theme.pageMargin
+                        anchors.rightMargin: Theme.pageMargin
                         anchors.topMargin: page.toolbarVerticalPadding
                         anchors.bottomMargin: page.toolbarVerticalPadding
                         document: page.document
@@ -76,7 +76,7 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: document.hasDocument ? 1 : 0
+                    Layout.preferredHeight: page.document.hasDocument ? Theme.hairline : 0
                     color: Theme.border
                 }
             }
@@ -90,7 +90,7 @@ Item {
                 anchors.centerIn: parent
                 width: Math.min(460, parent.width - Theme.gapSection * 2)
                 spacing: Theme.gapMedium
-                visible: !document.hasDocument
+                visible: !page.document.hasDocument
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: qsTr("NBT editor")
@@ -114,15 +114,15 @@ Item {
                     }
                     AppButton {
                         text: qsTr("New document")
-                        onClicked: document.createNew()
+                        onClicked: page.document.createNew()
                     }
                 }
             }
 
             NbtEditorSurface {
                 anchors.fill: parent
-                anchors.margins: Theme.gapSmall
-                visible: document.hasDocument
+                anchors.margins: Theme.gapMedium
+                visible: page.document.hasDocument
                 document: page.document
                 compact: page.compact
                 filterText: page.itemFilter

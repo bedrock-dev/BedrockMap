@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
@@ -7,6 +9,7 @@ import "controls"
 
 Item {
     id: workspace
+    readonly property real mapToolbarRowHeight: Math.max(Theme.ui(32), Theme.controlHeight, Theme.iconButtonSize)
 
     readonly property PageGroup childPages: PageGroup {
         rootRoute: "root"
@@ -26,9 +29,9 @@ Item {
         ]
         titleOverride: {
             if (workspace.chunkEditorOpen)
-                return chunkEditorPanel.headerTitle
+            return chunkEditorPanel.headerTitle
             if (workspace.voxelViewOpen)
-                return voxelOverviewPanel.headerTitle
+            return voxelOverviewPanel.headerTitle
             return ""
         }
     }
@@ -63,20 +66,20 @@ Item {
 
     readonly property var workspaceEntries: {
         const entries = [
-                  {
-                      id: "map",
-                      kind: "section",
-                      title: qsTr("Map"),
-                      label: qsTr("Map"),
-                      iconName: "map",
-                      iconText: "",
-                      navigationIndex: 0,
-                      dirty: false,
-                      selected: !session || session.titleBarNavigationIndex === 0,
-                      enabled: true,
-                      beginGroup: false
-                  }
-              ]
+            {
+                id: "map",
+                kind: "section",
+                title: qsTr("Map"),
+                label: qsTr("Map"),
+                iconName: "map",
+                iconText: "",
+                navigationIndex: 0,
+                dirty: false,
+                selected: !session || session.titleBarNavigationIndex === 0,
+                enabled: true,
+                beginGroup: false
+            }
+        ]
         const chunkEditor = session ? session.chunkEditor : null
         entries.push({
                          id: "chunk-editor",
@@ -438,16 +441,16 @@ Item {
     onSessionChanged: restoreSessionState()
     Component.onCompleted: restoreSessionState()
     onGlobalSectionsChanged: if (session && section >= globalSections.length + 1)
-                                 section = 0
+    section = 0
     onSectionChanged: {
         if (section !== 0) {
             if (canvas)
-                canvas.selectionToolActive = false
+            canvas.selectionToolActive = false
             layerPanelOpen = false
             mapFilterPanelOpen = false
         }
         if (!restoringSection && session)
-            session.workspaceSection = section
+        session.workspaceSection = section
     }
     Item {
         id: sectionHost
@@ -465,6 +468,8 @@ Item {
                 id: canvas
                 anchors.fill: parent
                 inputRightInset: editorPanelHost.visible ? editorPanelHost.width : 0
+                bottomLeftReservedWidth: layerToolbar.visible ? layerToolbar.x + layerToolbar.width : 0
+                bottomLeftReservedHeight: layerToolbar.visible ? layerToolbar.height + Theme.gapSmall : 0
                 controller: workspace.mapController
                 terrainData: workspace.terrainData
                 globalData: workspace.session ? workspace.session.globalData : null
@@ -601,17 +606,19 @@ Item {
             AppCard {
                 id: navigationToolbar
                 z: 1
-                readonly property real horizontalPadding: Theme.gapMedium
+                readonly property real horizontalPadding: Theme.gapSmall
                 readonly property real verticalPadding: Theme.gapSmall
-                width: navigationRow.width + horizontalPadding * 2
+                width: Math.min(navigationRow.width + horizontalPadding * 2, Math.max(0, parent.width - Theme.gapLarge
+                                                                                      * 2))
                 height: navigationRow.height + verticalPadding * 2
+                clip: true
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.margins: Theme.gapLarge
                 Row {
                     id: navigationRow
                     x: navigationToolbar.horizontalPadding
-                    height: Theme.touch ? Theme.controlHeight : 34
+                    height: workspace.mapToolbarRowHeight
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.gapTiny
                     AppIconButton {
@@ -631,7 +638,10 @@ Item {
                     }
                     AppTextField {
                         id: xField
-                        width: workspace.compact ? 72 : 96
+                        width: workspace.compact ? Theme.ui(64) : Theme.ui(88)
+                        height: navigationRow.height
+                        leftPadding: Theme.gapSmall + Theme.gapTiny
+                        rightPadding: Theme.gapSmall + Theme.gapTiny
                         placeholderText: "X"
                         inputMethodHints: Qt.ImhFormattedNumbersOnly
                         validator: IntValidator {}
@@ -640,7 +650,10 @@ Item {
                     }
                     AppTextField {
                         id: zField
-                        width: workspace.compact ? 72 : 96
+                        width: workspace.compact ? Theme.ui(64) : Theme.ui(88)
+                        height: navigationRow.height
+                        leftPadding: Theme.gapSmall + Theme.gapTiny
+                        rightPadding: Theme.gapSmall + Theme.gapTiny
                         placeholderText: "Z"
                         inputMethodHints: Qt.ImhFormattedNumbersOnly
                         validator: IntValidator {}
@@ -680,12 +693,13 @@ Item {
                 height: layerToolbarRow.height + toolbarPadding * 2
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
-                anchors.margins: Theme.gapLarge
+                anchors.leftMargin: Theme.gapLarge
+                anchors.bottomMargin: Theme.gapLarge + canvas.importPlacementReservedHeight
 
                 Row {
                     id: layerToolbarRow
                     x: layerToolbar.toolbarPadding
-                    height: Theme.touch ? Theme.controlHeight : 34
+                    height: workspace.mapToolbarRowHeight
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.gapTiny
 
@@ -787,7 +801,7 @@ Item {
         }
         onClosed: {
             if (workspace.pendingChunkOpen)
-                workspace.pendingChunkOpen = null
+            workspace.pendingChunkOpen = null
         }
     }
 

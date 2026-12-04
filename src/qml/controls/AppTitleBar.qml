@@ -22,10 +22,10 @@ Rectangle {
             return Theme.fontMedium
         return Theme.compact ? Theme.fontExtraLarge : Theme.fontHuge
     }
-    readonly property real titleLeftMargin: root.embedded ? root.leftInset : Theme.gapSection + root.leftInset
-    readonly property real titleRightMargin: root.embedded ? root.rightInset : Theme.gapSection + root.rightInset
+    readonly property real titleLeftMargin: root.embedded ? root.leftInset : Theme.pageMargin + root.leftInset
+    readonly property real titleRightMargin: root.embedded ? root.rightInset : Theme.pageMargin + root.rightInset
 
-    implicitHeight: embedded ? 48 : Theme.topbarHeight
+    implicitHeight: embedded ? 44 : Theme.topbarHeight
     color: embedded ? "transparent" : Theme.surface
 
     RowLayout {
@@ -76,7 +76,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: Theme.borderWidth
+        height: Theme.hairline
         color: Theme.border
     }
 }
