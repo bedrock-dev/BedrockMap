@@ -363,7 +363,7 @@ namespace io {
             const QFileInfo info = iterator.fileInfo();
             if (!info.exists() || !info.isFile() || info.isSymLink()) continue;
             stats.size += static_cast<std::uint64_t>(std::max<qint64>(0, info.size()));
-            stats.modified = std::max(stats.modified, info.lastModified().toSecsSinceEpoch());
+            stats.modified = std::max(stats.modified, static_cast<std::int64_t>(info.lastModified().toSecsSinceEpoch()));
         }
         return {stats, {}};
     }
