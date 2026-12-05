@@ -288,30 +288,6 @@ target_include_directories(BedrockMap PRIVATE
     "${Qt6Gui_DIR}/../../../include/QtGui/${Qt6Gui_VERSION}/QtGui"
 )
 
-# qsb invokes fxc for PRECOMPILE on Windows. Keep the SDK tool visible even
-# when the project is built from a plain PowerShell/IDE session.
-if(WIN32)
-    file(GLOB _fxc_candidates "C:/Program Files (x86)/Windows Kits/10/bin/*/x64/fxc.exe")
-    list(SORT _fxc_candidates COMPARE STRING ORDER DESCENDING)
-    if(NOT _fxc_candidates)
-        find_program(_fxc_executable NAMES fxc)
-    endif()
-    if(_fxc_candidates)
-        list(GET _fxc_candidates 0 _fxc_executable)
-    endif()
-    if(_fxc_executable)
-        # Ninja custom commands do not inherit variables assigned to ENV during
-        # configure, but they run from the build root. Placing fxc there lets
-        # qsb resolve the bare "fxc" command on every build.
-        execute_process(
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-                    "${_fxc_executable}" "${CMAKE_CURRENT_BINARY_DIR}/fxc.exe"
-        )
-    else()
-        message(FATAL_ERROR "Windows SDK fxc.exe is required to precompile the QML terrain shaders.")
-    endif()
-endif()
-
 qt_add_shaders(BedrockMap terrain_shaders
     PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
     BASE "${PROJECT_SOURCE_DIR}/src/qml/shaders"
