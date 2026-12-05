@@ -42,8 +42,6 @@ namespace {
     constexpr int UNSIGNED_BYTE_COMPONENT = 5121;
     constexpr int UNSIGNED_SHORT_COMPONENT = 5123;
     constexpr int UNSIGNED_INT_COMPONENT = 5125;
-    constexpr size_t VERTEX_FLOATS = 10;
-
     using Rgba8 = std::array<std::uint8_t, 4>;
 
     struct ExportVertex {
@@ -57,21 +55,19 @@ namespace {
         std::vector<std::uint32_t> indices;
     };
 
-    Rgba8 packColor(const float* rgba) {
-        Rgba8 color{};
-        for (size_t i = 0; i < 4; ++i) color[i] = static_cast<std::uint8_t>(std::lround(std::clamp(rgba[i], 0.0f, 1.0f) * 255.0f));
-        return color;
+    ExportVertex readVertex(const std::vector<VoxelVertex>& vertices, size_t index) {
+        const auto& vertex = vertices[index];
+        const auto face = std::min(static_cast<size_t>(vertex.face), VOXEL_FACE_NORMALS.size() - 1);
+        const auto& normal = VOXEL_FACE_NORMALS[face];
+        return {{decodeVoxelCoordinate(vertex.x), decodeVoxelCoordinate(vertex.y), decodeVoxelCoordinate(vertex.z)},
+                {static_cast<float>(normal[0]), static_cast<float>(normal[1]), static_cast<float>(normal[2])},
+                {vertex.red, vertex.green, vertex.blue, vertex.alpha}};
     }
 
-    ExportVertex readVertex(const std::vector<float>& vertices, size_t index) {
-        const float* v = &vertices[index * VERTEX_FLOATS];
-        return {{v[0], v[1], v[2]}, {v[3], v[4], v[5]}, packColor(v + 6)};
-    }
-
-    ExportMesh convertMesh(const std::vector<float>& vertices, const std::vector<std::uint32_t>& indices) {
+    ExportMesh convertMesh(const std::vector<VoxelVertex>& vertices, const std::vector<std::uint32_t>& indices) {
         ExportMesh result;
-        result.vertices.reserve(vertices.size() / VERTEX_FLOATS);
-        for (size_t i = 0; i < vertices.size() / VERTEX_FLOATS; ++i) result.vertices.push_back(readVertex(vertices, i));
+        result.vertices.reserve(vertices.size());
+        for (size_t i = 0; i < vertices.size(); ++i) result.vertices.push_back(readVertex(vertices, i));
         result.indices = indices;
         return result;
     }
@@ -79,11 +75,11 @@ namespace {
     /// Merge coplanar unit faces whose four corners share one color. Faces with
     /// differing corner colors carry ambient occlusion gradients and are kept,
     /// so the merged mesh looks the same as the unit faces.
-    ExportMesh mergeCoplanarFaces(const std::vector<float>& vertices, const std::vector<std::uint32_t>& indices) {
-        const size_t quadCount = vertices.size() / (4 * VERTEX_FLOATS);
-        if (vertices.size() != quadCount * 4 * VERTEX_FLOATS || indices.size() != quadCount * 6) return convertMesh(vertices, indices);
+    ExportMesh mergeCoplanarFaces(const std::vector<VoxelVertex>& vertices, const std::vector<std::uint32_t>& indices) {
+        const size_t quadCount = vertices.size() / 4;
+        if (vertices.size() != quadCount * 4 || indices.size() != quadCount * 6) return convertMesh(vertices, indices);
         ExportMesh result;
-        result.vertices.reserve(vertices.size() / VERTEX_FLOATS);
+        result.vertices.reserve(vertices.size());
         result.indices.reserve(indices.size());
 
         // Emit a source face, stretching its far corners to cover width x height cells.
@@ -108,27 +104,28 @@ namespace {
         // Faces are grouped by normal axis, normal direction and plane coordinate.
         std::map<std::tuple<int, bool, int>, std::vector<Cell>> planes;
         for (size_t quad = 0; quad < quadCount; ++quad) {
-            const float* corner = &vertices[quad * 4 * VERTEX_FLOATS];
-            const auto color = packColor(corner + 6);
-            const int axis = std::abs(corner[3]) > 0.5f ? 0 : (std::abs(corner[4]) > 0.5f ? 1 : 2);
+            const auto corner = readVertex(vertices, quad * 4);
+            const auto color = corner.color;
+            const int axis = std::abs(corner.normal[0]) > 0.5f ? 0 : (std::abs(corner.normal[1]) > 0.5f ? 1 : 2);
             const int axisU = (axis + 1) % 3;
             const int axisV = (axis + 2) % 3;
             bool uniform = true;
-            float minU = corner[axisU], maxU = corner[axisU], minV = corner[axisV], maxV = corner[axisV];
+            float minU = corner.position[axisU], maxU = corner.position[axisU];
+            float minV = corner.position[axisV], maxV = corner.position[axisV];
             for (size_t i = 1; i < 4; ++i) {
-                const float* next = corner + i * VERTEX_FLOATS;
-                uniform = uniform && packColor(next + 6) == color;
-                minU = std::min(minU, next[axisU]);
-                maxU = std::max(maxU, next[axisU]);
-                minV = std::min(minV, next[axisV]);
-                maxV = std::max(maxV, next[axisV]);
+                const auto next = readVertex(vertices, quad * 4 + i);
+                uniform = uniform && next.color == color;
+                minU = std::min(minU, next.position[axisU]);
+                maxU = std::max(maxU, next.position[axisU]);
+                minV = std::min(minV, next.position[axisV]);
+                maxV = std::max(maxV, next.position[axisV]);
             }
             const bool unitFace = std::abs(maxU - minU - 1.0f) < 1e-4f && std::abs(maxV - minV - 1.0f) < 1e-4f;
             if (!uniform || !unitFace) {
                 appendQuad(quad, axisU, axisV, 0, 0, 1, 1);
                 continue;
             }
-            planes[{axis, corner[3 + axis] > 0.0f, static_cast<int>(std::lround(corner[axis]))}].push_back(
+            planes[{axis, corner.normal[axis] > 0.0f, static_cast<int>(std::lround(corner.position[axis]))}].push_back(
                 {static_cast<int>(std::lround(minU)), static_cast<int>(std::lround(minV)), color, quad});
         }
 
@@ -266,7 +263,7 @@ bool VoxelMeshBuffers::exportGlb(const QUrl& url, bool mergeFaces, QString* erro
     nlohmann::json bufferViews = nlohmann::json::array();
     nlohmann::json accessors = nlohmann::json::array();
     nlohmann::json primitives = nlohmann::json::array();
-    const auto prepare = [mergeFaces](const std::vector<float>& vertices, const std::vector<std::uint32_t>& indices) {
+    const auto prepare = [mergeFaces](const std::vector<VoxelVertex>& vertices, const std::vector<std::uint32_t>& indices) {
         return mergeFaces ? mergeCoplanarFaces(vertices, indices) : convertMesh(vertices, indices);
     };
     if (!opaqueVertices.empty() && !opaqueIndices.empty()) {

@@ -338,6 +338,7 @@ qt_add_shaders(BedrockMap voxel_rhi_shaders
     OPTIONS --qt6
     FILES
         src/qml/shaders/voxelrhi.vert
+        src/qml/shaders/voxeloverlay.vert
         src/qml/shaders/voxelrhi.frag
 )
 

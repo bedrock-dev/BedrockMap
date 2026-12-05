@@ -58,18 +58,19 @@ namespace {
                           QVector3D(bounds.max_pos.x, bounds.max_pos.y, bounds.max_pos.z));
     }
 
-    void appendOverlayVertex(std::vector<float>& vertices, const QVector3D& position, const QColor& color) {
-        vertices.insert(vertices.end(), {position.x(), position.y(), position.z(), 0.0f, 0.0f, 0.0f, color.redF(), color.greenF(),
-                                         color.blueF(), color.alphaF()});
+    void appendOverlayVertex(std::vector<VoxelOverlayVertex>& vertices, const QVector3D& position, const QColor& color) {
+        vertices.push_back({{position.x(), position.y(), position.z()},
+                            {0.0f, 0.0f, 0.0f},
+                            {color.redF(), color.greenF(), color.blueF(), color.alphaF()}});
     }
 
-    void appendBoxFill(std::vector<float>& vertices, const BoxCorners& p, const QColor& color) {
+    void appendBoxFill(std::vector<VoxelOverlayVertex>& vertices, const BoxCorners& p, const QColor& color) {
         for (const auto& face : BOX_FACES) {
             for (const int corner : {face[0], face[1], face[2], face[0], face[2], face[3]}) appendOverlayVertex(vertices, p[corner], color);
         }
     }
 
-    void appendBoxEdges(std::vector<float>& vertices, const BoxCorners& p, const QColor& color) {
+    void appendBoxEdges(std::vector<VoxelOverlayVertex>& vertices, const BoxCorners& p, const QColor& color) {
         for (const auto& edge : BOX_EDGES) {
             appendOverlayVertex(vertices, p[edge[0]], color);
             appendOverlayVertex(vertices, p[edge[1]], color);
@@ -87,8 +88,6 @@ namespace {
         {{-0.5f, -0.5f, -0.5f}, {0.5f, -0.5f, -0.5f}, {0.5f, -0.5f, 0.5f}, {-0.5f, -0.5f, 0.5f}},
     };
     // Outward normal (x, y, z) of each face, also the neighbor offset used for culling.
-    constexpr int FACE_NORMALS[6][3] = {{0, 0, 1}, {0, 0, -1}, {-1, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
-
     bool isTransparent(QRgb color) { return qAlpha(color) < 255; }
 
     /// bounds must lie inside the grid; VoxelMeshBuffers::fromGrid() intersects them first.
@@ -103,8 +102,8 @@ namespace {
     }
 
     std::array<float, 4> faceOcclusionFactors(const VoxelGrid& grid, const bl::block_box& bounds, QRgb current, int x, int y, int z,
-                                              int face) {
-        const int* normal = FACE_NORMALS[face];
+                                              VoxelFace face) {
+        const auto& normal = VOXEL_FACE_NORMALS[static_cast<size_t>(face)];
         const int normalAxis = normal[0] != 0 ? 0 : (normal[1] != 0 ? 1 : 2);
         const int tangentAxes[2] = {(normalAxis + 1) % 3, (normalAxis + 2) % 3};
         const auto occludes = [&](const int offset[3]) {
@@ -112,7 +111,7 @@ namespace {
         };
         std::array<float, 4> result{};
         for (int i = 0; i < 4; ++i) {
-            const float* corner = FACE_TEMPLATES[face][i];
+            const float* corner = FACE_TEMPLATES[static_cast<size_t>(face)][i];
             const int sign1 = corner[tangentAxes[0]] > 0.0f ? 1 : -1;
             const int sign2 = corner[tangentAxes[1]] > 0.0f ? 1 : -1;
             int side1[3] = {normal[0], normal[1], normal[2]};
@@ -131,25 +130,51 @@ namespace {
         return result;
     }
 
-    void appendFace(int x, int y, int z, QRgb color, int face, const std::array<float, 4>& occlusion, std::vector<float>& vertices,
-                    std::vector<std::uint32_t>& indices) {
-        const auto vertexOffset = static_cast<std::uint32_t>(vertices.size() / VOXEL_VERTEX_FLOATS);
-        const float red = static_cast<float>(qRed(color)) / 255.0f;
-        const float green = static_cast<float>(qGreen(color)) / 255.0f;
-        const float blue = static_cast<float>(qBlue(color)) / 255.0f;
-        const float alpha = static_cast<float>(qAlpha(color)) / 255.0f;
-        const int* normal = FACE_NORMALS[face];
+    [[nodiscard]] std::uint8_t packColorComponent(float value) {
+        return static_cast<std::uint8_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255.0f));
+    }
+
+    void appendFace(int x, int y, int z, QRgb color, VoxelFace face, const std::array<float, 4>& occlusion,
+                    std::vector<VoxelVertex>& vertices, std::vector<std::uint32_t>& indices) {
+        const auto vertexOffset = static_cast<std::uint32_t>(vertices.size());
+        const std::array<float, 3> baseColor = {static_cast<float>(qRed(color)), static_cast<float>(qGreen(color)),
+                                                static_cast<float>(qBlue(color))};
         for (int i = 0; i < 4; ++i) {
-            const float* corner = FACE_TEMPLATES[face][i];
-            vertices.insert(vertices.end(),
-                            {corner[0] + static_cast<float>(x) + 0.5f, corner[1] + static_cast<float>(y) + 0.5f,
-                             corner[2] + static_cast<float>(z) + 0.5f, static_cast<float>(normal[0]), static_cast<float>(normal[1]),
-                             static_cast<float>(normal[2]), red * occlusion[i], green * occlusion[i], blue * occlusion[i], alpha});
+            const float* corner = FACE_TEMPLATES[static_cast<size_t>(face)][i];
+            vertices.push_back({encodeVoxelCoordinate(corner[0] + static_cast<float>(x)),
+                                encodeVoxelCoordinate(corner[1] + static_cast<float>(y)),
+                                encodeVoxelCoordinate(corner[2] + static_cast<float>(z)),
+                                0,
+                                packColorComponent(baseColor[0] / 255.0f * occlusion[i]),
+                                packColorComponent(baseColor[1] / 255.0f * occlusion[i]),
+                                packColorComponent(baseColor[2] / 255.0f * occlusion[i]),
+                                static_cast<std::uint8_t>(qAlpha(color)),
+                                face,
+                                {0, 0, 0}});
         }
         // Split the quad along the diagonal with the brighter ends to avoid AO creases.
         const bool flipDiagonal = occlusion[0] + occlusion[2] > occlusion[1] + occlusion[3];
         const std::uint32_t quad[6] = {0, 1, flipDiagonal ? 3u : 2u, flipDiagonal ? 1u : 0u, 2, 3};
         for (const auto index : quad) indices.push_back(index + vertexOffset);
+    }
+
+    template <typename Visitor>
+    void forEachVisibleFace(const VoxelGrid& grid, const bl::block_box& bounds, Visitor&& visitor) {
+        for (int y = bounds.min_pos.y; y < bounds.max_pos.y; ++y) {
+            for (int x = bounds.min_pos.x; x < bounds.max_pos.x; ++x) {
+                for (int z = bounds.min_pos.z; z < bounds.max_pos.z; ++z) {
+                    const QRgb color = grid.at(x, y, z);
+                    if (qAlpha(color) == 0) continue;
+                    const bool transparent = isTransparent(color);
+                    for (int face_index = 0; face_index < 6; ++face_index) {
+                        const auto face = static_cast<VoxelFace>(face_index);
+                        const auto& normal = VOXEL_FACE_NORMALS[static_cast<size_t>(face)];
+                        if (occludedBy(grid, bounds, color, x + normal[0], y + normal[1], z + normal[2])) continue;
+                        visitor(x, y, z, color, transparent, face);
+                    }
+                }
+            }
+        }
     }
 }  // namespace
 
@@ -343,22 +368,26 @@ VoxelMeshBuffers VoxelMeshBuffers::fromGrid(const VoxelGrid& grid, const bl::blo
     if (!full) return result;
     const bl::block_box bounds = full->intersected(requested);
     if (!bounds.is_valid()) return result;
-    for (int y = bounds.min_pos.y; y < bounds.max_pos.y; ++y) {
-        for (int x = bounds.min_pos.x; x < bounds.max_pos.x; ++x) {
-            for (int z = bounds.min_pos.z; z < bounds.max_pos.z; ++z) {
-                const QRgb color = grid.at(x, y, z);
-                if (qAlpha(color) == 0) continue;
-                const bool transparent = isTransparent(color);
-                auto& vertices = transparent ? result.transparentVertices : result.opaqueVertices;
-                auto& indices = transparent ? result.transparentIndices : result.opaqueIndices;
-                for (int face = 0; face < 6; ++face) {
-                    const int* n = FACE_NORMALS[face];
-                    if (occludedBy(grid, bounds, color, x + n[0], y + n[1], z + n[2])) continue;
-                    appendFace(x, y, z, color, face, faceOcclusionFactors(grid, bounds, color, x, y, z, face), vertices, indices);
-                }
-            }
-        }
-    }
+
+    size_t opaque_faces = 0;
+    size_t transparent_faces = 0;
+    forEachVisibleFace(grid, bounds, [&](int, int, int, QRgb, bool transparent, VoxelFace) {
+        if (transparent)
+            ++transparent_faces;
+        else
+            ++opaque_faces;
+    });
+
+    result.opaqueVertices.reserve(opaque_faces * 4);
+    result.opaqueIndices.reserve(opaque_faces * 6);
+    result.transparentVertices.reserve(transparent_faces * 4);
+    result.transparentIndices.reserve(transparent_faces * 6);
+
+    forEachVisibleFace(grid, bounds, [&](int x, int y, int z, QRgb color, bool transparent, VoxelFace face) {
+        auto& vertices = transparent ? result.transparentVertices : result.opaqueVertices;
+        auto& indices = transparent ? result.transparentIndices : result.opaqueIndices;
+        appendFace(x, y, z, color, face, faceOcclusionFactors(grid, bounds, color, x, y, z, face), vertices, indices);
+    });
     return result;
 }
 

@@ -7,11 +7,14 @@
 #include <QMatrix4x4>
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <memory>
 
 namespace {
-    constexpr int vertexStride = VOXEL_VERTEX_FLOATS * sizeof(float);
+    constexpr int meshVertexStride = sizeof(VoxelVertex);
+    constexpr int overlayVertexStride = sizeof(VoxelOverlayVertex);
     constexpr int uniformSize = 80;
 
     QShader loadShader(const QString& path) {
@@ -33,12 +36,12 @@ namespace {
         RhiBuffer indices;
         quint32 count{0};
 
-        void upload(QRhi* rhi, QRhiResourceUpdateBatch* updates, const std::vector<float>& vertexData,
+        void upload(QRhi* rhi, QRhiResourceUpdateBatch* updates, const std::vector<VoxelVertex>& vertexData,
                     const std::vector<std::uint32_t>& indexData) {
             *this = {};
             if (vertexData.empty() || indexData.empty()) return;
-            vertices =
-                createBuffer(rhi, QRhiBuffer::Immutable, QRhiBuffer::VertexBuffer, static_cast<quint32>(vertexData.size() * sizeof(float)));
+            vertices = createBuffer(rhi, QRhiBuffer::Immutable, QRhiBuffer::VertexBuffer,
+                                    static_cast<quint32>(vertexData.size() * sizeof(VoxelVertex)));
             indices = createBuffer(rhi, QRhiBuffer::Immutable, QRhiBuffer::IndexBuffer,
                                    static_cast<quint32>(indexData.size() * sizeof(std::uint32_t)));
             if (!vertices || !indices) return;
@@ -59,7 +62,7 @@ namespace {
 
         void upload(QRhi* rhi, QRhiResourceUpdateBatch* updates, const VoxelOverlayMeshBuffers& mesh) {
             clear();
-            const auto bytes = static_cast<quint32>(mesh.vertices.size() * sizeof(float));
+            const auto bytes = static_cast<quint32>(mesh.vertices.size() * sizeof(VoxelOverlayVertex));
             if (!bytes) return;
             if (!buffer || buffer->size() < bytes) buffer = createBuffer(rhi, QRhiBuffer::Dynamic, QRhiBuffer::VertexBuffer, bytes);
             if (!buffer) return;
@@ -102,28 +105,37 @@ namespace {
             if (!rhi || !renderTarget() || !renderTarget()->renderPassDescriptor()) return;
 
             const QShader vertexShader = loadShader(QStringLiteral(":/bedrockmap/shaders/voxelrhi.vert.qsb"));
+            const QShader overlayVertexShader = loadShader(QStringLiteral(":/bedrockmap/shaders/voxeloverlay.vert.qsb"));
             const QShader fragmentShader = loadShader(QStringLiteral(":/bedrockmap/shaders/voxelrhi.frag.qsb"));
-            if (!vertexShader.isValid() || !fragmentShader.isValid()) return;
+            if (!vertexShader.isValid() || !overlayVertexShader.isValid() || !fragmentShader.isValid()) return;
 
             scene_uniforms_.create(rhi);
             import_uniforms_.create(rhi);
             if (!scene_uniforms_.bindings) return;
 
-            QRhiVertexInputLayout layout;
-            layout.setBindings({QRhiVertexInputBinding(vertexStride)});
-            layout.setAttributes({
-                QRhiVertexInputAttribute(0, 0, QRhiVertexInputAttribute::Float3, 0),
-                QRhiVertexInputAttribute(0, 1, QRhiVertexInputAttribute::Float3, 3 * sizeof(float)),
-                QRhiVertexInputAttribute(0, 2, QRhiVertexInputAttribute::Float4, 6 * sizeof(float)),
+            QRhiVertexInputLayout meshLayout;
+            meshLayout.setBindings({QRhiVertexInputBinding(meshVertexStride)});
+            meshLayout.setAttributes({
+                QRhiVertexInputAttribute(0, 0, QRhiVertexInputAttribute::UShort4, offsetof(VoxelVertex, x)),
+                QRhiVertexInputAttribute(0, 1, QRhiVertexInputAttribute::UNormByte4, offsetof(VoxelVertex, red)),
+                QRhiVertexInputAttribute(0, 2, QRhiVertexInputAttribute::UInt, offsetof(VoxelVertex, face)),
+            });
+
+            QRhiVertexInputLayout overlayLayout;
+            overlayLayout.setBindings({QRhiVertexInputBinding(overlayVertexStride)});
+            overlayLayout.setAttributes({
+                QRhiVertexInputAttribute(0, 0, QRhiVertexInputAttribute::Float3, offsetof(VoxelOverlayVertex, position)),
+                QRhiVertexInputAttribute(0, 1, QRhiVertexInputAttribute::Float3, offsetof(VoxelOverlayVertex, normal)),
+                QRhiVertexInputAttribute(0, 2, QRhiVertexInputAttribute::Float4, offsetof(VoxelOverlayVertex, color)),
             });
 
             // The item can initialize again when its render target is resized;
             // assigning a new pipeline releases the one built for the old target.
-            const auto createPipeline = [&](bool blend, bool depthTest, QRhiGraphicsPipeline::Topology topology,
-                                            QRhiGraphicsPipeline::CompareOp depthOp) {
+            const auto createPipeline = [&](const QShader& shader, const QRhiVertexInputLayout& layout, bool blend, bool depthTest,
+                                            QRhiGraphicsPipeline::Topology topology, QRhiGraphicsPipeline::CompareOp depthOp) {
                 RhiPipeline pipeline(rhi->newGraphicsPipeline());
                 pipeline->setShaderStages({
-                    QRhiShaderStage(QRhiShaderStage::Vertex, vertexShader),
+                    QRhiShaderStage(QRhiShaderStage::Vertex, shader),
                     QRhiShaderStage(QRhiShaderStage::Fragment, fragmentShader),
                 });
                 pipeline->setVertexInputLayout(layout);
@@ -144,12 +156,18 @@ namespace {
                 pipeline->setTargetBlends({targetBlend});
                 return pipeline->create() ? std::move(pipeline) : RhiPipeline{};
             };
-            opaque_pipeline_ = createPipeline(false, true, QRhiGraphicsPipeline::Triangles, QRhiGraphicsPipeline::Less);
-            transparent_pipeline_ = createPipeline(true, true, QRhiGraphicsPipeline::Triangles, QRhiGraphicsPipeline::Less);
-            fill_pipeline_ = createPipeline(true, true, QRhiGraphicsPipeline::Triangles, QRhiGraphicsPipeline::LessOrEqual);
-            line_pipeline_ = createPipeline(true, false, QRhiGraphicsPipeline::Lines, QRhiGraphicsPipeline::Always);
-            grid_pipeline_ = createPipeline(true, true, QRhiGraphicsPipeline::Lines, QRhiGraphicsPipeline::LessOrEqual);
-            handle_pipeline_ = createPipeline(true, false, QRhiGraphicsPipeline::Triangles, QRhiGraphicsPipeline::Always);
+            opaque_pipeline_ =
+                createPipeline(vertexShader, meshLayout, false, true, QRhiGraphicsPipeline::Triangles, QRhiGraphicsPipeline::Less);
+            transparent_pipeline_ =
+                createPipeline(vertexShader, meshLayout, true, true, QRhiGraphicsPipeline::Triangles, QRhiGraphicsPipeline::Less);
+            fill_pipeline_ = createPipeline(overlayVertexShader, overlayLayout, true, true, QRhiGraphicsPipeline::Triangles,
+                                            QRhiGraphicsPipeline::LessOrEqual);
+            line_pipeline_ =
+                createPipeline(overlayVertexShader, overlayLayout, true, false, QRhiGraphicsPipeline::Lines, QRhiGraphicsPipeline::Always);
+            grid_pipeline_ = createPipeline(overlayVertexShader, overlayLayout, true, true, QRhiGraphicsPipeline::Lines,
+                                            QRhiGraphicsPipeline::LessOrEqual);
+            handle_pipeline_ = createPipeline(overlayVertexShader, overlayLayout, true, false, QRhiGraphicsPipeline::Triangles,
+                                              QRhiGraphicsPipeline::Always);
         }
 
         void synchronize(QQuickRhiItem* item) override {
@@ -247,13 +265,16 @@ namespace {
         void uploadImport(QRhi* rhi, QRhiResourceUpdateBatch* updates) {
             uploaded_import_scene_ = import_scene_;
             constexpr float IMPORT_ALPHA = 0.42f;
-            std::vector<float> vertices;
+            std::vector<VoxelVertex> vertices;
             std::vector<std::uint32_t> indices;
-            const auto append = [&](const std::vector<float>& sourceVertices, const std::vector<std::uint32_t>& sourceIndices) {
-                const auto base = static_cast<std::uint32_t>(vertices.size() / VOXEL_VERTEX_FLOATS);
+            const auto append = [&](const std::vector<VoxelVertex>& sourceVertices, const std::vector<std::uint32_t>& sourceIndices) {
+                const auto base = static_cast<std::uint32_t>(vertices.size());
                 const size_t first = vertices.size();
                 vertices.insert(vertices.end(), sourceVertices.begin(), sourceVertices.end());
-                for (size_t alpha = first + 9; alpha < vertices.size(); alpha += VOXEL_VERTEX_FLOATS) vertices[alpha] *= IMPORT_ALPHA;
+                for (size_t index = first; index < vertices.size(); ++index) {
+                    vertices[index].alpha =
+                        static_cast<std::uint8_t>(std::lround(static_cast<float>(vertices[index].alpha) * IMPORT_ALPHA));
+                }
                 for (const auto index : sourceIndices) indices.push_back(base + index);
             };
             const auto& mesh = import_scene_->mesh;

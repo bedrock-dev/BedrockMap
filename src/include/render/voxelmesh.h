@@ -5,6 +5,9 @@
 #include <QString>
 #include <QUrl>
 #include <QVector3D>
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -60,13 +63,55 @@ class VoxelGrid {
     std::vector<QRgb> cells_;
 };
 
-/// Vertex layout shared by every voxel pipeline: pos3 + normal3 + rgba4.
-inline constexpr int VOXEL_VERTEX_FLOATS = 10;
+enum class VoxelFace : std::uint8_t {
+    PositiveZ = 0,
+    NegativeZ,
+    NegativeX,
+    PositiveX,
+    PositiveY,
+    NegativeY,
+};
+
+inline constexpr std::array<std::array<int, 3>, 6> VOXEL_FACE_NORMALS = {{
+    {0, 0, 1},
+    {0, 0, -1},
+    {-1, 0, 0},
+    {1, 0, 0},
+    {0, 1, 0},
+    {0, -1, 0},
+}};
+
+inline constexpr float VOXEL_POSITION_SCALE = 2.0f;
+inline constexpr float VOXEL_POSITION_OFFSET = 0.5f;
+
+[[nodiscard]] inline std::uint16_t encodeVoxelCoordinate(float value) {
+    const float encoded = std::round((value + VOXEL_POSITION_OFFSET) * VOXEL_POSITION_SCALE);
+    return static_cast<std::uint16_t>(std::clamp(encoded, 0.0f, 65535.0f));
+}
+
+[[nodiscard]] inline float decodeVoxelCoordinate(std::uint16_t value) {
+    return static_cast<float>(value) / VOXEL_POSITION_SCALE - VOXEL_POSITION_OFFSET;
+}
+
+/// Packed render vertex: half-block position, face id and RGBA8 color.
+struct VoxelVertex {
+    std::uint16_t x;
+    std::uint16_t y;
+    std::uint16_t z;
+    std::uint16_t positionPadding;
+    std::uint8_t red;
+    std::uint8_t green;
+    std::uint8_t blue;
+    std::uint8_t alpha;
+    VoxelFace face;
+    std::uint8_t padding[3];
+};
+static_assert(sizeof(VoxelVertex) == 16);
 
 struct VoxelMeshBuffers {
-    std::vector<float> opaqueVertices;
+    std::vector<VoxelVertex> opaqueVertices;
     std::vector<std::uint32_t> opaqueIndices;
-    std::vector<float> transparentVertices;
+    std::vector<VoxelVertex> transparentVertices;
     std::vector<std::uint32_t> transparentIndices;
 
     [[nodiscard]] static VoxelMeshBuffers fromGrid(const VoxelGrid& grid, const bl::block_box& bounds);
@@ -80,11 +125,19 @@ struct VoxelHsaArea {
     QColor color;
 };
 
+/// Full-precision overlay vertex shared with voxeloverlay.vert.
+struct VoxelOverlayVertex {
+    std::array<float, 3> position;
+    std::array<float, 3> normal;
+    std::array<float, 4> color;
+};
+static_assert(sizeof(VoxelOverlayVertex) == 10 * sizeof(float));
+
 /// Non-indexed overlay geometry in the voxel vertex layout (normals are zero):
 /// fillCount triangle vertices, then lineCount line vertices, then the rest
 /// (selection handle triangles).
 struct VoxelOverlayMeshBuffers {
-    std::vector<float> vertices;
+    std::vector<VoxelOverlayVertex> vertices;
     std::uint32_t fillCount{0};
     std::uint32_t lineCount{0};
 
@@ -96,7 +149,7 @@ struct VoxelOverlayMeshBuffers {
                                                                const QColor& color, VoxelSelectionHandle active);
     [[nodiscard]] static VoxelOverlayMeshBuffers makeHsaAreas(const std::vector<VoxelHsaArea>& areas);
 
-    [[nodiscard]] std::uint32_t vertexCount() const { return static_cast<std::uint32_t>(vertices.size() / VOXEL_VERTEX_FLOATS); }
+    [[nodiscard]] std::uint32_t vertexCount() const { return static_cast<std::uint32_t>(vertices.size()); }
 };
 
 /// Immutable result of one load, handed from a worker to the controller and the
