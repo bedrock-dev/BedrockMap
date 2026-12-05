@@ -265,7 +265,7 @@ Item {
             Layout.fillHeight: true
             Layout.minimumWidth: root.sideBySide ? 0 : Theme.ui(220)
             Layout.minimumHeight: Math.min(Theme.ui(160), root.height * 0.5)
-            Layout.preferredHeight: root.sideBySide ? -1 : root.height * 0.56
+            Layout.preferredHeight: root.sideBySide ? -1 : root.height * 0.5
 
             VoxelView {
                 id: viewport

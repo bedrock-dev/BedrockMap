@@ -164,10 +164,30 @@ Item {
                 font.pixelSize: Theme.fontSmall
             }
             ProgressBar {
+                id: loadProgress
                 Layout.fillWidth: true
+                implicitHeight: Theme.ui(6)
+                padding: 0
                 from: 0
                 to: 100
                 value: root.controller ? root.controller.loadProgress : 0
+
+                background: Rectangle {
+                    implicitHeight: Theme.ui(6)
+                    radius: height / 2
+                    color: Theme.surfaceAlt
+                }
+
+                contentItem: Item {
+                    implicitHeight: Theme.ui(6)
+
+                    Rectangle {
+                        width: loadProgress.visualPosition * parent.width
+                        height: parent.height
+                        radius: height / 2
+                        color: Theme.accent
+                    }
+                }
             }
         }
     }
