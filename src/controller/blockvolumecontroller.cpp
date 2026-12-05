@@ -1,6 +1,7 @@
 #include "controller/blockvolumecontroller.h"
 
 #include <QFileInfo>
+#include <QIODevice>
 #include <QMetaObject>
 #include <QtConcurrent/QtConcurrentRun>
 #include <algorithm>
@@ -278,15 +279,16 @@ bool BlockVolumeController::copySelection(const QVector3D& minimum, const QVecto
     const QString fields = structureExportLogFields(options);
     const bool started = beginStructureExport(
         Operation::Copying, minimum, maximum, options,
-        [this, bounds = *bounds, fields](QByteArray raw) -> std::function<void()> {
-            return [this, raw = std::move(raw), bounds, fields] {
-                if (raw.isEmpty()) {
+        [this, bounds = *bounds, fields](std::string raw) -> std::function<void()> {
+            QByteArray payload(raw.data(), static_cast<qsizetype>(raw.size()));
+            return [this, payload = std::move(payload), bounds, fields] {
+                if (payload.isEmpty()) {
                     emit copyFailed(tr("Could not copy the selected blocks."));
-                } else if (!context_.binaryClipboard().write(BinaryClipboard::PayloadKind::Mcstructure, raw)) {
+                } else if (!context_.binaryClipboard().write(BinaryClipboard::PayloadKind::Mcstructure, payload)) {
                     emit copyFailed(tr("The clipboard is not available."));
                 } else {
                     logBlockBoundsEvent(loguru::Verbosity_INFO, "finished", "selection copy", bounds,
-                                        QStringLiteral("%1, payloadBytes=%2").arg(fields).arg(raw.size()));
+                                        QStringLiteral("%1, payloadBytes=%2").arg(fields).arg(payload.size()));
                     emit copyFinished();
                 }
             };
@@ -399,16 +401,23 @@ bool BlockVolumeController::exportMcstructure(const QUrl& url, const QVector3D& 
     const QString fields = QStringLiteral("output=%1, %2").arg(output_text, structureExportLogFields(options));
     const bool started = beginStructureExport(
         Operation::Exporting, minimum, maximum, options,
-        [this, output, bounds = *bounds, fields](QByteArray raw) -> std::function<void()> {
+        [this, output, bounds = *bounds, fields](std::string raw) -> std::function<void()> {
             QString error;
-            if (raw.isEmpty()) {
+            if (raw.empty()) {
                 error = tr("Could not generate the structure data.");
-            } else if (const QString write_error = io::DocumentIo::writeBytes(output, raw); !write_error.isEmpty()) {
+            } else if (const QString write_error = io::DocumentIo::writeStream(
+                           output,
+                           [&raw](QIODevice& file) {
+                               return file.write(raw.data(), static_cast<qint64>(raw.size())) == static_cast<qint64>(raw.size())
+                                          ? QString{}
+                                          : file.errorString();
+                           });
+                       !write_error.isEmpty()) {
                 error = tr("Could not export the structure: %1").arg(write_error);
             }
             if (error.isEmpty())
                 logBlockBoundsEvent(loguru::Verbosity_INFO, "finished", "mcstructure export", bounds,
-                                    QStringLiteral("%1, payloadBytes=%2").arg(fields).arg(raw.size()));
+                                    QStringLiteral("%1, payloadBytes=%2").arg(fields).arg(static_cast<qint64>(raw.size())));
             return [this, output, error] { emit exportFinished(output, error); };
         },
         [this, output](const QString& detail) {

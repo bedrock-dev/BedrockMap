@@ -113,7 +113,7 @@ namespace {
                 // Reserved for the chunk actor-removal API; do not alter entity data yet.
             }
 
-            loader.putRawChunk(source->to_raw_chunk());
+            loader.putRawChunk(source->serialize());
             edited.emplace_back(key.first, key.second, dim);
         }
 
@@ -192,7 +192,7 @@ std::string BlockVolumeOperator::exportWorldMcstructureData(AsyncLevelLoader& lo
         }
     }
 
-    return builder.build().to_raw();
+    return builder.build().serialize();
 }
 
 BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const bl::mcstructure& structure, const bl::block_pos& position,
@@ -235,7 +235,7 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
                 LOG_F(INFO, "BlockVolumeOperator: creating void chunk (%d, %d) for import", cx, cz);
             }
             auto target = std::make_unique<bl::chunk>(cp);
-            if (!target->load_from_raw_chunk(raw.value())) {
+            if (!target->deserialize(raw.value())) {
                 LOG_F(WARNING, "BlockVolumeOperator: chunk (%d, %d) could not be parsed, aborting import", cx, cz);
                 return fail(
                     QCoreApplication::translate("BlockVolumeOperator", "Target chunk (%1, %2) could not be parsed.").arg(cx).arg(cz));
@@ -333,7 +333,7 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
 
     std::vector<bl::raw_chunk> staged;
     staged.reserve(edited.size());
-    for (const auto& cp : edited) staged.push_back(targets.at(cp)->to_raw_chunk());
+    for (const auto& cp : edited) staged.push_back(targets.at(cp)->serialize());
     if (!loader.putRawChunks(staged)) {
         return fail(QCoreApplication::translate("BlockVolumeOperator", "Could not update the in-memory chunk cache."));
     }

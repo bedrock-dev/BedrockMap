@@ -146,8 +146,8 @@ BlockVolumeLoadResult McstructureVolumeSource::loadStructure(const BlockVolumeRe
     return result;
 }
 
-QByteArray McstructureVolumeSource::exportStructure(const BlockVolume& volume, const bl::block_box& selection,
-                                                    const StructureExportOptions& options) const {
+std::string McstructureVolumeSource::exportStructure(const BlockVolume& volume, const bl::block_box& selection,
+                                                     const StructureExportOptions& options) const {
     const auto& structure = volume.structure;
     if (!structure || !selection.is_valid()) return {};
     const auto gridBounds = bl::block_box::from_min_and_size({0, 0, 0}, structure->size_x(), structure->size_y(), structure->size_z());
@@ -155,6 +155,5 @@ QByteArray McstructureVolumeSource::exportStructure(const BlockVolume& volume, c
     if (!bounds.is_valid()) return {};
     const auto exported = buildExportStructure(*structure, bounds, options.useNewFormat ? 2 : 1, options.includeEntities,
                                                options.includeAir, options.includeStructureVoid);
-    const auto raw = exported->to_raw();
-    return QByteArray(raw.data(), static_cast<qsizetype>(raw.size()));
+    return exported->serialize();
 }

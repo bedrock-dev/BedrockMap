@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "controller/blockvolumesource.h"
 #include "controller/voxelscenecontroller.h"
@@ -87,7 +88,7 @@ class BlockVolumeController final : public VoxelSceneController {
     /// Runs on the GUI thread when a task throws; detail is the exception text, if any.
     using Failure = std::function<void(const QString& detail)>;
     /// Runs on the worker after structure bytes are generated and returns the GUI completion step.
-    using StructureExportCompletion = std::function<std::function<void()>(QByteArray)>;
+    using StructureExportCompletion = std::function<std::function<void()>(std::string)>;
 
     void run(Operation operation, Task task, Failure onFailure);
     bool beginStructureExport(Operation operation, const QVector3D& minimum, const QVector3D& maximum,

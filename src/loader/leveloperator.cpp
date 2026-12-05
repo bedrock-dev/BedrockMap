@@ -320,7 +320,7 @@ bool LevelOperator::loadLevelDat(const QString& path, bl::level_dat& dat) {
     // level.dat is a small NBT file; reject anything implausibly large.
     const auto read = io::DocumentIo::readAll(levelDat, 64 << 20);
     if (!read.ok() || read.data.isEmpty()) return false;
-    return dat.load_from_raw_data(std::vector<byte_t>(read.data.begin(), read.data.end()));
+    return dat.deserialize(std::vector<byte_t>(read.data.begin(), read.data.end()));
 }
 
 QString LevelOperator::copyToInternal(const QUrl& source, const QString& target) {

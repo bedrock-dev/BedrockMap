@@ -70,13 +70,12 @@ BlockVolumeLoadResult WorldVolumeSource::load(const BlockVolumeRequest& request,
     return result;
 }
 
-QByteArray WorldVolumeSource::exportStructure(const BlockVolume& volume, const bl::block_box& localBounds,
-                                              const StructureExportOptions& options) const {
+std::string WorldVolumeSource::exportStructure(const BlockVolume& volume, const bl::block_box& localBounds,
+                                               const StructureExportOptions& options) const {
     if (!loader_ || !loader_->isOpen() || !volume.scene) return {};
-    const auto raw = BlockVolumeOperator::exportWorldMcstructureData(
-        *loader_, volume.dimension, localBounds.translated(volume.blockOrigin()), options.useNewFormat ? 2 : 1, options.includeEntities,
-        options.includeAir, options.includeStructureVoid);
-    return QByteArray(raw.data(), static_cast<qsizetype>(raw.size()));
+    return BlockVolumeOperator::exportWorldMcstructureData(*loader_, volume.dimension, localBounds.translated(volume.blockOrigin()),
+                                                           options.useNewFormat ? 2 : 1, options.includeEntities, options.includeAir,
+                                                           options.includeStructureVoid);
 }
 
 BlockVolumeMutationResult WorldVolumeSource::commitImport(const BlockVolume& target, const BlockVolume& import,

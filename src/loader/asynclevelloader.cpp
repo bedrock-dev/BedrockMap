@@ -27,7 +27,7 @@ namespace {
         std::string raw;
         if (!level.load_raw("~local_player", raw)) return std::nullopt;
         bl::actor actor;
-        if (!actor.load(reinterpret_cast<const byte_t*>(raw.data()), raw.size())) return std::nullopt;
+        if (!actor.deserialize(reinterpret_cast<const byte_t*>(raw.data()), raw.size())) return std::nullopt;
         return actor.pos();
     }
 }  // namespace

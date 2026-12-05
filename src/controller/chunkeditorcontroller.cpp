@@ -155,7 +155,7 @@ namespace {
     std::shared_ptr<VoxelSceneData> buildVoxelScene(const bl::raw_chunk& raw, const std::function<void(int)>& reportProgress,
                                                     ChunkTerrainSnapshot& terrain) {
         auto chunk = std::make_unique<bl::chunk>(raw.pos());
-        if (!chunk->load_from_raw_chunk(raw, bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Others)) return {};
+        if (!chunk->deserialize(raw, bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Others)) return {};
         const auto [worldMinY, worldMaxY] = raw.get_y_range();
         const int layerCount = std::max(0, worldMaxY - worldMinY + 1);
         if (layerCount == 0) return {};
@@ -245,7 +245,7 @@ namespace {
                     appendStatistic(*snapshot->statistics, QStringLiteral("SubChunk[%1 ~ %2]").arg(y * 16).arg((y + 1) * 16 - 1), data);
             }
             bl::hardcoded_spawn_area_list hsa_list;
-            if (hsa_list.from_raw(raw->get_normal_key(bl::chunk_key::HardCodedSpawnAreas))) {
+            if (hsa_list.deserialize(raw->get_normal_key(bl::chunk_key::HardCodedSpawnAreas))) {
                 snapshot->hsaAreas.reserve(hsa_list.size());
                 for (const auto& area : hsa_list) {
                     if (!supportedHsaType(area.type)) continue;
@@ -618,7 +618,7 @@ bool ChunkEditorController::saveToCache() {
                 bl::block_pos{area.maxX, area.maxY, area.maxZ},
             });
         }
-        const std::string hsa_payload = hsa_areas_.empty() ? std::string{} : list.to_raw();
+        const std::string hsa_payload = hsa_areas_.empty() ? std::string{} : list.serialize();
         raw->set_normal(bl::chunk_key::HardCodedSpawnAreas, hsa_payload);
     }
     if (pending_ticks_document_.dirty()) raw->set_normal(bl::chunk_key::PendingTicks, documentPayload(pending_ticks_document_));
@@ -631,7 +631,7 @@ bool ChunkEditorController::saveToCache() {
         for (int index = 0; index < entities_document_.rootCount(); ++index) {
             auto root = entities_document_.itemCopy(index);
             auto entity = std::make_unique<bl::actor>();
-            if (!root || !entity->load_from_nbt(root.get())) {
+            if (!root || !entity->deserialize(root.get())) {
                 error_message_ = tr("An entity could not be written to the chunk.");
                 emit statusChanged();
                 return false;

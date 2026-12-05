@@ -22,7 +22,7 @@ bl::chunk* RawChunkCache::getChunk(const bl::chunk_pos& pos, bl::chunk_load_poli
     // if a chunk are mark as deleted in cache, we think is does not exist
     if (it == cache_.end() || it->second.shouldDelete || !it->second.chunk) return nullptr;
     auto* c = new bl::chunk(pos);
-    c->load_from_raw_chunk(*it->second.chunk, policy);
+    c->deserialize(*it->second.chunk, policy);
     return c;
 }
 

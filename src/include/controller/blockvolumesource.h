@@ -7,6 +7,7 @@
 #include <QUrl>
 #include <functional>
 #include <memory>
+#include <string>
 #include <variant>
 
 #include "geometry.h"
@@ -67,8 +68,8 @@ class BlockVolumeSource {
     virtual void setLevelLoader(AsyncLevelLoader*) {}
     [[nodiscard]] virtual BlockVolumeLoadResult load(const BlockVolumeRequest& request,
                                                      const std::function<void(int)>& reportProgress) const = 0;
-    [[nodiscard]] virtual QByteArray exportStructure(const BlockVolume& volume, const bl::block_box& localBounds,
-                                                     const StructureExportOptions& options) const = 0;
+    [[nodiscard]] virtual std::string exportStructure(const BlockVolume& volume, const bl::block_box& localBounds,
+                                                      const StructureExportOptions& options) const = 0;
     [[nodiscard]] virtual BlockVolumeMutationResult commitImport(const BlockVolume&, const BlockVolume&, const bl::block_box&,
                                                                  const StructureImportOptions&) {
         return {};
