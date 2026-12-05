@@ -1200,20 +1200,20 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Copy block name</source>
-        <translation type="unfinished">Copy block name</translation>
+        <source>Block name</source>
+        <translation>Block name</translation>
     </message>
     <message>
-        <source>Copy biome name</source>
-        <translation type="unfinished"></translation>
+        <source>Biome name</source>
+        <translation>Biome name</translation>
     </message>
     <message>
-        <source>Copy altitude</source>
-        <translation type="unfinished"></translation>
+        <source>Altitude</source>
+        <translation>Altitude</translation>
     </message>
     <message>
-        <source>Copy TP command</source>
-        <translation type="unfinished"></translation>
+        <source>TP command</source>
+        <translation>TP command</translation>
     </message>
     <message>
         <source>Save selection screenshot</source>

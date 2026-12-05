@@ -1200,20 +1200,20 @@
         <translation type="unfinished">复制信息</translation>
     </message>
     <message>
-        <source>Copy block name</source>
-        <translation type="unfinished">复制方块名称</translation>
+        <source>Block name</source>
+        <translation>方块名称</translation>
     </message>
     <message>
-        <source>Copy biome name</source>
-        <translation type="unfinished">复制生物群系名称</translation>
+        <source>Biome name</source>
+        <translation>生物群系名称</translation>
     </message>
     <message>
-        <source>Copy altitude</source>
-        <translation type="unfinished">复制高度</translation>
+        <source>Altitude</source>
+        <translation>高度</translation>
     </message>
     <message>
-        <source>Copy TP command</source>
-        <translation type="unfinished">复制传送命令</translation>
+        <source>TP command</source>
+        <translation>传送命令</translation>
     </message>
     <message>
         <source>Save selection screenshot</source>

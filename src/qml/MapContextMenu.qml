@@ -93,22 +93,22 @@ AppMenu {
         title: qsTr("Copy info")
 
         AppMenuItem {
-            text: qsTr("Copy block name") + " " + (root.blockInfo.blockName || "")
+            text: qsTr("Block name") + " " + (root.blockInfo.blockName || "")
             onTriggered: root.copyTextRequested(root.blockInfo.blockName || "")
         }
         AppMenuItem {
-            text: qsTr("Copy biome name") + " " + (root.blockInfo.biomeName || "")
+            text: qsTr("Biome name") + " " + (root.blockInfo.biomeName || "")
             onTriggered: root.copyTextRequested(root.blockInfo.biomeName || "")
         }
         AppMenuItem {
-            text: qsTr("Copy altitude") + " " + root.altitudeText
+            text: qsTr("Altitude") + " " + root.altitudeText
             onTriggered: {
                 if (root.blockInfo.altitude !== undefined)
                     root.copyTextRequested(String(root.blockInfo.altitude))
             }
         }
         AppMenuItem {
-            text: qsTr("Copy TP command") + " " + (root.blockInfo.tpCommand || "")
+            text: qsTr("TP command") + " " + (root.blockInfo.tpCommand || "")
             onTriggered: root.copyTextRequested(root.blockInfo.tpCommand || "")
         }
     }

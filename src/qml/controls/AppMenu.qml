@@ -9,13 +9,22 @@ Menu {
     id: root
     // Popup visibility and the generated submenu entry have separate lifetimes.
     property bool menuItemVisible: true
-    readonly property real preferredWidth: contentItem ? contentItem.implicitWidth + leftPadding + rightPadding :
-                                                         Theme.ui(190)
+    readonly property real widestItemWidth: {
+        let result = Theme.ui(190)
+        for (let index = 0; index < root.count; ++index) {
+            const item = root.itemAt(index)
+            if (item && item.visible)
+            result = Math.max(result, item.implicitWidth)
+        }
+        return result
+    }
+    readonly property real preferredWidth: root.widestItemWidth + root.leftPadding + root.rightPadding
+    readonly property real maximumMenuWidth: Math.max(Theme.ui(190), Screen.width - Theme.ui(24))
     readonly property real maximumMenuHeight: Screen.height - Theme.ui(48)
     readonly property real preferredHeight: contentItem ? contentItem.implicitHeight + topPadding + bottomPadding :
                                                           Theme.controlHeight
 
-    width: Math.max(Theme.ui(190), root.preferredWidth)
+    width: Math.min(root.maximumMenuWidth, root.preferredWidth)
     height: contentItem ? Math.min(root.preferredHeight, root.maximumMenuHeight) : Theme.controlHeight
     padding: Theme.gapSmall
     margins: 0
