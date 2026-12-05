@@ -137,6 +137,7 @@ class AppController final : public QObject {
     void importWorldToInternal(const QUrl& url, bool archive);
     void startWorldExport(const QString& source, const QUrl& target, WorldExportKind kind, bool open_after_export);
     [[nodiscard]] bool checkWorldFileOperationIdle();
+    void openWorldSession(const QString& path, const QString& title);
     [[nodiscard]] bool hasOpenSessionInWorld(const QString& path);
 
     // Destroy sessions before their services, and logging last.
@@ -153,6 +154,7 @@ class AppController final : public QObject {
     bool workspace_open_{false};
     QString last_shizuku_permission_;
     bool permission_state_initialized_{false};
+    QString pending_world_open_path_;
     SessionController sessions_;
     QString world_task_title_;
     QString world_task_detail_;

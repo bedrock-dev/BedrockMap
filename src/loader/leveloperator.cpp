@@ -310,6 +310,18 @@ bool LevelOperator::isCompleteWorld(const QString& path) {
     return loadLevelDat(path, dat);
 }
 
+bool LevelOperator::isWriteDenied(const QString& path) {
+    const auto env = io::makeWorldEnv(path);
+    if (!env) return false;
+    leveldb::FileLock* lock = nullptr;
+    const auto status = env->LockFile(path.toStdString() + "/db/LOCK", &lock);
+    if (status.ok()) {
+        static_cast<void>(env->UnlockFile(lock));
+        return false;
+    }
+    return env->writeAccessDenied();
+}
+
 bool LevelOperator::loadLevelDat(const QString& path, bl::level_dat& dat) {
     const QDir directory(path);
     const QUrl levelDat = fileUrl(directory.filePath(QStringLiteral("level.dat")));

@@ -28,6 +28,12 @@ class LevelOperator {
     /// Does not open LevelDB or traverse the world's files.
     [[nodiscard]] static bool isCompleteWorld(const QString& path);
 
+    /// Takes and releases the world's LevelDB lock through the Env LevelDB will
+    /// use, and reports whether that failed because write access is denied.
+    /// Other failures (missing access, lock held) return false so the normal
+    /// open reports them. May block; call it from a worker thread.
+    [[nodiscard]] static bool isWriteDenied(const QString& path);
+
     /// Validates a world directory and parses level.dat through the VFS.
     [[nodiscard]] static bool loadLevelDat(const QString& path, bl::level_dat& dat);
 

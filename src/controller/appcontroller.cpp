@@ -271,6 +271,28 @@ void AppController::openWorldFolder(const QUrl& url) {
 
 void AppController::openWorld(const QString& path, const QString& title) {
     if (!checkWorldFileOperationIdle()) return;
+    const QString target = io::DocumentIo::canonicalLocalPath(path);
+    if (target.isEmpty()) {
+        openWorldSession(path, title);
+        return;
+    }
+    // Check write access before a workspace exists, so a read-only world goes
+    // straight to the copy prompt instead of showing a progress bar or
+    // switching to another open world first. Privileged access may block.
+    pending_world_open_path_ = target;
+    QtConcurrent::run([target] { return LevelOperator::isWriteDenied(target); }).then(this, [this, target, title](bool denied) {
+        if (pending_world_open_path_ != target) return;
+        pending_world_open_path_.clear();
+        if (!checkWorldFileOperationIdle()) return;
+        if (denied)
+            emit worldCopyRequested(QUrl::fromLocalFile(target));
+        else
+            openWorldSession(target, title);
+    });
+}
+
+void AppController::openWorldSession(const QString& path, const QString& title) {
+    if (!checkWorldFileOperationIdle()) return;
     if (auto* session = sessions_.openWorld(path, title)) {
         if (auto* world = qobject_cast<WorldSession*>(session)) world->ensureTerrainData();
         setWorkspaceOpen(true);
