@@ -30,6 +30,7 @@ Item {
                                              || Window.activeFocusItem instanceof TextEdit
     readonly property bool viewShortcutsEnabled: root.visible && root.sectionsEnabled && !root.textInputFocused
     readonly property var camera: viewport.camera
+    readonly property bool sideBySide: width > height
 
     function shortcutEnabled(command, requiresSelection) {
         if (!viewShortcutsEnabled)
@@ -250,20 +251,21 @@ Item {
         color: Theme.surface
     }
 
-    SplitView {
-        id: previewSplitView
+    GridLayout {
         anchors.fill: parent
-        orientation: Qt.Vertical
-
-        handle: AppSplitHandle {
-            orientation: previewSplitView.orientation
-            visible: root.controlsVisible
-        }
+        columns: root.sideBySide && root.controlsVisible ? 2 : 1
+        rows: root.sideBySide ? 1 : (root.controlsVisible ? 2 : 1)
+        columnSpacing: 0
+        rowSpacing: 0
 
         Item {
-            SplitView.fillWidth: true
-            SplitView.fillHeight: true
-            SplitView.minimumHeight: Math.min(Theme.ui(160), root.height * 0.5)
+            Layout.row: 0
+            Layout.column: root.sideBySide && root.controlsVisible ? 1 : 0
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumWidth: root.sideBySide ? 0 : Theme.ui(220)
+            Layout.minimumHeight: Math.min(Theme.ui(160), root.height * 0.5)
+            Layout.preferredHeight: root.sideBySide ? -1 : root.height * 0.56
 
             VoxelView {
                 id: viewport
@@ -285,7 +287,9 @@ Item {
                     id: controlsToggle
                     objectName: "voxelControlsToggle"
                     anchors.centerIn: parent
-                    iconName: root.controlsVisible ? "caret_down" : "caret_up"
+                    iconName: root.controlsVisible ? (root.sideBySide ? "caret_left" : "caret_down") : (root.sideBySide
+                                                                                                        ? "caret_left" :
+                                                                                                          "caret_up")
                     label: root.controlsVisible ? qsTr("Hide controls panel") : qsTr("Show controls panel")
                     onClicked: root.controlsVisible = !root.controlsVisible
                 }
@@ -296,9 +300,16 @@ Item {
             id: controlsPanel
             objectName: "voxelControlsPanel"
             visible: root.controlsVisible
-            SplitView.fillWidth: true
-            SplitView.minimumHeight: Math.min(Theme.ui(120), root.height * 0.35)
-            SplitView.preferredHeight: Math.min(root.height * 0.45, contentHeight)
+            Layout.row: root.sideBySide ? 0 : 1
+            Layout.column: 0
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumWidth: root.sideBySide ? Theme.ui(240) : 0
+            Layout.maximumWidth: root.sideBySide ? Theme.ui(380) : Number.POSITIVE_INFINITY
+            Layout.minimumHeight: root.sideBySide ? 0 : Math.min(Theme.ui(120), root.height * 0.35)
+            Layout.preferredWidth: root.sideBySide ? Math.max(Theme.ui(240), Math.min(Theme.ui(380), root.width * 0.36)) :
+                                                     -1
+            Layout.preferredHeight: root.sideBySide ? -1 : Math.min(root.height * 0.44, contentHeight)
             contentWidth: width
             contentHeight: sections.implicitHeight + Theme.gapMedium * 2
             flickableDirection: Flickable.VerticalFlick
