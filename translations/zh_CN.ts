@@ -378,10 +378,6 @@
         <translation>世界尚未打开。</translation>
     </message>
     <message>
-        <source>Could not read the structure NBT: %1</source>
-        <translation>无法读取结构 NBT：%1</translation>
-    </message>
-    <message>
         <source>Invalid or unsupported mcstructure file.</source>
         <translation>无效或不支持的 mcstructure 文件。</translation>
     </message>

@@ -378,10 +378,6 @@
         <translation>The world is not open.</translation>
     </message>
     <message>
-        <source>Could not read the structure NBT: %1</source>
-        <translation>Could not read the structure NBT: %1</translation>
-    </message>
-    <message>
         <source>Invalid or unsupported mcstructure file.</source>
         <translation>Invalid or unsupported mcstructure file.</translation>
     </message>

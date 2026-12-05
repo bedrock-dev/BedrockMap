@@ -28,7 +28,6 @@ using BlockVolumeRequest = std::variant<QUrl, QByteArray, std::shared_ptr<const 
 struct BlockVolume {
     std::shared_ptr<const VoxelSceneData> scene;
     std::shared_ptr<const bl::mcstructure> structure;
-    std::shared_ptr<const bl::nbt::compound_tag> root;
     int dimension{0};
 
     [[nodiscard]] bl::block_pos blockOrigin() const {
