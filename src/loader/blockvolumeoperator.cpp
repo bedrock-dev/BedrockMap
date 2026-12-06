@@ -90,8 +90,8 @@ namespace {
         if (chunks.empty()) return false;
 
         const auto air = makeAirBlock();
-        std::vector<bl::chunk_pos> edited;
-        edited.reserve(chunks.size());
+        std::vector<bl::raw_chunk> staged;
+        staged.reserve(chunks.size());
         for (const auto& [key, source] : chunks) {
             if (!source) continue;
 
@@ -113,12 +113,12 @@ namespace {
                 // Reserved for the chunk actor-removal API; do not alter entity data yet.
             }
 
-            loader.putRawChunk(source->serialize());
-            edited.emplace_back(key.first, key.second, dim);
+            staged.push_back(source->serialize());
         }
 
-        if (edited.empty()) return false;
-        loader.invalidateRegionTiles(edited);
+        if (staged.empty()) return false;
+        if (!loader.putRawChunks(staged)) return false;
+        loader.invalidateRegionTiles(chunkRegion, dim);
         return true;
     }
 
@@ -197,13 +197,17 @@ std::string BlockVolumeOperator::exportWorldMcstructureData(AsyncLevelLoader& lo
 
 BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const bl::mcstructure& structure, const bl::block_pos& position,
                                                                           AsyncLevelLoader& loader, int dim, bool importEntities,
-                                                                          bool replaceNonAirBlocks) {
+                                                                          bool replaceNonAirBlocks,
+                                                                          const std::function<void(int)>& reportProgress) {
     BlockVolumeMutationResult result;
     result.dimension = dim;
     const auto fail = [&result](const QString& message) {
         result.success = false;
         result.error = message;
         return result;
+    };
+    const auto report = [&reportProgress](int progress) {
+        if (reportProgress) reportProgress(progress);
     };
     const bl::block_pos size = structure.size();
     if (size.x <= 0 || size.y <= 0 || size.z <= 0) {
@@ -212,6 +216,9 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
 
     const auto firstChunk = bl::block_pos{position.x, 0, position.z}.to_chunk_pos();
     const auto lastChunk = bl::block_pos{position.x + size.x - 1, 0, position.z + size.z - 1}.to_chunk_pos();
+    const int chunkColumns = lastChunk.x - firstChunk.x + 1;
+    const int chunkRows = lastChunk.z - firstChunk.z + 1;
+    const int totalChunks = chunkColumns * chunkRows;
     const auto placedBounds = bl::block_box::from_min_and_size(position, size.x, size.y, size.z);
     result.region = regionForBounds(placedBounds);
     if (result.region.isEmpty()) {
@@ -219,18 +226,15 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
     }
     const bl::block_pos delta = position - structure.origin();
     const auto air = makeAirBlock();
+    report(0);
 
     std::map<bl::chunk_pos, std::unique_ptr<bl::chunk>> targets;
+    int completedChunks = 0;
     for (int cx = firstChunk.x; cx <= lastChunk.x; ++cx) {
         for (int cz = firstChunk.z; cz <= lastChunk.z; ++cz) {
             const bl::chunk_pos cp(cx, cz, dim);
             auto raw = loader.getRawChunk(cp);
             if (!raw.has_value()) {
-                if (!loader.isChunkAbsent(cp)) {
-                    LOG_F(WARNING, "BlockVolumeOperator: chunk (%d, %d) could not be read, aborting import", cx, cz);
-                    return fail(
-                        QCoreApplication::translate("BlockVolumeOperator", "Target chunk (%1, %2) could not be read.").arg(cx).arg(cz));
-                }
                 raw = loader.makeVoidRawChunk(cp);
                 LOG_F(INFO, "BlockVolumeOperator: creating void chunk (%d, %d) for import", cx, cz);
             }
@@ -241,12 +245,15 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
                     QCoreApplication::translate("BlockVolumeOperator", "Target chunk (%1, %2) could not be parsed.").arg(cx).arg(cz));
             }
             targets.emplace(cp, std::move(target));
+            ++completedChunks;
+            report(completedChunks * 25 / totalChunks);
         }
     }
 
     std::set<std::tuple<int, int, int>> acceptedColumns;
     std::set<std::tuple<int, int, int>> importedBlockEntityPositions;
     std::vector<bl::chunk_pos> edited;
+    completedChunks = 0;
     for (auto& [cp, target] : targets) {
         const int baseX = cp.x * 16;
         const int baseZ = cp.z * 16;
@@ -313,6 +320,8 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
             }
         }
 
+        ++completedChunks;
+        report(25 + completedChunks * 70 / totalChunks);
         if (!changed) continue;
 
         edited.push_back(cp);
@@ -337,8 +346,9 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
     if (!loader.putRawChunks(staged)) {
         return fail(QCoreApplication::translate("BlockVolumeOperator", "Could not update the in-memory chunk cache."));
     }
+    report(100);
 
-    loader.invalidateRegionTiles(edited);
+    loader.invalidateRegionTiles(result.region, dim);
     LOG_F(INFO, "BlockVolumeOperator: imported mcstructure (%d x %d x %d) at (%d, %d, %d) into %llu chunks", size.x, size.y, size.z,
           position.x, position.y, position.z, static_cast<unsigned long long>(edited.size()));
     result.success = true;

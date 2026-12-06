@@ -221,6 +221,7 @@ bool BlockVolumeController::beginImport(BlockVolumeRequest request) {
     if (!blockVolumeEditingEnabled() || busy() || !volume_) return false;
     clearImport();
     error_.clear();
+    setLoadProgress(0);
     auto* source = source_.get();
     run(
         Operation::ImportLoading,
@@ -324,13 +325,15 @@ bool BlockVolumeController::commitImport(const QVector3D& minimum, const QVector
                             .arg(options.includeEntities)
                             .arg(options.replaceNonAirBlocks));
     auto* source = source_.get();
+    const auto reportProgress = progressReporter();
     const auto finish = [this](const BlockVolumeMutationResult& result) {
         applyMutation(result, tr("Could not import the structure."), true);
     };
+    setLoadProgress(0);
     run(
         Operation::Importing,
-        [source, target = volume_, import = import_volume_, bounds, options, finish]() -> std::function<void()> {
-            return [finish, result = source->commitImport(*target, *import, bounds, options)] { finish(result); };
+        [source, target = volume_, import = import_volume_, bounds, options, finish, reportProgress]() -> std::function<void()> {
+            return [finish, result = source->commitImport(*target, *import, bounds, options, reportProgress)] { finish(result); };
         },
         [finish](const QString&) { finish({}); });
     return true;

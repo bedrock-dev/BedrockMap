@@ -377,4 +377,13 @@ Item {
             }
         }
     }
+
+    AppBusyOverlay {
+        anchors.fill: parent
+        z: 20
+        active: !!root.controller && root.controller.importing
+        text: qsTr("Importing the structure. Please wait…")
+        progress: root.controller ? root.controller.loadProgress : -1
+        detail: qsTr("%1% · Do not perform other operations.").arg(Math.max(0, Math.round(progress)))
+    }
 }

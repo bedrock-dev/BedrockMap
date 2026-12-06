@@ -6,6 +6,9 @@ Rectangle {
     property bool active: false
     property string text
     property string detail
+    /// 0-100 for determinate work; negative keeps the indeterminate animation.
+    property real progress: -1
+    readonly property bool determinate: progress >= 0
 
     visible: active
     color: Theme.overlay
@@ -49,7 +52,15 @@ Rectangle {
                 color: Theme.surfaceAlt
                 clip: true
                 Rectangle {
+                    visible: root.determinate
+                    width: parent.width * Math.max(0, Math.min(1, root.progress / 100))
+                    height: parent.height
+                    radius: height / 2
+                    color: Theme.accent
+                }
+                Rectangle {
                     id: progressFill
+                    visible: !root.determinate
                     width: parent.width * 0.28
                     height: parent.height
                     radius: height / 2
@@ -71,6 +82,7 @@ Rectangle {
             }
             Text {
                 width: parent.width
+                visible: !root.determinate
                 text: qsTr("Please wait…")
                 color: Theme.muted
                 font.pixelSize: Theme.fontSmall

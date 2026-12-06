@@ -3,6 +3,7 @@
 
 #include <QRegion>
 #include <QString>
+#include <functional>
 #include <string>
 
 #include "bedrock_key.h"
@@ -29,7 +30,8 @@ class BlockVolumeOperator {
     /// Import an mcstructure at a world position. Air in the structure replaces world blocks.
     static BlockVolumeMutationResult importMcstructureIntoWorld(const bl::mcstructure& structure, const bl::block_pos& position,
                                                                 AsyncLevelLoader& loader, int dim, bool importEntities,
-                                                                bool replaceNonAirBlocks);
+                                                                bool replaceNonAirBlocks,
+                                                                const std::function<void(int)>& reportProgress = {});
 
     /// Clear blocks inside a world-space box. Entity removal is reserved for a future chunk API.
     static bool deleteWorldBlocks(AsyncLevelLoader& loader, int dim, const bl::block_box& blockBounds, bool deleteEntities = false);

@@ -79,7 +79,8 @@ std::string WorldVolumeSource::exportStructure(const BlockVolume& volume, const 
 }
 
 BlockVolumeMutationResult WorldVolumeSource::commitImport(const BlockVolume& target, const BlockVolume& import,
-                                                          const bl::block_box& localBounds, const StructureImportOptions& options) {
+                                                          const bl::block_box& localBounds, const StructureImportOptions& options,
+                                                          const std::function<void(int)>& reportProgress) {
     BlockVolumeMutationResult result;
     if (!loader_ || !loader_->isOpen() || !target.scene || !import.structure || !localBounds.is_valid()) {
         result.error = QCoreApplication::translate("WorldVolumeSource", "The target world or import structure is invalid.");
@@ -92,7 +93,7 @@ BlockVolumeMutationResult WorldVolumeSource::commitImport(const BlockVolume& tar
     }
     const auto worldPosition = target.blockOrigin() + localBounds.min_pos;
     return BlockVolumeOperator::importMcstructureIntoWorld(*import.structure, worldPosition, *loader_, target.dimension,
-                                                           options.includeEntities, options.replaceNonAirBlocks);
+                                                           options.includeEntities, options.replaceNonAirBlocks, reportProgress);
 }
 
 BlockVolumeMutationResult WorldVolumeSource::deleteBlocks(const BlockVolume& volume, const bl::block_box& localBounds,

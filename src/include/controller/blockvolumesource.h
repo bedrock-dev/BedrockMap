@@ -71,7 +71,7 @@ class BlockVolumeSource {
     [[nodiscard]] virtual std::string exportStructure(const BlockVolume& volume, const bl::block_box& localBounds,
                                                       const StructureExportOptions& options) const = 0;
     [[nodiscard]] virtual BlockVolumeMutationResult commitImport(const BlockVolume&, const BlockVolume&, const bl::block_box&,
-                                                                 const StructureImportOptions&) {
+                                                                 const StructureImportOptions&, const std::function<void(int)>&) {
         return {};
     }
     [[nodiscard]] virtual BlockVolumeMutationResult deleteBlocks(const BlockVolume&, const bl::block_box&, bool) { return {}; }
