@@ -33,7 +33,13 @@ void ChunkCoordsService::close() {
     index_.clear();
 }
 
-void ChunkCoordsService::update(const bl::chunk_pos& pos, bool present) {
-    index_.updateChunk(pos, present);
-    if (!present && overviewEnabled()) index_.updateOverview(pos, 0);
+void ChunkCoordsService::updateChunks(std::span<const std::pair<bl::chunk_pos, bool>> updates) {
+    index_.updateChunks(updates);
+    if (!overviewEnabled()) return;
+    std::vector<bl::chunk_pos> deleted;
+    deleted.reserve(updates.size());
+    for (const auto& [pos, present] : updates) {
+        if (!present) deleted.push_back(pos);
+    }
+    index_.updateOverviews(deleted, 0);
 }

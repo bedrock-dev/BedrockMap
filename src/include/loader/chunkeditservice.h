@@ -2,6 +2,7 @@
 #define BEDROCKMAP_CHUNKEDITSERVICE_H
 
 #include <atomic>
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <unordered_map>
@@ -12,6 +13,11 @@
 #include "loader/chunkstorage.h"
 
 class RegionCacheManager;
+
+struct ChunkEditResult {
+    bool success{true};
+    std::size_t changed{0};
+};
 
 /// Owns mutable chunk operations for one open level.
 ///
@@ -25,12 +31,11 @@ class ChunkEditService {
     bl::chunk* getChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy);
     std::optional<bl::raw_chunk> getRawChunk(const bl::chunk_pos& pos);
 
-    bool deleteChunk(const bl::chunk_pos& pos);
-    bool putRawChunk(const bl::raw_chunk& raw);
-    bool putRawChunks(std::span<const bl::raw_chunk> chunks);
+    ChunkEditResult deleteChunks(std::span<const bl::chunk_pos> chunks);
+    ChunkEditResult putRawChunks(std::span<const bl::raw_chunk> chunks);
     [[nodiscard]] bl::raw_chunk makeVoidRawChunk(const bl::chunk_pos& pos) const;
-    bool createVoid(const bl::chunk_pos& pos);
-    bool setRawChunkBiome(const bl::chunk_pos& pos, bl::biome biome);
+    ChunkEditResult createVoidChunks(std::span<const bl::chunk_pos> chunks);
+    ChunkEditResult setChunkBiomes(std::span<const bl::chunk_pos> chunks, bl::biome biome);
 
     void clearChunkCache(const bl::chunk_pos& pos);
 
@@ -41,7 +46,7 @@ class ChunkEditService {
 
    private:
     bool canEdit() const;
-    void markChanged(const bl::chunk_pos& pos, bool present);
+    void markChanged(std::span<const std::pair<bl::chunk_pos, bool>> updates);
 
     ChunkStorage& storage_;
     RegionCacheManager& cache_manager_;

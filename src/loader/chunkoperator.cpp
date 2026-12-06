@@ -55,39 +55,40 @@ bool ChunkOperator::exportRegion(const QRegion& chunkRegion, const QUrl& url, As
 
 bool ChunkOperator::importRegion(const ExportedRegion& region, AsyncLevelLoader& loader, bool invalidate_tiles) {
     std::vector<bl::chunk_pos> edited;
+    std::vector<bl::raw_chunk> staged;
     edited.reserve(region.chunks().size());
-    bool success = true;
+    staged.reserve(region.chunks().size());
     for (const auto& chunk : region.chunks()) {
-        success = loader.putRawChunk(chunk) && success;
+        staged.push_back(chunk);
         edited.push_back(chunk.pos());
     }
+    const bool success = loader.putRawChunks(staged);
     if (invalidate_tiles) loader.invalidateRegionTiles(edited);
     LOG_F(INFO, "ChunkOperator: imported %d chunks", static_cast<int>(region.chunkCount()));
     return success;
 }
 
 bool ChunkOperator::deleteRegion(const QRegion& chunkRegion, AsyncLevelLoader& loader, int dim, bool invalidate_tiles) {
-    bool success = true;
-    forEachChunkInRegion(chunkRegion, dim, [&](const bl::chunk_pos& cp) { success = loader.deleteChunk(cp) && success; });
+    std::vector<bl::chunk_pos> chunks;
+    forEachChunkInRegion(chunkRegion, dim, [&](const bl::chunk_pos& cp) { chunks.push_back(cp); });
+    const bool success = loader.deleteChunks(chunks);
     if (invalidate_tiles) loader.invalidateRegionTiles(chunkRegion, dim);
     return success;
 }
 
 bool ChunkOperator::deleteOutsideRegion(const QRegion& keepRegion, AsyncLevelLoader& loader, int dim,
                                         std::vector<bl::chunk_pos>* affected_regions, bool invalidate_tiles) {
-    bool success = true;
     std::set<bl::chunk_pos> affected;
     const auto chunks = loader.chunkCoords().chunksInDimension(dim);
+    std::vector<bl::chunk_pos> deletions;
+    deletions.reserve(chunks.size());
     for (const auto& cp : chunks) {
         if (keepRegion.contains(QPoint(cp.x, cp.z))) continue;
-        if (!loader.deleteChunk(cp, false)) {
-            success = false;
-            continue;
-        }
+        deletions.push_back(cp);
         const auto region = constant::c2r(cp);
         affected.insert(region);
     }
-    if (!affected.empty()) loader.notifyDirtyChanged();
+    const bool success = loader.deleteChunks(deletions);
     const std::vector<region_pos> affected_ids(affected.begin(), affected.end());
     if (affected_regions) *affected_regions = affected_ids;
     if (invalidate_tiles) loader.invalidateTilesForRegions(affected_ids);
@@ -96,15 +97,17 @@ bool ChunkOperator::deleteOutsideRegion(const QRegion& keepRegion, AsyncLevelLoa
 
 bool ChunkOperator::createVoid(const QRegion& chunkRegion, AsyncLevelLoader& loader, int dim, bool invalidate_tiles) {
     LOG_F(INFO, "Create void!");
-    bool success = true;
-    forEachChunkInRegion(chunkRegion, dim, [&](const bl::chunk_pos& cp) { success = loader.createVoid(cp) && success; });
+    std::vector<bl::chunk_pos> chunks;
+    forEachChunkInRegion(chunkRegion, dim, [&](const bl::chunk_pos& cp) { chunks.push_back(cp); });
+    const bool success = loader.createVoidChunks(chunks);
     if (invalidate_tiles) loader.invalidateRegionTiles(chunkRegion, dim);
     return success;
 }
 
 bool ChunkOperator::setRegionBiome(const QRegion& chunkRegion, AsyncLevelLoader& loader, bl::biome biome, int dim, bool invalidate_tiles) {
-    bool success = true;
-    forEachChunkInRegion(chunkRegion, dim, [&](const bl::chunk_pos& cp) { success = loader.setRawChunkBiome(cp, biome) && success; });
+    std::vector<bl::chunk_pos> chunks;
+    forEachChunkInRegion(chunkRegion, dim, [&](const bl::chunk_pos& cp) { chunks.push_back(cp); });
+    const bool success = loader.setChunkBiomes(chunks, biome);
     if (invalidate_tiles) loader.invalidateRegionTiles(chunkRegion, dim);
     return success;
 }

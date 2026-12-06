@@ -14,6 +14,7 @@
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -201,7 +202,8 @@ class ChunkCoordsIndex {
     [[nodiscard]] QImage overviewImage(int dimension, const QRect& chunks, const QSize& pixels) const;
     [[nodiscard]] std::vector<bl::chunk_pos> terrainRegions(int dimension, const QRect& regions) const;
     void updateOverview(const bl::chunk_pos& pos, QRgb color, bool edited = true);
-    void updateOverview(const bl::raw_chunk& raw);
+    void updateOverviews(std::span<const bl::chunk_pos> positions, QRgb color, bool edited = true);
+    void updateOverviews(std::span<const bl::raw_chunk> chunks);
     [[nodiscard]] quint64 overviewRevision() const { return overview_revision_.load(std::memory_order_acquire); }
 
     /// Replay queued writes and enter interactive mode atomically.
@@ -223,20 +225,22 @@ class ChunkCoordsIndex {
     }
 
     bool removeUnlocked(const bl::chunk_pos& pos);
+    [[nodiscard]] static QRgb overviewColorForRaw(const bl::raw_chunk& raw);
 
    public:
     bool insert(int32_t x, int32_t z, int32_t dim) { return insert(bl::chunk_pos{x, z, dim}); }
 
     bool remove(const bl::chunk_pos& pos);
 
-    /// Mirror one chunk write into the index, called on the editing thread so a
-    /// caller that has performed an edit sees it reflected here immediately.
-    void updateChunk(const bl::chunk_pos& pos, bool present);
+    /// Mirror chunk writes into the index under one lock.
+    void updateChunks(std::span<const std::pair<bl::chunk_pos, bool>> updates);
 
     bool contains(const bl::chunk_pos& pos) const {
         auto lock = lockForInteractive();
         return containsUnlocked(pos);
     }
+
+    [[nodiscard]] std::vector<bl::chunk_pos> presentChunks(std::span<const bl::chunk_pos> chunks) const;
 
    private:
     bool containsUnlocked(const bl::chunk_pos& pos) const {

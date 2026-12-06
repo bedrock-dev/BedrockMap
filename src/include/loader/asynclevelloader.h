@@ -141,8 +141,9 @@ class AsyncLevelLoader : public QObject {
     enum class RegionState { Unloaded, Empty, Ready };
     RegionState regionState(const region_pos& rp, const ChunkRegion** region);
 
-    /// True when the indexed database has no uncommitted chunk at `pos`.
-    [[nodiscard]] bool isChunkAbsent(const bl::chunk_pos& pos) const;
+    /// Three-state chunk presence from the completed coordinate index.
+    enum class ChunkPresence { Unknown, Absent, Present };
+    [[nodiscard]] ChunkPresence chunkPresence(const bl::chunk_pos& pos) const;
 
     /// Return the slime chunk mask for a region.
     QImage bakedSlimeChunkImage(const region_pos& rp);
@@ -164,16 +165,13 @@ class AsyncLevelLoader : public QObject {
     // Return a raw chunk from cache or storage.
     std::optional<bl::raw_chunk> getRawChunk(const bl::chunk_pos& p);
 
-    bool deleteChunk(const bl::chunk_pos& p, bool notify_dirty = true);
-    /// Emit one aggregated dirty notification after a bulk mutation.
-    void notifyDirtyChanged();
-    bool putRawChunk(const bl::raw_chunk& raw);
+    bool deleteChunks(std::span<const bl::chunk_pos> chunks);
     bool putRawChunks(std::span<const bl::raw_chunk> chunks);
 
     [[nodiscard]] bl::raw_chunk makeVoidRawChunk(const bl::chunk_pos& p) const;
-    bool createVoid(const bl::chunk_pos& p);
+    bool createVoidChunks(std::span<const bl::chunk_pos> chunks);
 
-    bool setRawChunkBiome(const bl::chunk_pos& p, bl::biome biome);
+    bool setChunkBiomes(std::span<const bl::chunk_pos> chunks, bl::biome biome);
 
     /// Drop cached region tiles covering edited chunks.
     void invalidateRegionTiles(const std::vector<bl::chunk_pos>& chunks);
@@ -200,8 +198,8 @@ class AsyncLevelLoader : public QObject {
     ChunkRegion* tryGetRegion(const region_pos& p, bool& empty);
 
     /// True when the coordinate index holds no chunk at all in the 8x8-chunk render
-    /// region, so it cannot bake to anything but an empty tile. Same preconditions
-    /// as isChunkAbsent(), without its pending-edit guard: see the definition.
+    /// region, so it cannot bake to anything but an empty tile. Requires the same
+    /// completed index as chunkPresence().
     [[nodiscard]] bool isRegionAbsent(const region_pos& p) const;
 
     // Look up an already-cached region without scheduling a load; empty=true for known-empty.

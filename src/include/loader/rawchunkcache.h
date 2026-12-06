@@ -34,12 +34,22 @@ class RawChunkCache {
     // the database confirms the batch succeeded.
     void commit(bl::bedrock_level& level, leveldb::WriteBatch& batch);
 
-    void clear() { cache_.clear(); }
+    void clear();
 
     // Returns (empty_chunk_count, non_empty_chunk_count)
     std::pair<int, int> chunkCounts() const;
 
+   private:
+    static bool isNonEmpty(const CachedChunk& chunk);
+    void decrementCount(const CachedChunk& chunk);
+    void incrementCount(const CachedChunk& chunk);
+
+   public:
     std::unordered_map<bl::chunk_pos, CachedChunk> cache_;
+
+   private:
+    int empty_count_{0};
+    int non_empty_count_{0};
 };
 
 #endif  // BEDROCKMAP_RAWCHUNKCACHE_H

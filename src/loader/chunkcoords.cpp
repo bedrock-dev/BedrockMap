@@ -409,7 +409,7 @@ void ChunkCoordsIndex::updateOverview(const bl::chunk_pos& pos, QRgb color, bool
     if (edited) overview_revision_.fetch_add(1, std::memory_order_release);
 }
 
-void ChunkCoordsIndex::updateOverview(const bl::raw_chunk& raw) {
+QRgb ChunkCoordsIndex::overviewColorForRaw(const bl::raw_chunk& raw) {
     auto heights = raw.get_normal_key(bl::chunk_key::Data3D);
     int offset = bl::dimension_min_y(raw.pos().dim);
     if (heights.size() < 512) {
@@ -418,17 +418,34 @@ void ChunkCoordsIndex::updateOverview(const bl::raw_chunk& raw) {
         offset = 0;
     }
     if (heights.size() < 512 || raw.get_sub_chunks().empty()) {
-        updateOverview(raw.pos(), 0);
-        return;
+        return 0;
     }
     const int h = bl::binary::read_i16_le(heights.data() + (8 + 8 * 16) * 2);
-    if (h <= 0) {
-        updateOverview(raw.pos(), 0);
-        return;
-    }
+    if (h <= 0) return 0;
     const int y = h - 1 + offset;
     const int section = (y - ((y % 16 + 16) % 16)) / 16;
-    updateOverview(raw.pos(), overviewColor(chunkcoords_blocks::sampleBlock(raw.get_sub_chunk(static_cast<int8_t>(section)), y)));
+    return overviewColor(chunkcoords_blocks::sampleBlock(raw.get_sub_chunk(static_cast<int8_t>(section)), y));
+}
+
+void ChunkCoordsIndex::updateOverviews(std::span<const bl::chunk_pos> positions, QRgb color, bool edited) {
+    if (positions.empty()) return;
+    std::lock_guard<QMutex> lock(overview_mutex_);
+    for (const auto& pos : positions) {
+        if (edited && overview_scanning_) overview_writes_.emplace_back(pos, color);
+        setOverviewPixel(pos, color);
+    }
+    if (edited) overview_revision_.fetch_add(static_cast<quint64>(positions.size()), std::memory_order_release);
+}
+
+void ChunkCoordsIndex::updateOverviews(std::span<const bl::raw_chunk> chunks) {
+    if (chunks.empty()) return;
+    std::lock_guard<QMutex> lock(overview_mutex_);
+    for (const auto& raw : chunks) {
+        const QRgb color = overviewColorForRaw(raw);
+        if (overview_scanning_) overview_writes_.emplace_back(raw.pos(), color);
+        setOverviewPixel(raw.pos(), color);
+    }
+    overview_revision_.fetch_add(static_cast<quint64>(chunks.size()), std::memory_order_release);
 }
 
 QImage ChunkCoordsIndex::overviewImage(int dimension, const QRect& chunks, const QSize& pixels) const {
@@ -496,18 +513,31 @@ bool ChunkCoordsIndex::removeUnlocked(const bl::chunk_pos& pos) {
     return true;
 }
 
-void ChunkCoordsIndex::updateChunk(const bl::chunk_pos& pos, bool present) {
+void ChunkCoordsIndex::updateChunks(std::span<const std::pair<bl::chunk_pos, bool>> updates) {
+    if (updates.empty()) return;
     // Check the scan phase and queue updates under the same lock as finishScan().
     std::lock_guard<QMutex> lock(mutex_);
     if (!interactive_.load(std::memory_order_acquire)) {
-        queued_writes_.emplace_back(pos, present);
+        queued_writes_.insert(queued_writes_.end(), updates.begin(), updates.end());
         return;
     }
-    if (present) {
-        insertUnlocked(pos);
-    } else {
-        removeUnlocked(pos);
+    for (const auto& [pos, present] : updates) {
+        if (present) {
+            insertUnlocked(pos);
+        } else {
+            removeUnlocked(pos);
+        }
     }
+}
+
+std::vector<bl::chunk_pos> ChunkCoordsIndex::presentChunks(std::span<const bl::chunk_pos> chunks) const {
+    auto lock = lockForInteractive();
+    std::vector<bl::chunk_pos> present;
+    present.reserve(chunks.size());
+    for (const auto& pos : chunks) {
+        if (containsUnlocked(pos)) present.push_back(pos);
+    }
+    return present;
 }
 
 void ChunkCoordsIndex::finishScan() {

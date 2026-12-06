@@ -642,7 +642,7 @@ bool ChunkEditorController::saveToCache() {
         raw->set_entities(actors);
     }
 
-    if (!loader_->putRawChunk(*raw)) {
+    if (!loader_->putRawChunks(std::span(&*raw, 1))) {
         error_message_ = tr("The chunk could not be written to the world.");
         emit statusChanged();
         return false;

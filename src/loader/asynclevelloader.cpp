@@ -134,24 +134,16 @@ bl::chunk* AsyncLevelLoader::getChunk(const bl::chunk_pos& p, bl::chunk_load_pol
 
 std::optional<bl::raw_chunk> AsyncLevelLoader::getRawChunk(const bl::chunk_pos& p) { return edit_service_.getRawChunk(p); }
 
-bool AsyncLevelLoader::deleteChunk(const bl::chunk_pos& p, bool notify_dirty) {
-    if (!edit_service_.deleteChunk(p)) return false;
-    if (notify_dirty) emit dirtyChanged();
-    return true;
-}
-
-void AsyncLevelLoader::notifyDirtyChanged() { emit dirtyChanged(); }
-
-bool AsyncLevelLoader::putRawChunk(const bl::raw_chunk& raw) {
-    if (!edit_service_.putRawChunk(raw)) return false;
-    emit dirtyChanged();
-    return true;
+bool AsyncLevelLoader::deleteChunks(std::span<const bl::chunk_pos> chunks) {
+    const ChunkEditResult result = edit_service_.deleteChunks(chunks);
+    if (result.changed > 0) emit dirtyChanged();
+    return result.success;
 }
 
 bool AsyncLevelLoader::putRawChunks(std::span<const bl::raw_chunk> chunks) {
-    if (!edit_service_.putRawChunks(chunks)) return false;
-    emit dirtyChanged();
-    return true;
+    const ChunkEditResult result = edit_service_.putRawChunks(chunks);
+    if (result.changed > 0) emit dirtyChanged();
+    return result.success;
 }
 
 bl::raw_chunk AsyncLevelLoader::makeVoidRawChunk(const bl::chunk_pos& p) const { return edit_service_.makeVoidRawChunk(p); }
@@ -187,16 +179,16 @@ std::shared_ptr<const ChunkRegion> AsyncLevelLoader::regionLease(const region_po
     return cache_manager_.findRegionLease(pos, empty);
 }
 
-bool AsyncLevelLoader::createVoid(const bl::chunk_pos& p) {
-    if (!edit_service_.createVoid(p)) return false;
-    emit dirtyChanged();
-    return true;
+bool AsyncLevelLoader::createVoidChunks(std::span<const bl::chunk_pos> chunks) {
+    const ChunkEditResult result = edit_service_.createVoidChunks(chunks);
+    if (result.changed > 0) emit dirtyChanged();
+    return result.success;
 }
 
-bool AsyncLevelLoader::setRawChunkBiome(const bl::chunk_pos& p, bl::biome biome) {
-    if (!edit_service_.setRawChunkBiome(p, biome)) return false;
-    emit dirtyChanged();
-    return true;
+bool AsyncLevelLoader::setChunkBiomes(std::span<const bl::chunk_pos> chunks, bl::biome biome) {
+    const ChunkEditResult result = edit_service_.setChunkBiomes(chunks, biome);
+    if (result.changed > 0) emit dirtyChanged();
+    return result.success;
 }
 
 void AsyncLevelLoader::invalidateRegionTiles(const std::vector<bl::chunk_pos>& chunks) {
@@ -223,15 +215,15 @@ void AsyncLevelLoader::invalidateTilesForRegions(const std::vector<region_pos>& 
 }
 
 void AsyncLevelLoader::invalidateRegionTiles(const QRegion& chunkRegion, int dim) {
-    std::vector<bl::chunk_pos> chunks;
+    std::set<region_pos> regions;
     for (const auto& rect : chunkRegion) {
-        for (int x = rect.x(); x <= rect.x() + rect.width() - 1; ++x) {
-            for (int z = rect.y(); z <= rect.y() + rect.height() - 1; ++z) {
-                chunks.emplace_back(x, z, dim);
-            }
+        const auto minimum = constant::c2r({rect.left(), rect.top(), dim});
+        const auto maximum = constant::c2r({rect.right(), rect.bottom(), dim});
+        for (int x = minimum.x; x <= maximum.x; x += constant::RW) {
+            for (int z = minimum.z; z <= maximum.z; z += constant::RW) regions.emplace(x, z, dim);
         }
     }
-    invalidateRegionTiles(chunks);
+    invalidateTilesForRegions({regions.begin(), regions.end()});
 }
 
 void AsyncLevelLoader::clearChunkCache(const bl::chunk_pos& p) { edit_service_.clearChunkCache(p); }
@@ -342,12 +334,10 @@ AsyncLevelLoader::RegionState AsyncLevelLoader::regionState(const region_pos& rp
     return RegionState::Ready;
 }
 
-bool AsyncLevelLoader::isChunkAbsent(const bl::chunk_pos& pos) const {
+AsyncLevelLoader::ChunkPresence AsyncLevelLoader::chunkPresence(const bl::chunk_pos& pos) const {
     // Only the completed scan makes the index safe for worker reads.
-    if (!chunk_coords_service_.ready()) return false;
-    // Pending edits are not in the index yet.
-    if (storage_.hasPendingEdit(pos)) return false;
-    return !chunk_coords_service_.index().contains(pos);
+    if (!chunk_coords_service_.ready()) return ChunkPresence::Unknown;
+    return chunk_coords_service_.index().contains(pos) ? ChunkPresence::Present : ChunkPresence::Absent;
 }
 
 bool AsyncLevelLoader::isRegionAbsent(const region_pos& p) const {

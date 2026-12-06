@@ -26,14 +26,14 @@ std::optional<bl::raw_chunk> ChunkStorage::getRawChunk(const bl::chunk_pos& pos)
     return std::nullopt;
 }
 
-void ChunkStorage::putMissing(const bl::chunk_pos& pos) {
+void ChunkStorage::putMissingChunks(std::span<const bl::chunk_pos> chunks) {
     std::lock_guard<std::mutex> lock(mutex_);
-    cache_.putMissing(pos);
+    for (const auto& pos : chunks) cache_.putMissing(pos);
 }
 
-void ChunkStorage::putRawChunk(const bl::raw_chunk& raw) {
+void ChunkStorage::putRawChunks(std::span<const bl::raw_chunk> chunks) {
     std::lock_guard<std::mutex> lock(mutex_);
-    cache_.putChunk(raw.pos(), raw);
+    for (const auto& raw : chunks) cache_.putChunk(raw.pos(), raw);
 }
 
 CommitResult ChunkStorage::commit(const std::unordered_map<std::string, std::string>& globalModifies,

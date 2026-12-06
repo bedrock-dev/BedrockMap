@@ -3,19 +3,35 @@
 #include "chunk.h"
 #include "loguru/loguru.hpp"
 
-std::pair<int, int> RawChunkCache::chunkCounts() const {
-    int empty = 0, nonEmpty = 0;
-    for (const auto& kv : cache_) {
-        if (!kv.second.shouldDelete && kv.second.chunk && !kv.second.chunk->get_sub_chunks().empty()) {
-            nonEmpty++;
-        } else {
-            empty++;
-        }
-    }
-    return {empty, nonEmpty};
+std::pair<int, int> RawChunkCache::chunkCounts() const { return {empty_count_, non_empty_count_}; }
+
+bool RawChunkCache::isNonEmpty(const CachedChunk& chunk) {
+    return !chunk.shouldDelete && chunk.chunk && !chunk.chunk->get_sub_chunks().empty();
 }
 
-void RawChunkCache::putChunk(const bl::chunk_pos& pos, const bl::raw_chunk& chunk) { cache_.insert_or_assign(pos, CachedChunk{chunk}); }
+void RawChunkCache::decrementCount(const CachedChunk& chunk) {
+    if (isNonEmpty(chunk)) {
+        --non_empty_count_;
+    } else {
+        --empty_count_;
+    }
+}
+
+void RawChunkCache::incrementCount(const CachedChunk& chunk) {
+    if (isNonEmpty(chunk)) {
+        ++non_empty_count_;
+    } else {
+        ++empty_count_;
+    }
+}
+
+void RawChunkCache::putChunk(const bl::chunk_pos& pos, const bl::raw_chunk& chunk) {
+    auto it = cache_.find(pos);
+    if (it != cache_.end()) decrementCount(it->second);
+    const CachedChunk entry{chunk};
+    cache_.insert_or_assign(pos, entry);
+    incrementCount(entry);
+}
 
 bl::chunk* RawChunkCache::getChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy) const {
     auto it = cache_.find(pos);
@@ -38,11 +54,20 @@ bool RawChunkCache::hasChunk(const bl::chunk_pos& pos) const { return cache_.fin
 void RawChunkCache::putMissing(const bl::chunk_pos& pos) {
     auto it = cache_.find(pos);
     if (it != cache_.end()) {
+        decrementCount(it->second);
         it->second.shouldDelete = true;
         it->second.chunk.reset();
+        incrementCount(it->second);
     } else {
-        cache_.emplace(pos, CachedChunk{std::nullopt, true});
+        const auto [inserted, _] = cache_.emplace(pos, CachedChunk{std::nullopt, true});
+        incrementCount(inserted->second);
     }
+}
+
+void RawChunkCache::clear() {
+    cache_.clear();
+    empty_count_ = 0;
+    non_empty_count_ = 0;
 }
 
 void RawChunkCache::commit(bl::bedrock_level& level, leveldb::WriteBatch& batch) {

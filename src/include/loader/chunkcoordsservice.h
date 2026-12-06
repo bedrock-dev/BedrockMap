@@ -6,6 +6,8 @@
 #include <atomic>
 #include <functional>
 #include <optional>
+#include <span>
+#include <utility>
 
 #include "loader/chunkcoords.h"
 
@@ -26,13 +28,10 @@ class ChunkCoordsService : public QObject {
 
     bool ready() const { return ready_.load(std::memory_order_acquire); }
 
-    /// Mirror one chunk write into the index. Called on the thread performing the
-    /// edit, before the edit is reported as complete, so the index never trails
-    /// the storage cache. Writes made during the initial scan are replayed when
-    /// it finishes.
-    void update(const bl::chunk_pos& pos, bool present);
-    void updateOverview(const bl::raw_chunk& raw) {
-        if (overviewEnabled()) index_.updateOverview(raw);
+    /// Mirror a batch of chunk writes into the index before reporting completion.
+    void updateChunks(std::span<const std::pair<bl::chunk_pos, bool>> updates);
+    void updateOverviews(std::span<const bl::raw_chunk> chunks) {
+        if (overviewEnabled()) index_.updateOverviews(chunks);
     }
     bool overviewEnabled() const { return overview_enabled_.load(std::memory_order_acquire); }
 
