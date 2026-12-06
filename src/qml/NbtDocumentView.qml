@@ -218,7 +218,7 @@ Item {
                     Layout.preferredWidth: root.itemListWidth
                     Layout.fillHeight: true
                     radius: root.embedded ? Theme.radiusMedium : Theme.radiusLarge
-                    color: root.embedded ? Theme.surfaceAlt : Theme.surface
+                    color: Theme.surface
                     border.width: root.embedded ? 0 : Theme.borderWidth
                     ColumnLayout {
                         anchors.fill: parent
@@ -247,6 +247,7 @@ Item {
                         ListView {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
+                            Layout.rightMargin: -Theme.gapMedium
                             clip: true
                             model: recordFilter
                             boundsBehavior: Flickable.StopAtBounds
@@ -257,7 +258,7 @@ Item {
                                 required property string label
                                 required property string itemIcon
                                 required property int sourceIndex
-                                width: ListView.view.width
+                                width: ListView.view.width - Theme.gapMedium
                                 height: Theme.menuItemHeight
                                 radius: Theme.radiusSmall
                                 readonly property bool current: root.document && sourceIndex
