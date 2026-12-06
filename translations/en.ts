@@ -397,10 +397,6 @@
         <translation>The import range does not cover a valid chunk region.</translation>
     </message>
     <message>
-        <source>Target chunk (%1, %2) could not be read.</source>
-        <translation>Target chunk (%1, %2) could not be read.</translation>
-    </message>
-    <message>
         <source>Target chunk (%1, %2) could not be parsed.</source>
         <translation>Target chunk (%1, %2) could not be parsed.</translation>
     </message>
@@ -1520,6 +1516,10 @@
         <translation>Export successful</translation>
     </message>
     <message>
+        <source>Export current NBT record</source>
+        <translation>Export current NBT record</translation>
+    </message>
+    <message>
         <source>Clear</source>
         <translation>Clear</translation>
     </message>
@@ -1817,6 +1817,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Export all</source>
+        <translation>Export all</translation>
+    </message>
+    <message>
+        <source>Export current</source>
+        <translation>Export current</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation type="unfinished">Add</translation>
     </message>
@@ -1847,10 +1855,6 @@
     <message>
         <source>Replace</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation>Export</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -2108,6 +2112,10 @@
     <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>There are no changes to save.</source>
+        <translation>There are no changes to save.</translation>
     </message>
     <message>
         <source>Discard</source>
@@ -3116,6 +3124,14 @@ Current version: %2</translation>
     <message>
         <source>Compress mesh</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Importing the structure. Please wait…</source>
+        <translation>Importing the structure. Please wait…</translation>
+    </message>
+    <message>
+        <source>%1% · Do not perform other operations.</source>
+        <translation>%1% · Do not perform other operations.</translation>
     </message>
     <message>
         <source>Export structure</source>

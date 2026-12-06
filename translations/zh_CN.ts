@@ -397,10 +397,6 @@
         <translation>导入范围未覆盖有效的区块区域。</translation>
     </message>
     <message>
-        <source>Target chunk (%1, %2) could not be read.</source>
-        <translation>无法读取目标区块（%1，%2）。</translation>
-    </message>
-    <message>
         <source>Target chunk (%1, %2) could not be parsed.</source>
         <translation>无法解析目标区块（%1，%2）。</translation>
     </message>
@@ -1520,6 +1516,10 @@
         <translation>导出成功</translation>
     </message>
     <message>
+        <source>Export current NBT record</source>
+        <translation>导出当前 NBT 记录</translation>
+    </message>
+    <message>
         <source>Clear</source>
         <translation>清空</translation>
     </message>
@@ -1817,6 +1817,14 @@
         <translation>搜索</translation>
     </message>
     <message>
+        <source>Export all</source>
+        <translation>导出全部</translation>
+    </message>
+    <message>
+        <source>Export current</source>
+        <translation>导出当前</translation>
+    </message>
+    <message>
         <source>Add</source>
         <translation>添加</translation>
     </message>
@@ -1847,10 +1855,6 @@
     <message>
         <source>Replace</source>
         <translation>替换</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation>导出</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -2108,6 +2112,10 @@
     <message>
         <source>Cancel</source>
         <translation>取消</translation>
+    </message>
+    <message>
+        <source>There are no changes to save.</source>
+        <translation>没有需要保存的更改。</translation>
     </message>
     <message>
         <source>Discard</source>
@@ -3116,6 +3124,14 @@ Current version: %2</source>
     <message>
         <source>Compress mesh</source>
         <translation>压缩网格</translation>
+    </message>
+    <message>
+        <source>Importing the structure. Please wait…</source>
+        <translation>正在导入结构，请稍后…</translation>
+    </message>
+    <message>
+        <source>%1% · Do not perform other operations.</source>
+        <translation>%1% · 请勿进行其他操作。</translation>
     </message>
     <message>
         <source>Export structure</source>
