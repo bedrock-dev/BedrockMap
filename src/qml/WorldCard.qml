@@ -123,28 +123,45 @@ AppCard {
             }
         }
 
-        Row {
+        Item {
             width: parent.width
-            spacing: Theme.gapSmall
-            Text {
-                id: versionLabelText
-                text: details.versionLabel
-                color: Theme.accent
-                font.pixelSize: details.secondarySize
-                width: Math.min(implicitWidth, Math.max(0, parent.width * (details.compact ? 0.5 : 0.55)))
-                elide: Text.ElideRight
+            height: Math.max(versionAndTime.height, sizeLabelText.height)
+
+            Row {
+                id: versionAndTime
+                width: Math.max(0, parent.width - sizeLabelText.width - Theme.gapSmall)
+                spacing: Theme.gapSmall
+                Text {
+                    id: versionLabelText
+                    text: details.versionLabel
+                    color: Theme.accent
+                    font.pixelSize: details.secondarySize
+                    width: Math.min(implicitWidth, Math.max(0, parent.width * (details.compact ? 0.5 : 0.55)))
+                    elide: Text.ElideRight
+                }
+                Text {
+                    id: metadataSeparator
+                    text: "•"
+                    color: Theme.muted
+                    font.pixelSize: details.secondarySize
+                }
+                Text {
+                    width: Math.max(0, parent.width - versionLabelText.width - parent.spacing * 2
+                                    - metadataSeparator.width)
+
+                    text: details.timeLabel
+                    color: Theme.muted
+                    font.pixelSize: details.secondarySize
+                    elide: Text.ElideRight
+                }
             }
+
             Text {
-                text: "•"
+                id: sizeLabelText
+                anchors.right: parent.right
+                text: details.sizeLabel
                 color: Theme.muted
                 font.pixelSize: details.secondarySize
-            }
-            Text {
-                width: Math.max(0, parent.width - versionLabelText.width - parent.spacing * 2 - 8)
-                text: details.timeLabel + " · " + details.sizeLabel
-                color: Theme.muted
-                font.pixelSize: details.secondarySize
-                elide: Text.ElideRight
             }
         }
 
@@ -194,7 +211,7 @@ AppCard {
 
         WorldThumbnail {
             width: parent.width
-            height: Math.round((Theme.compact ? 84 : 88) * Theme.metricScale)
+            height: Math.round(width / Theme.worldCardCoverAspectRatio)
         }
 
         WorldDetails {

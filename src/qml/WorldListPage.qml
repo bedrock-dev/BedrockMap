@@ -22,6 +22,9 @@ Item {
     property bool refreshFeedbackActive: false
     readonly property bool worldRefreshBusy: refreshFeedbackActive || (App.worlds ? App.worlds.loading : false)
     readonly property int recentWorldCount: App.worlds ? App.worlds.recentWorldCount : 0
+    readonly property real worldCardDetailsHeight: Math.ceil(Theme.fontLarge * 1.35) + Math.ceil(Theme.fontSmall
+                                                                                                 * 1.35) * 2
+                                                   + Theme.gapTiny * 2
     readonly property var sourceOptions: App.worlds ? App.worlds.sourceOptions : []
     readonly property var sourceLabels: {
         const labels = [qsTr("All")]
@@ -41,6 +44,12 @@ Item {
         refreshFeedbackActive = true
         refreshFeedbackTimer.restart()
         App.worlds.refresh()
+    }
+
+    function worldCardCellHeight(cellWidth) {
+        const coverWidth = Math.max(0, cellWidth - (Theme.gapSmall + Theme.gapMedium) * 2)
+        return Math.round(coverWidth / Theme.worldCardCoverAspectRatio + worldCardDetailsHeight + Theme.gapSmall * 3
+                          + Theme.gapMedium * 2)
     }
 
     Timer {
@@ -406,7 +415,7 @@ Item {
             height: count > 0 ? contentHeight : 42
             interactive: false
             cellWidth: Math.max(1, width / Math.max(1, Math.floor(width / Math.round(220 * Theme.metricScale))))
-            cellHeight: Math.round((Theme.compact ? 154 : 166) * Theme.metricScale)
+            cellHeight: page.worldCardCellHeight(cellWidth)
             model: !page.effectiveTableMode ? section.worlds : null
             delegate: WorldDelegate {
                 width: GridView.view.cellWidth
@@ -458,7 +467,7 @@ Item {
             interactive: page.pageActive && contentHeight > height
             model: page.allWorlds
             cellWidth: Math.max(1, width / Math.max(1, Math.floor(width / Math.round(220 * Theme.metricScale))))
-            cellHeight: Math.round((Theme.compact ? 154 : 166) * Theme.metricScale)
+            cellHeight: page.worldCardCellHeight(cellWidth)
             onOriginYChanged: {
                 const wasAtTop = Math.abs(contentY - lastOriginY) <= 1 && !dragging && !flicking
                 lastOriginY = originY

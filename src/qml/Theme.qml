@@ -25,6 +25,7 @@ QtObject {
     readonly property int iconSmallSize: ui(16)
     readonly property int iconSize: ui(18)
     readonly property int iconLargeSize: ui(22)
+    readonly property real worldCardCoverAspectRatio: 16 / 9
     // Spacing scale on a 4px grid. Narrow windows and touch devices share the
     // dense values; touch only enlarges hit targets, not spacing.
     readonly property bool dense: compact || touch
