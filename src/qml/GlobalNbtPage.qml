@@ -118,6 +118,7 @@ Item {
             onImportRequested: documentActions.openImport()
             onReplaceRequested: documentActions.openReplace()
             onExportRequested: documentActions.openExport()
+            onExportCurrentRequested: documentActions.openExportCurrent()
             onClearRequested: documentActions.openClear()
             onSearchTextEdited: function (text) {
                 page.itemFilter = text

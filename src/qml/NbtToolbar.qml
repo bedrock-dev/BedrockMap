@@ -11,6 +11,7 @@ Rectangle {
     property bool allowImport: true
     property bool allowReplace: false
     property bool allowExport: true
+    property bool allowExportCurrent: true
     property bool allowSave: true
     property bool allowClose: true
     property bool allowAdd: true
@@ -26,6 +27,7 @@ Rectangle {
     signal importRequested
     signal replaceRequested
     signal exportRequested
+    signal exportCurrentRequested
     signal clearRequested
     signal saveRequested
     signal closeRequested
@@ -41,22 +43,25 @@ Rectangle {
     readonly property int importActionCount: root.allowImport ? 1 : 0
     readonly property int replaceActionCount: root.allowReplace ? 1 : 0
     readonly property int exportActionCount: root.allowExport ? 1 : 0
+    readonly property int exportCurrentActionCount: root.allowExportCurrent ? 1 : 0
     readonly property int addActionCount: root.allowAdd ? 1 : 0
     readonly property int clearActionCount: root.allowClear ? 1 : 0
     readonly property int saveActionCount: root.inlineFileActions && root.allowSave ? 1 : 0
     readonly property int closeActionCount: root.inlineFileActions && root.allowClose ? 1 : 0
-    readonly property int actionCount: importActionCount + replaceActionCount + exportActionCount + addActionCount
-                                       + clearActionCount + saveActionCount + closeActionCount
+    readonly property int actionCount: importActionCount + replaceActionCount + exportActionCount
+                                       + exportCurrentActionCount + addActionCount + clearActionCount + saveActionCount
+                                       + closeActionCount
     readonly property real importButtonWidth: root.allowImport ? importButton.implicitWidth : 0
     readonly property real replaceButtonWidth: root.allowReplace ? replaceButton.implicitWidth : 0
     readonly property real exportButtonWidth: root.allowExport ? exportButton.implicitWidth : 0
+    readonly property real exportCurrentButtonWidth: root.allowExportCurrent ? exportCurrentButton.implicitWidth : 0
     readonly property real addButtonWidth: root.allowAdd ? addButton.implicitWidth : 0
     readonly property real clearButtonWidth: root.allowClear ? clearButton.implicitWidth : 0
     readonly property real saveButtonWidth: root.saveActionCount > 0 ? saveButton.implicitWidth : 0
     readonly property real closeButtonWidth: root.closeActionCount > 0 ? closeButton.implicitWidth : 0
     readonly property real naturalButtonWidth: Math.max(importButtonWidth, replaceButtonWidth, exportButtonWidth,
-                                                        addButtonWidth, clearButtonWidth, saveButtonWidth,
-                                                        closeButtonWidth)
+                                                        exportCurrentButtonWidth, addButtonWidth, clearButtonWidth,
+                                                        saveButtonWidth, closeButtonWidth)
     readonly property real naturalActionsWidth: actionCount * naturalButtonWidth + Math.max(0, actionCount - 1) * gap
     readonly property real detailsToggleSpace: root.allowDetailsToggle ? detailsToggle.controlSize + root.gap : 0
     readonly property real regexSearchSpace: root.showSearch ? root.searchHeight + root.gap : 0
@@ -152,10 +157,17 @@ Rectangle {
         }
         ActionButton {
             id: exportButton
-            text: qsTr("Export")
+            text: qsTr("Export all")
             visible: root.allowExport
             enabled: !!root.document
             onClicked: root.exportRequested()
+        }
+        ActionButton {
+            id: exportCurrentButton
+            text: qsTr("Export current")
+            visible: root.allowExportCurrent
+            enabled: root.document && root.document.rootCount > 0 && root.document.currentIndex >= 0
+            onClicked: root.exportCurrentRequested()
         }
         ActionButton {
             id: addButton

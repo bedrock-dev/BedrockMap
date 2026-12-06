@@ -176,6 +176,7 @@ Rectangle {
                 onRegexSearchToggleRequested: nbtPage.itemFilterRegex = !nbtPage.itemFilterRegex
                 onImportRequested: documentActions.openImport()
                 onExportRequested: documentActions.openExport()
+                onExportCurrentRequested: documentActions.openExportCurrent()
                 onClearRequested: documentActions.openClear()
                 onSearchTextEdited: function (text) {
                     nbtPage.itemFilter = text

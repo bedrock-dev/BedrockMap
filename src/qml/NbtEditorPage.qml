@@ -68,6 +68,7 @@ Item {
                         }
                         onImportRequested: documentActions.openImport()
                         onExportRequested: documentActions.openExport()
+                        onExportCurrentRequested: documentActions.openExportCurrent()
                         onClearRequested: documentActions.openClear()
                         onSaveRequested: page.saveRequested()
                         onCloseRequested: page.closeRequested()

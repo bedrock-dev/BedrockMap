@@ -6,6 +6,8 @@ Item {
     id: root
     property var document
     property bool allowReplace: false
+    property int exportRecordIndex: -1
+    readonly property bool exportCurrentRecord: exportRecordIndex >= 0
 
     function report(title, error) {
         const fallback = root.document ? "" : qsTr("No NBT document is open.")
@@ -26,8 +28,16 @@ Item {
     function openExport() {
         if (!root.document)
             return
+        root.exportRecordIndex = -1
         const fileName = root.document.suggestedSaveFileName()
         exportDialog.selectedFile = FileDialogSupport.selectedUrl(exportDialog, fileName)
+        exportDialog.open()
+    }
+    function openExportCurrent() {
+        if (!root.document || root.document.currentIndex < 0)
+            return
+        root.exportRecordIndex = root.document.currentIndex
+        exportDialog.selectedFile = FileDialogSupport.selectedUrl(exportDialog, "record.nbt")
         exportDialog.open()
     }
     FileUrlDialog {
@@ -52,14 +62,24 @@ Item {
     }
     FileUrlDialog {
         id: exportDialog
-        title: qsTr("Export NBT file")
+        title: root.exportCurrentRecord ? qsTr("Export current NBT record") : qsTr("Export NBT file")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "nbt"
         nameFilters: FileDialogSupport.nbtFilters
-        onAccepted: if (!root.document.exportFile(selectedUrl))
-                        root.report(qsTr("Export failed"))
-                    else
-                        App.notifications.info(qsTr("Export successful"))
+        onAccepted: {
+            let exported = false
+            if (root.document) {
+                if (root.exportCurrentRecord)
+                    exported = root.document.exportItems([root.exportRecordIndex], selectedUrl)
+                else
+                    exported = root.document.exportFile(selectedUrl)
+            }
+            if (!exported) {
+                root.report(qsTr("Export failed"))
+                return
+            }
+            App.notifications.info(qsTr("Export successful"))
+        }
     }
     ConfirmDialog {
         id: clearDialog
