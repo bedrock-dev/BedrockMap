@@ -32,6 +32,10 @@ Item {
             return false
         if (session.saving || saveConfirmation.opened)
             return false
+        if (!session.dirty) {
+            App.notifications.info(qsTr("There are no changes to save."))
+            return false
+        }
         pendingSaveSession = session
         pendingSaveIntent = intent || "manual"
         saveConfirmation.open()
