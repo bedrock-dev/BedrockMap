@@ -132,7 +132,8 @@ namespace {
             // The item can initialize again when its render target is resized;
             // assigning a new pipeline releases the one built for the old target.
             const auto createPipeline = [&](const QShader& shader, const QRhiVertexInputLayout& layout, bool blend, bool depthTest,
-                                            QRhiGraphicsPipeline::Topology topology, QRhiGraphicsPipeline::CompareOp depthOp) {
+                                            QRhiGraphicsPipeline::Topology topology, QRhiGraphicsPipeline::CompareOp depthOp,
+                                            int depthBias = 0, float slopeScaledDepthBias = 0.0f) {
                 RhiPipeline pipeline(rhi->newGraphicsPipeline());
                 pipeline->setShaderStages({
                     QRhiShaderStage(QRhiShaderStage::Vertex, shader),
@@ -147,6 +148,8 @@ namespace {
                 pipeline->setDepthTest(depthTest);
                 pipeline->setDepthWrite(!blend);
                 pipeline->setDepthOp(depthOp);
+                pipeline->setDepthBias(depthBias);
+                pipeline->setSlopeScaledDepthBias(slopeScaledDepthBias);
                 if (topology == QRhiGraphicsPipeline::Lines && rhi->isFeatureSupported(QRhi::WideLines)) pipeline->setLineWidth(2.5f);
                 QRhiGraphicsPipeline::TargetBlend targetBlend;
                 targetBlend.enable = blend;
@@ -161,7 +164,7 @@ namespace {
             transparent_pipeline_ =
                 createPipeline(vertexShader, meshLayout, true, true, QRhiGraphicsPipeline::Triangles, QRhiGraphicsPipeline::Less);
             fill_pipeline_ = createPipeline(overlayVertexShader, overlayLayout, true, true, QRhiGraphicsPipeline::Triangles,
-                                            QRhiGraphicsPipeline::LessOrEqual);
+                                            QRhiGraphicsPipeline::LessOrEqual, -1, -1.0f);
             line_pipeline_ =
                 createPipeline(overlayVertexShader, overlayLayout, true, false, QRhiGraphicsPipeline::Lines, QRhiGraphicsPipeline::Always);
             grid_pipeline_ = createPipeline(overlayVertexShader, overlayLayout, true, true, QRhiGraphicsPipeline::Lines,

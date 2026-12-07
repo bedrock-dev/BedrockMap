@@ -141,9 +141,9 @@ namespace {
                                                 static_cast<float>(qBlue(color))};
         for (int i = 0; i < 4; ++i) {
             const float* corner = FACE_TEMPLATES[static_cast<size_t>(face)][i];
-            vertices.push_back({encodeVoxelCoordinate(corner[0] + static_cast<float>(x)),
-                                encodeVoxelCoordinate(corner[1] + static_cast<float>(y)),
-                                encodeVoxelCoordinate(corner[2] + static_cast<float>(z)),
+            vertices.push_back({encodeVoxelCoordinate(corner[0] + static_cast<float>(x) + 0.5f),
+                                encodeVoxelCoordinate(corner[1] + static_cast<float>(y) + 0.5f),
+                                encodeVoxelCoordinate(corner[2] + static_cast<float>(z) + 0.5f),
                                 0,
                                 packColorComponent(baseColor[0] / 255.0f * occlusion[i]),
                                 packColorComponent(baseColor[1] / 255.0f * occlusion[i]),
