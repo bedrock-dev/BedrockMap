@@ -126,8 +126,10 @@ namespace {
         if (storage.isEmpty()) return;
         sources.push_back({.path = bedrockWorlds(QDir(storage).filePath(QStringLiteral("Android/data/com.mojang.minecraftpe/files"))),
                            .kind = WorldSourceKind::Release});
+        sources.push_back({.path = QDir(storage).filePath(QStringLiteral("Android/data/com.netease.x19/files/minecraftWorlds")),
+                           .kind = WorldSourceKind::NetEase});
         sources.push_back({.path = bedrockWorlds(storage), .kind = WorldSourceKind::Legacy});
-        // NetEase and Levi locations on Android are not discovered yet.
+        // Levi locations on Android are not discovered yet.
     }
 }  // namespace
 
