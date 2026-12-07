@@ -256,34 +256,6 @@ namespace {
         return {};
     }
 
-    /// Holds a world's LevelDB lock through the Env that matches its location.
-    class WorldDatabaseLock {
-       public:
-        explicit WorldDatabaseLock(const QString& world) : env_(io::makeWorldEnv(world)) {
-            if (!env_) {
-                error_ = QCoreApplication::translate("AppController", "This location requires Shizuku access.");
-                return;
-            }
-            const auto status = env_->LockFile(world.toStdString() + "/db/LOCK", &lock_);
-            if (!status.ok())
-                error_ = QCoreApplication::translate("AppController",
-                                                     "Close Minecraft and other programs using this world before exporting.\n%1")
-                             .arg(QString::fromStdString(status.ToString()));
-        }
-        ~WorldDatabaseLock() {
-            if (lock_) static_cast<void>(env_->UnlockFile(lock_));
-        }
-        WorldDatabaseLock(const WorldDatabaseLock&) = delete;
-        WorldDatabaseLock& operator=(const WorldDatabaseLock&) = delete;
-
-        [[nodiscard]] bool ok() const { return error_.isEmpty(); }
-        [[nodiscard]] const QString& error() const { return error_; }
-
-       private:
-        std::shared_ptr<io::WorldFileEnv> env_;
-        leveldb::FileLock* lock_{nullptr};
-        QString error_;
-    };
 }  // namespace
 
 QString LevelOperator::targetForSource(const QString& source, const QString& display_name) {
@@ -474,11 +446,6 @@ QString LevelOperator::exportMcworld(const QString& source, const QUrl& destinat
             if (relative != QStringLiteral("..") && !relative.startsWith(QStringLiteral("../")) && !QDir::isAbsolutePath(relative))
                 return QCoreApplication::translate("AppController", "Save the archive outside the source world folder.");
         }
-        // Hold the database lock while reading its files, including transaction
-        // logs, so Minecraft or another process cannot modify or compact it.
-        const WorldDatabaseLock lock(source);
-        if (!lock.ok()) return lock.error();
-
         // Always finish the seekable archive before touching the chosen output.
         // This also supports SAF providers which expose only a sequential pipe.
         const QUrl temporary_url = uniqueTemporaryFileUrl(QStringLiteral("bedrockmap-world"));
@@ -548,9 +515,6 @@ QString LevelOperator::exportFolder(const QString& source, const QUrl& destinati
                 return QCoreApplication::translate("AppController", "Choose an export folder outside the source world.");
             localTarget = canonicalTarget;
         }
-
-        const WorldDatabaseLock lock(source);
-        if (!lock.ok()) return lock.error();
 
         if (localTarget.isEmpty())
             return QCoreApplication::translate("AppController", "Folder export requires access to global shared storage.");

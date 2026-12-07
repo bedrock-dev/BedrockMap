@@ -105,16 +105,6 @@
         <translation>Save the archive outside the source world folder.</translation>
     </message>
     <message>
-        <source>Close Minecraft and other programs using this world before exporting.
-%1</source>
-        <translation>Close Minecraft and other programs using this world before exporting.
-%1</translation>
-    </message>
-    <message>
-        <source>This location requires Shizuku access.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The export destination is not a folder.</source>
         <translation>The export destination is not a folder.</translation>
     </message>

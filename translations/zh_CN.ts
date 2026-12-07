@@ -105,16 +105,6 @@
         <translation>请将压缩包保存到源世界目录之外。</translation>
     </message>
     <message>
-        <source>Close Minecraft and other programs using this world before exporting.
-%1</source>
-        <translation>导出前请关闭 Minecraft 及其他正在使用此世界的程序。
-%1</translation>
-    </message>
-    <message>
-        <source>This location requires Shizuku access.</source>
-        <translation>此位置需要 Shizuku 权限。</translation>
-    </message>
-    <message>
         <source>The export destination is not a folder.</source>
         <translation>导出目标不是文件夹。</translation>
     </message>
