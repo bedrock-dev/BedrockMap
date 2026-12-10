@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -17,6 +18,19 @@
 namespace bl::nbt {
     class compound_tag;
 }
+
+using NbtRootList = std::vector<std::unique_ptr<bl::nbt::compound_tag>>;
+
+struct NbtParseResult {
+    NbtRootList roots;
+    /// Parser error text; empty on success.
+    QString error;
+
+    [[nodiscard]] bool ok() const { return error.isEmpty(); }
+};
+
+/// Parses every concatenated NBT root in `data` and takes ownership of them.
+[[nodiscard]] NbtParseResult parseNbtRoots(std::string_view data);
 
 struct NbtItemPresentation {
     QString label;

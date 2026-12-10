@@ -14,6 +14,7 @@
 #include "controller/mapcontroller.h"
 #include "controller/workspacesession.h"
 #include "loader/chunkstorage.h"
+#include "loader/worlddatabase.h"
 #include "model/mapviewstate.h"
 #include "render/terraindataprovider.h"
 
@@ -43,7 +44,7 @@ class WorldSession final : public WorkspaceSession {
 
    public:
     /// Why the last open() failed; None while it has not failed.
-    enum class OpenError { None, PathUnavailable, AccessUnavailable, WriteDenied, DatabaseUnavailable };
+    using OpenError = world_database::OpenError;
 
     explicit WorldSession(QString path, QString title, AppContext& context, QObject* parent = nullptr);
     ~WorldSession() override;

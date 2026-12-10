@@ -8,9 +8,8 @@
 #include "base/platform.h"
 #include "controller/worldvolumesource.h"
 #include "io/documentio.h"
-#include "io/worldenvrouter.h"
 #include "loader/asynclevelloader.h"
-#include "loader/leveldbxor.h"
+#include "loader/worlddatabase.h"
 #include "loguru/loguru.hpp"
 #include "nbt.h"
 
@@ -106,17 +105,15 @@ void WorldSession::open() {
     });
     auto* loader = opening_loader_.get();
     const auto native_path = path().toStdString();
-    const auto mode = setting::current().leveldbXorMode;
-    const auto configured_key = setting::current().leveldbXorKey.toStdString();
+    const auto xor_settings = world_database::XorSettings::current();
     LOG_F(INFO, "World open started: path=%s, xorMode=%d, preloadChunkCoords=%d, chunkOverview=%d, loadGlobalData=%d", native_path.c_str(),
-          mode, setting::current().preloadAllChunkCoords, setting::current().chunkOverviewEnabled, setting::current().loadGlobalData);
-    open_watcher_.setFuture(QtConcurrent::run([loader, native_path, mode, configured_key] {
-        auto env = io::makeWorldEnv(QString::fromStdString(native_path));
-        if (!env) return OpenError::AccessUnavailable;
-        const bool useConfiguredKey = mode != 0 && (mode == 1 || leveldb_xor::isEncrypted(QString::fromStdString(native_path)));
-        const auto key = useConfiguredKey ? configured_key : std::string{};
-        if (loader->open(native_path, key, env)) return OpenError::None;
-        return env->writeAccessDenied() ? OpenError::WriteDenied : OpenError::DatabaseUnavailable;
+          xor_settings.mode, setting::current().preloadAllChunkCoords, setting::current().chunkOverviewEnabled,
+          setting::current().loadGlobalData);
+    open_watcher_.setFuture(QtConcurrent::run([loader, native_path, xor_settings] {
+        return world_database::open(QString::fromStdString(native_path), xor_settings,
+                                    [loader, &native_path](const std::string& key, std::shared_ptr<leveldb::Env> env) {
+                                        return loader->open(native_path, key, std::move(env));
+                                    });
     }));
 }
 
@@ -302,17 +299,5 @@ void WorldSession::setIndexProgress(qulonglong scannedKeys, qulonglong chunks) {
 QString WorldSession::errorMessage() const {
     QString name = title();
     if (name.isEmpty() || name == QStringLiteral("World workspace")) name = QFileInfo(path()).fileName();
-    switch (open_error_) {
-        case OpenError::None:
-            return {};
-        case OpenError::PathUnavailable:
-            return tr("Could not open %1: the world path is not available.").arg(name);
-        case OpenError::AccessUnavailable:
-            return tr("Could not open %1: this location requires Shizuku access.").arg(name);
-        case OpenError::WriteDenied:
-            return tr("Could not open %1: the world directory is not writable.").arg(name);
-        case OpenError::DatabaseUnavailable:
-            return tr("Could not open %1: the world database is locked by another program or unreadable.").arg(name);
-    }
-    return {};
+    return world_database::errorMessage(open_error_, name);
 }
