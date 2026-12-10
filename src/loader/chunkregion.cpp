@@ -54,8 +54,52 @@ namespace {
         tips.gpu_biome_visible = (filter.biomes_list_.count(biome) == 0) == filter.biome_black_mode_;
     }
 
+    void readChunkCaves(bl::chunk& chunk, const MapFilter& filter, int rw, int rh, ChunkRegion& region, int min_y, int max_y) {
+        for (int x = 0; x < 16; ++x) {
+            for (int z = 0; z < 16; ++z) {
+                const auto [top_y, solid_y] = chunk.get_top_y(x, z, max_y);
+                const int surface_y = std::max(top_y, solid_y);
+                if (surface_y <= min_y) continue;
+
+                int air_run = 0;
+                int solid_run = 0;
+                int solid_burden = 0;
+                bool ceiling_has_leaves = false;
+
+                // Select the highest two-block-high space below the surface with sufficient cover.
+                for (int y = surface_y; y > min_y; --y) {
+                    const auto* current = chunk.get_block_entry(x, y, z);
+                    if (!current || current->is_air) {
+                        ++air_run;
+                        solid_run = 0;
+                    } else if (!current->is_unknown) {
+                        if (solid_run == 0) ceiling_has_leaves = bl::is_leaves_block(current->name);
+                        ++solid_run;
+                        if (!current->is_water) ++solid_burden;
+                        air_run = 0;
+                    }
+
+                    if (air_run < 2) continue;
+
+                    const auto* floor = chunk.get_block_entry(x, y - 1, z);
+                    if (!floor || floor->is_air || floor->is_unknown) continue;
+                    if (solid_burden < 3 || ceiling_has_leaves) continue;
+
+                    if ((filter.blocks_list_.count(floor->name) == 0) == filter.block_black_mode_)
+                        readTerrainColumn(region, chunk, filter, rw, rh, x, z, y - 1, y - 1);
+                    break;
+                }
+            }
+        }
+    }
+
     void readChunkTerrain(bl::chunk& chunk, const MapFilter& filter, int rw, int rh, ChunkRegion& region) {
         auto [min_y, max_y] = chunk.get_y_range();
+
+        if (filter.cave_mode_) {
+            readChunkCaves(chunk, filter, rw, rh, region, min_y, max_y);
+            return;
+        }
 
         if (filter.enable_layer_) {
             if (filter.layer > max_y || filter.layer < min_y) return;

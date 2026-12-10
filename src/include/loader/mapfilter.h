@@ -15,6 +15,7 @@ struct MapFilter {
     std::unordered_set<std::string> actors_list_{"item"};
     int layer{64};
     bool enable_layer_{false};
+    bool cave_mode_{false};
     bool biome_black_mode_{true};
     bool block_black_mode_{true};
     bool actor_black_mode_{true};

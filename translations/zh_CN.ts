@@ -1550,6 +1550,10 @@
         <translation>生物群系</translation>
     </message>
     <message>
+        <source>Cave</source>
+        <translation>洞穴</translation>
+    </message>
+    <message>
         <source>Overlays</source>
         <translation>叠加层</translation>
     </message>

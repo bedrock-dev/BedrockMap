@@ -131,7 +131,7 @@ AppCard {
             AppSegmentedControl {
                 width: parent.width
                 height: Theme.buttonHeight
-                options: [qsTr("Terrain"), qsTr("Biomes")]
+                options: [qsTr("Terrain"), qsTr("Biomes"), qsTr("Cave")]
                 currentIndex: panel.controller ? panel.controller.layer : 0
                 onActivated: index => {
                     if (panel.controller)

@@ -21,7 +21,7 @@
 
 /// View state (dimension, layer and overlays) for the 2D map.
 struct MapRenderOptions {
-    enum LayerType { Terrain = 0, Biome = 1 };
+    enum LayerType { Terrain = 0, Biome = 1, Cave = 2 };
     enum OtherType {
         Grid = 0,
         Coords = 1,

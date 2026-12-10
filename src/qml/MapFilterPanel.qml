@@ -13,6 +13,7 @@ AppCard {
     property bool actorBlackMode: true
     property bool layerEnabled: false
     property int fixedLayer: 64
+    readonly property bool caveLayer: !!controller && controller.layer === 2
     readonly property real naturalHeight: popupColumn.implicitHeight + Theme.gapLarge * 2
     signal closeRequested
 
@@ -176,6 +177,7 @@ AppCard {
             }
 
             RowLayout {
+                visible: !root.caveLayer
                 Layout.fillWidth: true
                 spacing: Theme.gapSmall
 

@@ -51,7 +51,7 @@ class MapController final : public QObject {
     ~MapController() override;
 
     [[nodiscard]] int dimension() const;
-    /// MapRenderOptions::LayerType the map is showing (0 = terrain, 1 = biomes).
+    /// MapRenderOptions::LayerType the map is showing (0 = terrain, 1 = biomes, 2 = caves).
     [[nodiscard]] int layer() const;
     [[nodiscard]] bool transparentVoid() const;
     [[nodiscard]] QVariantMap overlays() const;

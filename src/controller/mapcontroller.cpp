@@ -251,6 +251,9 @@ void MapController::setLevelLoader(AsyncLevelLoader* loader) {
     loader_ = loader;
     initial_position_applied_ = false;
     if (loader_) {
+        auto filter = loader_->filter();
+        filter.cave_mode_ = layer() == MapRenderOptions::Cave;
+        loader_->setFilter(filter);
         connect(loader_, &AsyncLevelLoader::chunkCoordsPreloadFinished, this, [this] {
             emit deleteOutsideAvailableChanged();
             emit worldStateChanged();
@@ -270,8 +273,8 @@ void MapController::refreshRegions(const QRegion& region, int dimension) {
 }
 
 void MapController::applyZoomLimits() {
-    const bool overview =
-        loader_ && loader_->chunkOverviewEnabled() && setting::current().preloadAllChunkCoords && setting::current().chunkOverviewEnabled;
+    const bool overview = layer() != MapRenderOptions::Cave && loader_ && loader_->chunkOverviewEnabled() &&
+                          setting::current().preloadAllChunkCoords && setting::current().chunkOverviewEnabled;
     map_view_state_.applyTerrainZoomLimits(overview);
 }
 
@@ -344,7 +347,23 @@ bool MapController::centerOnBlockPosition(qreal x, qreal z) {
     return true;
 }
 
-void MapController::setLayer(int layer) { map_view_state_.setLayer(static_cast<MapRenderOptions::LayerType>(layer)); }
+void MapController::setLayer(int layer) {
+    if (layer < MapRenderOptions::Terrain || layer > MapRenderOptions::Cave) return;
+    const auto next_layer = static_cast<MapRenderOptions::LayerType>(layer);
+    if (map_view_state_.options().layer == next_layer) return;
+
+    if (loader_) {
+        auto filter = loader_->filter();
+        filter.cave_mode_ = next_layer == MapRenderOptions::Cave;
+        loader_->setFilter(filter);
+    }
+    map_view_state_.setLayer(next_layer);
+    applyZoomLimits();
+    if (loader_) {
+        loader_->reloadFilteredRegions();
+        emit mapFilterChanged();
+    }
+}
 
 QVariantMap MapController::overlays() const {
     QVariantMap result;
@@ -593,6 +612,7 @@ bool MapController::applyMapFilterOptions(const QVariantMap& options) {
     filter.actors_list_ = stringSet(options.value(QStringLiteral("actorList")));
     filter.enable_layer_ = options.value(QStringLiteral("layerEnabled"), false).toBool();
     filter.layer = std::clamp(options.value(QStringLiteral("layer"), 64).toInt(), -64, 320);
+    filter.cave_mode_ = layer() == MapRenderOptions::Cave;
 
     loader_->setFilter(filter);
     loader_->reloadFilteredRegions();

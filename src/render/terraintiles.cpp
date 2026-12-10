@@ -19,10 +19,11 @@ int TerrainTiles::texelsPerRegion(int blocks_per_texel) {
 }
 
 TerrainTileSnapshot TerrainTiles::buildSnapshot(const ChunkRegion& region, const region_pos& pos, int blocks_per_texel, int layer) {
-    // The biome layer draws categorical biome colours that must not be tinted
-    // again by the shader.
-    QImage surface = surfaceTile(region, blocks_per_texel, layer == 0);
-    return TerrainTileSnapshot{pos,     std::max(1, blocks_per_texel), layer, colorTile(region, blocks_per_texel, layer != 0),
+    // Terrain and cave floors use block material tints. The biome layer draws
+    // categorical colours that must not be tinted again by the shader.
+    const bool biome_layer = layer == 1;
+    QImage surface = surfaceTile(region, blocks_per_texel, !biome_layer);
+    return TerrainTileSnapshot{pos,     std::max(1, blocks_per_texel), layer, colorTile(region, blocks_per_texel, biome_layer),
                                surface, region.chunk_bit_map_.any()};
 }
 

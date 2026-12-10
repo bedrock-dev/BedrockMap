@@ -1550,6 +1550,10 @@
         <translation type="unfinished">Biomes</translation>
     </message>
     <message>
+        <source>Cave</source>
+        <translation>Cave</translation>
+    </message>
+    <message>
         <source>Overlays</source>
         <translation type="unfinished"></translation>
     </message>
