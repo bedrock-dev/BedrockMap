@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
+#include <tuple>
 
 #include "base/platform.h"
 #include "loader/asynclevelloader.h"
@@ -492,11 +494,15 @@ QVector<OverlayRect> TerrainDataProvider::hsaRects(const ChunkArea& area) {
     const int region_z0 = floorDiv(area.minChunkZ, constant::RW) * constant::RW;
     const int region_x1 = floorDiv(area.maxChunkX, constant::RW) * constant::RW;
     const int region_z1 = floorDiv(area.maxChunkZ, constant::RW) * constant::RW;
+    // Every chunk stores the structure pieces that touch it, so one piece is
+    // repeated in each chunk and region it spans. Draw each piece once.
+    std::set<std::tuple<int, int, int, int, int>> seen;
     for (int z = region_z0; z <= region_z1; z += constant::RW) {
         for (int x = region_x0; x <= region_x1; x += constant::RW) {
             for (const auto& hsa : loader_->getHSAs(region_pos{x, z, area.dimension})) {
                 QColor outline = colorFor(hsa.type);
                 if (outline.alpha() == 0) continue;
+                if (!seen.emplace(static_cast<int>(hsa.type), hsa.min_pos.x, hsa.min_pos.z, hsa.max_pos.x, hsa.max_pos.z).second) continue;
                 QColor fill = outline;
                 fill.setAlpha(100);
                 result.push_back(OverlayRect{static_cast<float>(hsa.min_pos.x), static_cast<float>(hsa.min_pos.z),
