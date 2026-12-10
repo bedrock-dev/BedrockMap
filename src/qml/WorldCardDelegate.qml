@@ -18,6 +18,7 @@ Item {
     signal exportRequested(string path, string title)
     signal exportFolderRequested(string path, string title)
     signal exportAndOpenRequested(string path, string title)
+    signal dataManagerRequested(string path, string title)
 
     WorldCard {
         anchors.fill: parent
@@ -37,5 +38,6 @@ Item {
         onExportRequested: (worldPath, worldTitle) => root.exportRequested(worldPath, worldTitle)
         onExportFolderRequested: (worldPath, worldTitle) => root.exportFolderRequested(worldPath, worldTitle)
         onExportAndOpenRequested: (worldPath, worldTitle) => root.exportAndOpenRequested(worldPath, worldTitle)
+        onDataManagerRequested: (worldPath, worldTitle) => root.dataManagerRequested(worldPath, worldTitle)
     }
 }

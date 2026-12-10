@@ -58,6 +58,7 @@ class SessionController final : public QObject {
     [[nodiscard]] WorkspaceSession* firstDirtySession() const;
 
     WorkspaceSession* openWorld(const QString& path, const QString& title = {});
+    WorkspaceSession* openDataManager(const QString& path, const QString& title = {});
     WorkspaceSession* openMcstructureFile(const QUrl& url);
     WorkspaceSession* openNbtFile(const QUrl& url);
     WorkspaceSession* newNbtDocument();
@@ -87,6 +88,8 @@ class SessionController final : public QObject {
    private:
     void removeSessionAt(int index);
     void updateSessionActivation();
+    /// Activates and returns the open session of `kind` for `path`, if any.
+    WorkspaceSession* activateExisting(const QString& kind, const QString& path);
     int appendSession(std::unique_ptr<WorkspaceSession> session);
 
     WorkspaceSessionModel open_sessions_;

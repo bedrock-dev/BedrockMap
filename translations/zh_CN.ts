@@ -699,6 +699,147 @@
     </message>
 </context>
 <context>
+    <name>DataKeyTreeModel</name>
+    <message>
+        <source>load more…</source>
+        <translation>加载更多…</translation>
+    </message>
+</context>
+<context>
+    <name>DataManagerPage</name>
+    <message>
+        <source>Copy readable key</source>
+        <translation>复制可读键</translation>
+    </message>
+    <message>
+        <source>Copy binary key</source>
+        <translation>复制二进制键</translation>
+    </message>
+    <message>
+        <source>Export value…</source>
+        <translation>导出值…</translation>
+    </message>
+    <message>
+        <source>Export value</source>
+        <translation>导出值</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>导出失败</translation>
+    </message>
+    <message>
+        <source>Export successful</source>
+        <translation>导出成功</translation>
+    </message>
+    <message>
+        <source>LevelDB keys</source>
+        <translation>LevelDB 键</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>树</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>搜索</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>No keys</source>
+        <translation>没有键</translation>
+    </message>
+    <message>
+        <source>Exact</source>
+        <translation>固定</translation>
+    </message>
+    <message>
+        <source>Prefix</source>
+        <translation>前缀</translation>
+    </message>
+    <message>
+        <source>String</source>
+        <translation>字符串</translation>
+    </message>
+    <message>
+        <source>Byte string</source>
+        <translation>字节串</translation>
+    </message>
+    <message>
+        <source>For example: 2B 3A</source>
+        <translation>例如：2B 3A</translation>
+    </message>
+    <message>
+        <source>Search key</source>
+        <translation>搜索键</translation>
+    </message>
+    <message>
+        <source>Clear search</source>
+        <translation>清空搜索</translation>
+    </message>
+    <message>
+        <source>Showing the first %1 results</source>
+        <translation>仅显示前 %1 个结果</translation>
+    </message>
+    <message>
+        <source>No matching keys</source>
+        <translation>没有匹配的键</translation>
+    </message>
+    <message>
+        <source>Records</source>
+        <translation>记录</translation>
+    </message>
+    <message>
+        <source>Select a key</source>
+        <translation>选择一个键</translation>
+    </message>
+    <message>
+        <source>Scanning database keys…</source>
+        <translation>正在扫描数据库键…</translation>
+    </message>
+    <message>
+        <source>%1 keys scanned</source>
+        <translation>已扫描 %1 个键</translation>
+    </message>
+</context>
+<context>
+    <name>DataManagerSession</name>
+    <message>
+        <source>The selected key is unavailable.</source>
+        <translation>所选键不可用。</translation>
+    </message>
+    <message>
+        <source>Could not read the selected value.</source>
+        <translation>无法读取所选值。</translation>
+    </message>
+    <message>
+        <source>Enter a search value.</source>
+        <translation>请输入搜索内容。</translation>
+    </message>
+    <message>
+        <source>Byte input must contain pairs of hexadecimal digits.</source>
+        <translation>字节输入必须由成对的十六进制数字组成。</translation>
+    </message>
+    <message>
+        <source>The world database is not open.</source>
+        <translation>世界数据库未打开。</translation>
+    </message>
+    <message>
+        <source>The database search failed.</source>
+        <translation>数据库搜索失败。</translation>
+    </message>
+    <message>
+        <source>The world database could not be scanned.</source>
+        <translation>无法扫描世界数据库。</translation>
+    </message>
+</context>
+<context>
     <name>DocumentIo</name>
     <message>
         <source>The image or destination is invalid.</source>
@@ -2126,6 +2267,10 @@
         <source>World path is not available.</source>
         <translation>世界路径不可用。</translation>
     </message>
+    <message>
+        <source>Data management: %1</source>
+        <translation>数据管理：%1</translation>
+    </message>
 </context>
 <context>
     <name>SessionKindRegistry</name>
@@ -2136,6 +2281,10 @@
     <message>
         <source>Untitled NBT document</source>
         <translation>未命名 NBT 文档</translation>
+    </message>
+    <message>
+        <source>Data management</source>
+        <translation>数据管理</translation>
     </message>
     <message>
         <source>Untitled structure</source>
@@ -3360,6 +3509,10 @@ Current version: %2</source>
     <message>
         <source>World actions</source>
         <translation>世界操作</translation>
+    </message>
+    <message>
+        <source>Data management</source>
+        <translation>数据管理</translation>
     </message>
     <message>
         <source>Open containing folder</source>

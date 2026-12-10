@@ -699,6 +699,147 @@
     </message>
 </context>
 <context>
+    <name>DataKeyTreeModel</name>
+    <message>
+        <source>load more…</source>
+        <translation>load more…</translation>
+    </message>
+</context>
+<context>
+    <name>DataManagerPage</name>
+    <message>
+        <source>Copy readable key</source>
+        <translation>Copy readable key</translation>
+    </message>
+    <message>
+        <source>Copy binary key</source>
+        <translation>Copy binary key</translation>
+    </message>
+    <message>
+        <source>Export value…</source>
+        <translation>Export value…</translation>
+    </message>
+    <message>
+        <source>Export value</source>
+        <translation>Export value</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>Export failed</translation>
+    </message>
+    <message>
+        <source>Export successful</source>
+        <translation>Export successful</translation>
+    </message>
+    <message>
+        <source>LevelDB keys</source>
+        <translation>LevelDB keys</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>Tree</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Search</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>No keys</source>
+        <translation>No keys</translation>
+    </message>
+    <message>
+        <source>Exact</source>
+        <translation>Exact</translation>
+    </message>
+    <message>
+        <source>Prefix</source>
+        <translation>Prefix</translation>
+    </message>
+    <message>
+        <source>String</source>
+        <translation>String</translation>
+    </message>
+    <message>
+        <source>Byte string</source>
+        <translation>Byte string</translation>
+    </message>
+    <message>
+        <source>For example: 2B 3A</source>
+        <translation>For example: 2B 3A</translation>
+    </message>
+    <message>
+        <source>Search key</source>
+        <translation>Search key</translation>
+    </message>
+    <message>
+        <source>Clear search</source>
+        <translation>Clear search</translation>
+    </message>
+    <message>
+        <source>Showing the first %1 results</source>
+        <translation>Showing the first %1 results</translation>
+    </message>
+    <message>
+        <source>No matching keys</source>
+        <translation>No matching keys</translation>
+    </message>
+    <message>
+        <source>Records</source>
+        <translation>Records</translation>
+    </message>
+    <message>
+        <source>Select a key</source>
+        <translation>Select a key</translation>
+    </message>
+    <message>
+        <source>Scanning database keys…</source>
+        <translation>Scanning database keys…</translation>
+    </message>
+    <message>
+        <source>%1 keys scanned</source>
+        <translation>%1 keys scanned</translation>
+    </message>
+</context>
+<context>
+    <name>DataManagerSession</name>
+    <message>
+        <source>The selected key is unavailable.</source>
+        <translation>The selected key is unavailable.</translation>
+    </message>
+    <message>
+        <source>Could not read the selected value.</source>
+        <translation>Could not read the selected value.</translation>
+    </message>
+    <message>
+        <source>Enter a search value.</source>
+        <translation>Enter a search value.</translation>
+    </message>
+    <message>
+        <source>Byte input must contain pairs of hexadecimal digits.</source>
+        <translation>Byte input must contain pairs of hexadecimal digits.</translation>
+    </message>
+    <message>
+        <source>The world database is not open.</source>
+        <translation>The world database is not open.</translation>
+    </message>
+    <message>
+        <source>The database search failed.</source>
+        <translation>The database search failed.</translation>
+    </message>
+    <message>
+        <source>The world database could not be scanned.</source>
+        <translation>The world database could not be scanned.</translation>
+    </message>
+</context>
+<context>
     <name>DocumentIo</name>
     <message>
         <source>The image or destination is invalid.</source>
@@ -1804,7 +1945,7 @@
     <name>NbtToolbar</name>
     <message>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Search</translation>
     </message>
     <message>
         <source>Export all</source>
@@ -2126,6 +2267,10 @@
         <source>World path is not available.</source>
         <translation>World path is not available.</translation>
     </message>
+    <message>
+        <source>Data management: %1</source>
+        <translation>Data management: %1</translation>
+    </message>
 </context>
 <context>
     <name>SessionKindRegistry</name>
@@ -2136,6 +2281,10 @@
     <message>
         <source>Untitled NBT document</source>
         <translation>Untitled NBT document</translation>
+    </message>
+    <message>
+        <source>Data management</source>
+        <translation>Data management</translation>
     </message>
     <message>
         <source>Untitled structure</source>
@@ -3360,6 +3509,10 @@ Current version: %2</translation>
     <message>
         <source>World actions</source>
         <translation>World actions</translation>
+    </message>
+    <message>
+        <source>Data management</source>
+        <translation>Data management</translation>
     </message>
     <message>
         <source>Open containing folder</source>

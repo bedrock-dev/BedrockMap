@@ -390,6 +390,7 @@ Item {
         onExportRequested: (worldPath, worldTitle) => page.chooseWorldExport(worldPath, worldTitle)
         onExportFolderRequested: (worldPath, worldTitle) => page.chooseWorldFolderExport(worldPath, worldTitle)
         onExportAndOpenRequested: (worldPath, worldTitle) => App.exportAndOpenWorld(worldPath, worldTitle)
+        onDataManagerRequested: (worldPath, worldTitle) => App.openDataManager(worldPath, worldTitle)
     }
 
     component WorldSection: Column {

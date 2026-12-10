@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "base/appcontext.h"
+#include "controller/datamanagersession.h"
 #include "controller/mcstructuresession.h"
 #include "controller/nbtsession.h"
 #include "io/documentio.h"
@@ -102,6 +103,17 @@ WorkspaceSession* SessionController::firstDirtySession() const {
     return index >= 0 ? open_sessions_.at(index) : nullptr;
 }
 
+WorkspaceSession* SessionController::activateExisting(const QString& kind, const QString& path) {
+    for (int i = 0; i < open_sessions_.count(); ++i) {
+        auto* session = open_sessions_.at(i);
+        if (session && session->kind() == kind && session->path() == path) {
+            setActiveIndex(i);
+            return session;
+        }
+    }
+    return nullptr;
+}
+
 WorkspaceSession* SessionController::openWorld(const QString& path, const QString& title) {
     const QString target = io::DocumentIo::canonicalLocalPath(path);
     if (target.isEmpty()) {
@@ -109,13 +121,7 @@ WorkspaceSession* SessionController::openWorld(const QString& path, const QStrin
         return nullptr;
     }
 
-    for (int i = 0; i < open_sessions_.count(); ++i) {
-        auto* session = open_sessions_.at(i);
-        if (session && session->kind() == QStringLiteral("world") && session->path() == target) {
-            setActiveIndex(i);
-            return session;
-        }
-    }
+    if (auto* existing = activateExisting(QStringLiteral("world"), target)) return existing;
 
     auto session = std::make_unique<WorldSession>(target, title, context_, this);
     auto* session_ptr = session.get();
@@ -144,16 +150,26 @@ WorkspaceSession* SessionController::openWorld(const QString& path, const QStrin
     return session_ptr;
 }
 
+WorkspaceSession* SessionController::openDataManager(const QString& path, const QString& title) {
+    const QString target = io::DocumentIo::canonicalLocalPath(path);
+    if (target.isEmpty()) {
+        emit warningOccurred(tr("World path is not available."), {});
+        return nullptr;
+    }
+    if (auto* existing = activateExisting(QStringLiteral("dataManager"), target)) return existing;
+
+    const QString world_title = title.isEmpty() ? QFileInfo(target).fileName() : title;
+    auto session = std::make_unique<DataManagerSession>(target, tr("Data management: %1").arg(world_title), this);
+    auto* session_ptr = session.get();
+    appendSession(std::move(session));
+    session_ptr->open();
+    return session_ptr;
+}
+
 WorkspaceSession* SessionController::openMcstructureFile(const QUrl& url) {
     if (url.isEmpty()) return nullptr;
     const QString path = io::DocumentIo::identifier(url);
-    for (int i = 0; i < open_sessions_.count(); ++i) {
-        auto* session = open_sessions_.at(i);
-        if (session && session->kind() == QStringLiteral("mcstructure") && session->path() == path) {
-            setActiveIndex(i);
-            return session;
-        }
-    }
+    if (auto* existing = activateExisting(QStringLiteral("mcstructure"), path)) return existing;
     auto session = std::make_unique<McstructureSession>(url, io::DocumentIo::displayName(url), context_, this);
     auto* sessionPtr = session.get();
     connect(sessionPtr->controller(), &BlockVolumeController::loadFailed, this,
@@ -170,13 +186,7 @@ WorkspaceSession* SessionController::openNbtFile(const QUrl& url) {
     const QString fileName = io::DocumentIo::displayName(url);
     if (QFileInfo(fileName).suffix().compare(QStringLiteral("mcstructure"), Qt::CaseInsensitive) == 0) return openMcstructureFile(url);
     const QString path = io::DocumentIo::identifier(url);
-    for (int i = 0; i < open_sessions_.count(); ++i) {
-        auto* session = open_sessions_.at(i);
-        if (session && session->kind() == QStringLiteral("nbt") && session->path() == path) {
-            setActiveIndex(i);
-            return session;
-        }
-    }
+    if (auto* existing = activateExisting(QStringLiteral("nbt"), path)) return existing;
 
     auto session = std::make_unique<NbtSession>(path, fileName, &context_.binaryClipboard(), this);
     auto* session_ptr = session.get();

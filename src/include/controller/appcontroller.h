@@ -76,6 +76,7 @@ class AppController final : public QObject {
     Q_INVOKABLE void navigateToPage(int page);
     Q_INVOKABLE void selectWorkspace(int index);
     Q_INVOKABLE void openWorld(const QString& path, const QString& title = {});
+    Q_INVOKABLE void openDataManager(const QString& path, const QString& title = {});
     Q_INVOKABLE void openWorldFolder(const QUrl& url);
     /// Copies a world to the app's internal directory and opens it.
     Q_INVOKABLE void copyWorldToInternal(const QUrl& url);

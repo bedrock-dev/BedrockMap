@@ -11,11 +11,15 @@ Item {
     property var worldSession: null
     property var nbtSession: null
     property var structureSession: null
+    property var dataManagerSession: null
     readonly property bool structureActive: !!activeSession && activeSession.kind === "mcstructure"
     property bool structureLoaded: false
     property bool worldLoaded: false
     property bool nbtLoaded: false
+    property bool dataManagerLoaded: false
     readonly property bool nbtActive: !!activeSession && activeSession.kind === "nbt"
+    readonly property bool dataManagerActive: !!activeSession && activeSession.kind === "dataManager"
+    readonly property bool dataManagerVisible: !!dataManagerSession && dataManagerActive
     readonly property bool worldVisible: !!worldSession && !!activeSession && activeSession.kind === "world"
     readonly property bool nbtVisible: !!nbtSession && nbtActive
     /// The visible world's workspace, which owns its child-page stack.
@@ -38,6 +42,10 @@ Item {
                 host.structureLoaded = false
                 host.structureSession = null
             }
+            if (host.dataManagerSession === session) {
+                host.dataManagerLoaded = false
+                host.dataManagerSession = null
+            }
         }
     }
 
@@ -46,6 +54,8 @@ Item {
             return
         if (activeSession.kind === "nbt")
             nbtSession = activeSession
+        else if (activeSession.kind === "dataManager")
+            dataManagerSession = activeSession
         else if (activeSession.kind === "mcstructure")
             structureSession = activeSession
         else if (activeSession.kind === "world")
@@ -81,6 +91,14 @@ Item {
         onLoaded: host.structureLoaded = true
     }
 
+    Loader {
+        anchors.fill: parent
+        active: !!host.dataManagerSession && (host.dataManagerActive || host.dataManagerLoaded)
+        visible: host.dataManagerVisible
+        sourceComponent: dataManagerComponent
+        onLoaded: host.dataManagerLoaded = true
+    }
+
     Component {
         id: structureComponent
         McstructurePage {
@@ -104,6 +122,13 @@ Item {
             document: host.nbtSession ? host.nbtSession.document : null
             onCloseRequested: host.closeRequested(host.currentIndex)
             onSaveRequested: host.saveRequested()
+        }
+    }
+
+    Component {
+        id: dataManagerComponent
+        DataManagerPage {
+            session: host.dataManagerSession
         }
     }
 }

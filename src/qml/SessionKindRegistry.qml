@@ -12,6 +12,10 @@ QtObject {
                                                 iconName: "nbt_editor",
                                                 untitledTitle: qsTr("Untitled NBT document")
                                             },
+                                            dataManager: {
+                                                iconName: "level_dat",
+                                                untitledTitle: qsTr("Data management")
+                                            },
                                             mcstructure: {
                                                 iconName: "structure",
                                                 untitledTitle: qsTr("Untitled structure")

@@ -17,6 +17,7 @@ AppCard {
     signal exportRequested(string path, string title)
     signal exportFolderRequested(string path, string title)
     signal exportAndOpenRequested(string path, string title)
+    signal dataManagerRequested(string path, string title)
     property string title
     property string versionText
     property string tag
@@ -261,6 +262,11 @@ AppCard {
 
     AppMenu {
         id: cardMenu
+        AppMenuItem {
+            text: qsTr("Data management")
+            enabled: card.pathText.length > 0
+            onTriggered: card.dataManagerRequested(card.pathText, card.title)
+        }
         AppMenuItem {
             visible: !Theme.touch
             text: qsTr("Open containing folder")

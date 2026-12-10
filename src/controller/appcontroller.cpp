@@ -299,6 +299,10 @@ void AppController::openWorldSession(const QString& path, const QString& title) 
     }
 }
 
+void AppController::openDataManager(const QString& path, const QString& title) {
+    if (sessions_.openDataManager(path, title)) setWorkspaceOpen(true);
+}
+
 void AppController::copyWorldToInternal(const QUrl& url) { importWorldToInternal(url, false); }
 
 bool AppController::saveImage(const QUrl& destination, const QImage& image) {
