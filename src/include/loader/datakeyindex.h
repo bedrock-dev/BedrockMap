@@ -9,6 +9,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace bl {
@@ -47,11 +48,8 @@ struct DataKeyEntry {
     bool nbt_value{true};
 };
 
-/// Half-open range of positions in DataKeyIndex::entries().
-struct DataKeyRange {
-    std::size_t begin{0};
-    std::size_t end{0};
-};
+/// Half-open [first, second) range of positions in DataKeyIndex::entries().
+using DataKeyRange = std::pair<std::size_t, std::size_t>;
 
 /// Read-only index of every LevelDB key for the data management tree.
 /// Entries are ordered by category, dimension, chunk position and key, so every

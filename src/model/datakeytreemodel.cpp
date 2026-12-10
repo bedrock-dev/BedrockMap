@@ -121,7 +121,7 @@ QVariant DataKeyTreeModel::data(const QModelIndex& index, int role) const {
 
 std::optional<std::size_t> DataKeyTreeModel::entryIndex(int row) const {
     const auto* node = nodeAt(row);
-    return node && node->kind == Kind::Entry ? std::optional<std::size_t>(node->range.begin) : std::nullopt;
+    return node && node->kind == Kind::Entry ? std::optional<std::size_t>(node->range.first) : std::nullopt;
 }
 
 bool DataKeyTreeModel::hasBranches(const Node* node) const {
@@ -129,7 +129,7 @@ bool DataKeyTreeModel::hasBranches(const Node* node) const {
 }
 
 std::size_t DataKeyTreeModel::childCount(const Node* node) const {
-    return hasBranches(node) ? node->branches.size() : node->range.end - node->range.begin;
+    return hasBranches(node) ? node->branches.size() : node->range.second - node->range.first;
 }
 
 void DataKeyTreeModel::prepareOrder(Node* node) {
@@ -146,12 +146,12 @@ void DataKeyTreeModel::prepareOrder(Node* node) {
         // Groups are contiguous: chunks are sorted by position and village
         // keys by name, which starts with the village UUID.
         std::string current_village;
-        for (std::size_t i = node->range.begin; i < node->range.end; ++i) {
+        for (std::size_t i = node->range.first; i < node->range.second; ++i) {
             const auto& entry = entries[i];
             bool starts_group = node->branches.empty();
             QString label;
             if (node->category == DataKeyCategory::Chunks) {
-                const auto& first = entries[starts_group ? i : node->branches.back().range.begin];
+                const auto& first = entries[starts_group ? i : node->branches.back().range.first];
                 starts_group = starts_group || first.group_x != entry.group_x || first.group_z != entry.group_z;
                 if (starts_group) label = QStringLiteral("chunk %1,%2").arg(entry.group_x).arg(entry.group_z);
             } else {
@@ -164,12 +164,12 @@ void DataKeyTreeModel::prepareOrder(Node* node) {
             }
             if (starts_group) node->branches.push_back({std::move(label), {i, i}, node->dimension, 0});
             auto& group = node->branches.back();
-            group.range.end = i + 1;
+            group.range.second = i + 1;
             group.value_size += entry.value_size;
         }
     } else if (sort_by_size_) {
-        node->entry_order.reserve(node->range.end - node->range.begin);
-        for (auto i = node->range.begin; i < node->range.end; ++i) node->entry_order.push_back(static_cast<std::uint32_t>(i));
+        node->entry_order.reserve(node->range.second - node->range.first);
+        for (auto i = node->range.first; i < node->range.second; ++i) node->entry_order.push_back(static_cast<std::uint32_t>(i));
         // Ties keep key order because the range is already key-sorted.
         std::stable_sort(node->entry_order.begin(), node->entry_order.end(),
                          [&entries](std::uint32_t lhs, std::uint32_t rhs) { return entries[lhs].value_size > entries[rhs].value_size; });
@@ -203,7 +203,7 @@ void DataKeyTreeModel::appendPage(Node* node) {
         child->parent = node;
         child->category = node->category;
         if (child_kind == Kind::Entry) {
-            const std::size_t i = node->entry_order.empty() ? node->range.begin + position : node->entry_order[position];
+            const std::size_t i = node->entry_order.empty() ? node->range.first + position : node->entry_order[position];
             child->range = {i, i + 1};
             child->label = QString::fromStdString(index_->labelForEntry(i));
             child->total_value_size = index_->entries()[i].value_size;
