@@ -4,6 +4,7 @@
 #include <QColor>
 #include <QRectF>
 #include <QVector>
+#include <vector>
 
 class QSGGeometryNode;
 class QSGNode;
@@ -16,7 +17,7 @@ struct OverlayQuad {
     qreal outlineWidth{0.0};
 };
 
-/// Owns one reusable colored-quad scene-graph batch. The layer is render-thread
+/// Owns reusable colored-quad scene-graph batches. The layer is render-thread
 /// state; callers publish immutable snapshots from the GUI thread separately.
 class OverlayQuadLayer final {
    public:
@@ -25,8 +26,13 @@ class OverlayQuadLayer final {
     [[nodiscard]] QSGNode* node() const;
 
    private:
-    QSGGeometryNode* node_{nullptr};
-    int vertex_capacity_{0};
+    struct NodeSlot {
+        QSGGeometryNode* node{nullptr};
+        int capacity{0};
+    };
+    /// Consecutive sibling nodes; large batches are split so no single
+    /// geometry exceeds the scene graph's 16-bit index range.
+    std::vector<NodeSlot> nodes_;
 };
 
 #endif  // BEDROCKMAP_OVERLAYQUADLAYER_H
