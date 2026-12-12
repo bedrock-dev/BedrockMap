@@ -33,58 +33,6 @@ Item {
         filterRegex: root.filterRegex
     }
 
-    component RecordLabel: Item {
-        id: recordLabel
-        property string label
-        property string icon
-        property real leftPadding: 0
-        property real rightPadding: 0
-        property color textColor: Theme.text
-        property alias font: recordText.font
-        readonly property bool hasIcon: icon.length > 0
-        readonly property bool usesThemeIcon: hasIcon && !icon.startsWith("qrc:/")
-        readonly property real iconSpace: hasIcon ? Theme.iconSmallSize + Theme.gapMedium : 0
-        implicitHeight: Math.max(Theme.iconSmallSize, recordText.implicitHeight)
-        implicitWidth: leftPadding + rightPadding + recordText.implicitWidth + iconSpace
-
-        Row {
-            anchors.fill: parent
-            anchors.leftMargin: recordLabel.leftPadding
-            anchors.rightMargin: recordLabel.rightPadding
-            spacing: Theme.gapMedium
-
-            AppIcon {
-                id: themedRecordIcon
-                width: Theme.iconSmallSize
-                height: width
-                anchors.verticalCenter: parent.verticalCenter
-                visible: recordLabel.usesThemeIcon
-                name: visible ? recordLabel.icon : ""
-                iconSize: width
-                iconColor: recordLabel.textColor
-            }
-            Image {
-                id: recordIcon
-                width: Theme.iconSmallSize
-                height: width
-                anchors.verticalCenter: parent.verticalCenter
-                visible: recordLabel.hasIcon && !recordLabel.usesThemeIcon
-                source: visible ? recordLabel.icon : ""
-                sourceSize.width: width * 2
-                sourceSize.height: height * 2
-                fillMode: Image.PreserveAspectFit
-            }
-            Text {
-                id: recordText
-                width: Math.max(0, parent.width - x)
-                anchors.verticalCenter: parent.verticalCenter
-                text: recordLabel.label
-                color: recordLabel.textColor
-                elide: Text.ElideRight
-            }
-        }
-    }
-
     function clampItemListWidth(value) {
         return Math.max(120, Math.min(value, Math.max(120, width - 260)))
     }
@@ -117,7 +65,7 @@ Item {
         }
     }
 
-    NbtRecordSelectionDialog {
+    RecordSelectionDialog {
         id: advancedRecordDialog
         title: qsTr("Select records")
     }
@@ -212,78 +160,22 @@ Item {
                 spacing: Theme.gapTiny
                 visible: root.document && root.document.rootCount > 0
 
-                AppCard {
+                RecordListView {
                     visible: !root.singleColumn && root.showItemList
                     Layout.fillWidth: root.detailsHidden
                     Layout.preferredWidth: root.itemListWidth
                     Layout.fillHeight: true
-                    radius: root.embedded ? Theme.radiusMedium : Theme.radiusLarge
-                    color: Theme.surface
-                    border.width: root.embedded ? 0 : Theme.borderWidth
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: Theme.gapMedium
-                        spacing: Theme.gapSmall
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.gapSmall
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: root.itemListTitle + " (" + root.rootCount + ")"
-                                color: Theme.text
-                                font.pixelSize: Theme.fontMedium
-                                elide: Text.ElideRight
-                            }
-                            AppIconButton {
-                                iconName: "tools"
-                                label: qsTr("Select multiple records")
-                                buttonSize: Theme.iconButtonSmallSize
-                                Layout.preferredWidth: controlSize
-                                Layout.preferredHeight: controlSize
-                                onClicked: root.openAdvancedRecordSelection()
-                            }
-                        }
-                        ListView {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.rightMargin: -Theme.gapMedium
-                            clip: true
-                            model: recordFilter
-                            boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: AppScrollBar {}
-                            delegate: Rectangle {
-                                id: recordRow
-                                required property int index
-                                required property string label
-                                required property string itemIcon
-                                required property int sourceIndex
-                                width: ListView.view.width - Theme.gapMedium
-                                height: Theme.menuItemHeight
-                                radius: Theme.radiusSmall
-                                readonly property bool current: root.document && sourceIndex
-                                                                === root.document.currentIndex
-                                color: current ? Theme.accentSoft : (itemMouse.pressed ? Theme.surfaceAlt :
-                                                                                         "transparent")
-                                RecordLabel {
-                                    anchors.fill: parent
-                                    leftPadding: Theme.gapMedium
-                                    rightPadding: Theme.gapMedium
-                                    label: recordRow.label
-                                    icon: recordRow.itemIcon
-                                    textColor: recordRow.current ? Theme.accent : Theme.text
-                                    font.family: "JetBrains Mono"
-                                    font.pixelSize: Theme.fontMedium
-                                }
-                                MouseArea {
-                                    id: itemMouse
-                                    anchors.fill: parent
-                                    onClicked: if (root.document)
-                                    root.document.selectItem(recordRow.sourceIndex)
-                                }
-                            }
-                        }
+                    model: recordFilter
+                    currentIndex: root.document ? root.document.currentIndex : -1
+                    title: root.itemListTitle
+                    recordCount: root.rootCount
+                    showTools: true
+                    embedded: root.embedded
+                    onRecordActivated: sourceIndex => {
+                        if (root.document)
+                            root.document.selectItem(sourceIndex)
                     }
+                    onToolsRequested: root.openAdvancedRecordSelection()
                 }
 
                 Rectangle {

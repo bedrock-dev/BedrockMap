@@ -732,7 +732,7 @@ Item {
             }
         }
 
-        GlobalNbtPage {
+        GlobalDataPage {
             anchors.fill: parent
             visible: workspace.section >= 1
             section: workspace.section >= 1 && workspace.section - 1 < workspace.globalSections.length

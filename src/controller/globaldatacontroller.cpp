@@ -3,45 +3,21 @@
 #include <qurl.h>
 
 #include <QCoreApplication>
-#include <QFileInfo>
-#include <QMetaObject>
-#include <QUuid>
 #include <QtConcurrent>
 #include <algorithm>
 #include <utility>
 
 #include "base/appcontext.h"
-#include "controller/mcstructurevolumesource.h"
+#include "controller/globalstructuresection.h"
 #include "controller/nbtdocumentcontroller.h"
 #include "global.h"
 #include "loader/asynclevelloader.h"
-#include "utils.h"
 
 namespace {
 
-    const QString MC_STRUCTURE_NAME_PREFIX = "structuretemplate_mystructure:";
     NbtItemPresenter rootKeyPresenter(QString icon) {
         return [icon = std::move(icon)](const bl::nbt::compound_tag*, int, const QString& raw_key) {
             return NbtItemPresentation{raw_key, icon};
-        };
-    }
-
-    NbtItemPresenter structurePresneter(QString icon) {
-        // remove
-        return [icon = std::move(icon)](const bl::nbt::compound_tag*, int, const QString& rawKey) {
-            auto newKey = rawKey.startsWith(MC_STRUCTURE_NAME_PREFIX) ? rawKey.sliced(MC_STRUCTURE_NAME_PREFIX.length()) : rawKey;
-            return NbtItemPresentation{newKey, icon};
-        };
-    }
-
-    NbtImportedRootInitializer structureRootInitializer() {
-        return [](bl::nbt::compound_tag* root, const QString& fileName) {
-            if (!root) return QString{};
-            const QString stem = QFileInfo(fileName).completeBaseName().trimmed();
-            if (stem.isEmpty()) return QString{};
-            const QString key = MC_STRUCTURE_NAME_PREFIX + stem;
-            root->set_key(key.toStdString());
-            return key;
         };
     }
 
@@ -71,14 +47,6 @@ namespace {
         };
     }
 
-    NbtKeyResolver structureKeyResolver() {
-        return [](bl::nbt::compound_tag* root, int, const QString& existing) {
-            if (existing.startsWith(MC_STRUCTURE_NAME_PREFIX)) return existing;
-            if (!root->get_by_path("format_version") || !root->get_by_path("size")) return QString{};
-            return MC_STRUCTURE_NAME_PREFIX + QUuid::createUuid().toString(QUuid::WithoutBraces).slice(8);
-        };
-    }
-
     NbtKeyResolver otherKeyResolver() {
         return [](bl::nbt::compound_tag*, int, const QString& existing) {
             return !existing.isEmpty() && bl::global_key::is_other_key(existing.toStdString()) ? existing : QString{};
@@ -88,23 +56,19 @@ namespace {
 
 GlobalNbtSection::GlobalNbtSection(GlobalNbtPolicy policy, std::vector<std::unique_ptr<bl::nbt::compound_tag>> roots,
                                    const QStringList& raw_keys, AppContext& context, QObject* parent)
-    : QObject(parent),
-      title_(std::move(policy.title)),
-      short_label_(std::move(policy.shortLabel)),
-      icon_name_(std::move(policy.iconName)),
-      count_(static_cast<int>(roots.size())),
-      show_count_(policy.showCount),
+    : GlobalDataSection(
+          NbtKind, GlobalDataSectionInfo{policy.title, std::move(policy.shortLabel), std::move(policy.iconName), policy.showCount}, parent),
       document_(new NbtDocumentController(this)),
       context_(context) {
-    document_->loadMemory(std::move(roots), raw_keys, title_, policy.presenter);
+    document_->loadMemory(std::move(roots), raw_keys, title(), policy.presenter);
     document_->setReadOnly(policy.readOnly);
     document_->setClipboard(&context_.binaryClipboard());
     document_->setSingleRecord(policy.singleRecord);
     document_->setSingleRecordKey(std::move(policy.fixedKey));
     document_->setKeyResolver(std::move(policy.keyResolver));
     document_->setImportedRootInitializer(std::move(policy.importedRootInitializer));
-    connect(document_, &NbtDocumentController::dirtyChanged, this, &GlobalNbtSection::dirtyChanged);
-    if (policy.structurePreview) enableStructurePreview();
+    connect(document_, &NbtDocumentController::dirtyChanged, this, &GlobalDataSection::dirtyChanged);
+    connect(document_, &NbtDocumentController::itemsChanged, this, &GlobalDataSection::countChanged);
     if (policy.mapPreview) enableMapPreview();
 }
 
@@ -118,22 +82,6 @@ void GlobalNbtSection::enableMapPreview() {
 
 void GlobalNbtSection::reloadMapPreview() {
     if (map_preview_) map_preview_->reload();
-}
-
-void GlobalNbtSection::enableStructurePreview() {
-    if (structure_preview_) return;
-    structure_preview_ = std::make_unique<BlockVolumeController>(std::make_unique<McstructureVolumeSource>(), context_);
-    connect(document_, &NbtDocumentController::currentIndexChanged, this, &GlobalNbtSection::reloadStructurePreview);
-    reloadStructurePreview();
-}
-
-void GlobalNbtSection::reloadStructurePreview() {
-    if (!structure_preview_) return;
-    std::shared_ptr<const bl::nbt::compound_tag> root = document_->itemCopy(document_->currentIndex());
-    if (root)
-        structure_preview_->load(std::move(root));
-    else
-        structure_preview_->clearPreview();
 }
 
 GlobalDataController::GlobalDataController(AppContext& context, QObject* parent) : QObject(parent), context_(context) {
@@ -210,12 +158,10 @@ GlobalNbtSection* GlobalDataController::appendGeneralSection(GlobalNbtPolicy pol
     return addSection(std::make_unique<GlobalNbtSection>(std::move(policy), std::move(roots), raw_keys, context_, this));
 }
 
-GlobalNbtSection* GlobalDataController::addSection(std::unique_ptr<GlobalNbtSection> section) {
-    auto* section_ptr = section.get();
-    connect(section.get(), &GlobalNbtSection::dirtyChanged, this, &GlobalDataController::dirtyChanged);
+void GlobalDataController::registerSection(std::unique_ptr<GlobalDataSection> section) {
+    connect(section.get(), &GlobalDataSection::dirtyChanged, this, &GlobalDataController::dirtyChanged);
     sections_storage_.push_back(std::move(section));
     sections_.push_back(QVariant::fromValue(static_cast<QObject*>(sections_storage_.back().get())));
-    return section_ptr;
 }
 
 void GlobalDataController::appendVillageSection(std::shared_ptr<GlobalNBTLoadResult> result) {
@@ -340,13 +286,7 @@ void GlobalDataController::publish(std::shared_ptr<GlobalNBTLoadResult> result) 
     portals.fixedKey = QStringLiteral("portals");
     appendGeneralSection(std::move(portals), result->portalData.data());
 
-    auto structures = make_policy(QStringLiteral("Structures"), QStringLiteral("S"), QStringLiteral("structure"));
-    structures.showCount = false;
-    structures.structurePreview = true;
-    structures.presenter = structurePresneter(QStringLiteral("structure"));
-    structures.keyResolver = structureKeyResolver();
-    structures.importedRootInitializer = structureRootInitializer();
-    appendGeneralSection(std::move(structures), result->structuresData.data());
+    addSection(std::make_unique<GlobalStructureSection>(std::move(result->structuresData), context_, this));
 
     auto maps = make_policy(QStringLiteral("Maps"), QStringLiteral("M"), QStringLiteral("map_item"));
     maps.mapPreview = true;

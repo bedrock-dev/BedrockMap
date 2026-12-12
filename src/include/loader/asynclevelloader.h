@@ -3,6 +3,7 @@
 
 #include <qimage.h>
 
+#include <QByteArray>
 #include <QRegion>
 #include <atomic>
 #include <memory>
@@ -33,7 +34,7 @@ struct GlobalNBTLoadResult {
     bl::general_kv_nbts portalData;
     bl::general_kv_nbts playerData;
     bl::general_kv_nbts mapData;
-    bl::general_kv_nbts structuresData;
+    std::vector<std::pair<std::string, QByteArray>> structuresData;
     bl::general_kv_nbts otherData;
 
     void clear() {
@@ -41,7 +42,7 @@ struct GlobalNBTLoadResult {
         portalData.clear_data();
         playerData.clear_data();
         mapData.clear_data();
-        structuresData.clear_data();
+        structuresData.clear();
         otherData.clear_data();
     }
 };

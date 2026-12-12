@@ -114,6 +114,23 @@ BlockVolumeLoadResult McstructureVolumeSource::load(const BlockVolumeRequest& re
     return loadStructure(request, reportProgress);
 }
 
+bool McstructureVolumeSource::validate(const QByteArray& raw, QString& error) {
+    try {
+        auto structure = parseBytes(raw, error);
+        if (!structure) return false;
+        if (structure->size_x() <= 0 || structure->size_y() <= 0 || structure->size_z() <= 0) {
+            error = QCoreApplication::translate("BlockVolumeController", "Invalid or unsupported mcstructure file.");
+            return false;
+        }
+        error.clear();
+        return true;
+    } catch (const std::exception& exception) {
+        error = QCoreApplication::translate("BlockVolumeController", "Could not read the structure: %1")
+                    .arg(QString::fromUtf8(exception.what()));
+        return false;
+    }
+}
+
 BlockVolumeLoadResult McstructureVolumeSource::loadStructure(const BlockVolumeRequest& request,
                                                              const std::function<void(int)>& reportProgress) {
     BlockVolumeLoadResult result;

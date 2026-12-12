@@ -908,7 +908,7 @@
     <name>GlobalNbtPage</name>
     <message>
         <source>Records</source>
-        <translation type="unfinished">Records</translation>
+        <translation>Records</translation>
     </message>
     <message>
         <source>No map image available</source>
@@ -941,6 +941,36 @@
     <message>
         <source>Lock map image</source>
         <translation>Lock map image</translation>
+    </message>
+</context>
+<context>
+    <name>GlobalStructurePage</name>
+    <message>
+        <source>Select structures</source>
+        <translation>Select structures</translation>
+    </message>
+    <message>
+        <source>Structures</source>
+        <translation>Structures</translation>
+    </message>
+</context>
+<context>
+    <name>GlobalStructureSection</name>
+    <message>
+        <source>Select a structure to replace.</source>
+        <translation>Select a structure to replace.</translation>
+    </message>
+    <message>
+        <source>Select a structure to export.</source>
+        <translation>Select a structure to export.</translation>
+    </message>
+    <message>
+        <source>There are no selected structure records to export.</source>
+        <translation>There are no selected structure records to export.</translation>
+    </message>
+    <message>
+        <source>Cannot write file: %1</source>
+        <translation>Cannot write file: %1</translation>
     </message>
 </context>
 <context>
@@ -1706,7 +1736,7 @@
     <name>NbtDocumentView</name>
     <message>
         <source>Records</source>
-        <translation type="unfinished">Records</translation>
+        <translation>Records</translation>
     </message>
     <message>
         <source>Select records</source>
@@ -1730,7 +1760,7 @@
     </message>
     <message>
         <source>No records</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">No records</translation>
     </message>
     <message>
         <source>Search nodes</source>
@@ -1801,57 +1831,6 @@
     <message>
         <source>Paste</source>
         <translation type="unfinished">Paste</translation>
-    </message>
-</context>
-<context>
-    <name>NbtRecordSelectionDialog</name>
-    <message>
-        <source>Export selected records</source>
-        <translation>Export selected records</translation>
-    </message>
-    <message>
-        <source>Export failed</source>
-        <translation>Export failed</translation>
-    </message>
-    <message>
-        <source>Export successful</source>
-        <translation>Export successful</translation>
-    </message>
-    <message>
-        <source>Delete selected records</source>
-        <translation>Delete selected records</translation>
-    </message>
-    <message>
-        <source>Delete %1 selected records?</source>
-        <translation>Delete %1 selected records?</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Delete</translation>
-    </message>
-    <message>
-        <source>Delete failed</source>
-        <translation>Delete failed</translation>
-    </message>
-    <message>
-        <source>%1 of %2 records selected</source>
-        <translation>%1 of %2 records selected</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>Select all</translation>
-    </message>
-    <message>
-        <source>Invert</source>
-        <translation>Invert</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation>Export</translation>
     </message>
 </context>
 <context>
@@ -1943,65 +1922,6 @@
     <message>
         <source>Long Array</source>
         <translation>Long Array</translation>
-    </message>
-</context>
-<context>
-    <name>NbtToolbar</name>
-    <message>
-        <source>Search</source>
-        <translation type="unfinished">Search</translation>
-    </message>
-    <message>
-        <source>Export all</source>
-        <translation>Export all</translation>
-    </message>
-    <message>
-        <source>Export current</source>
-        <translation>Export current</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="unfinished">Add</translation>
-    </message>
-    <message>
-        <source>Import</source>
-        <translation type="unfinished">Import</translation>
-    </message>
-    <message>
-        <source>Search (regular expression)</source>
-        <translation>Search (regular expression)</translation>
-    </message>
-    <message>
-        <source>Use plain text search</source>
-        <translation>Use plain text search</translation>
-    </message>
-    <message>
-        <source>Use regular expression search</source>
-        <translation>Use regular expression search</translation>
-    </message>
-    <message>
-        <source>Show NBT details</source>
-        <translation>Show NBT details</translation>
-    </message>
-    <message>
-        <source>Hide NBT details</source>
-        <translation>Hide NBT details</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Clear</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="unfinished">Save</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="unfinished">Close</translation>
     </message>
 </context>
 <context>
@@ -2181,6 +2101,135 @@
     <message>
         <source>Request access</source>
         <translation>Request access</translation>
+    </message>
+</context>
+<context>
+    <name>RecordListView</name>
+    <message>
+        <source>Records</source>
+        <translation>Records</translation>
+    </message>
+    <message>
+        <source>Select multiple records</source>
+        <translation>Select multiple records</translation>
+    </message>
+    <message>
+        <source>No records</source>
+        <translation>No records</translation>
+    </message>
+</context>
+<context>
+    <name>RecordSelectionDialog</name>
+    <message>
+        <source>Export selected records</source>
+        <translation>Export selected records</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>Export failed</translation>
+    </message>
+    <message>
+        <source>Export successful</source>
+        <translation>Export successful</translation>
+    </message>
+    <message>
+        <source>Delete selected records</source>
+        <translation>Delete selected records</translation>
+    </message>
+    <message>
+        <source>Delete %1 selected records?</source>
+        <translation>Delete %1 selected records?</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Delete failed</source>
+        <translation>Delete failed</translation>
+    </message>
+    <message>
+        <source>%1 of %2 records selected</source>
+        <translation>%1 of %2 records selected</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Select all</translation>
+    </message>
+    <message>
+        <source>Invert</source>
+        <translation>Invert</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Export</translation>
+    </message>
+</context>
+<context>
+    <name>RecordToolbar</name>
+    <message>
+        <source>Search</source>
+        <translation type="unfinished">Search</translation>
+    </message>
+    <message>
+        <source>Export all</source>
+        <translation>Export all</translation>
+    </message>
+    <message>
+        <source>Export current</source>
+        <translation>Export current</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">Add</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation type="unfinished">Import</translation>
+    </message>
+    <message>
+        <source>Search (regular expression)</source>
+        <translation>Search (regular expression)</translation>
+    </message>
+    <message>
+        <source>Use plain text search</source>
+        <translation>Use plain text search</translation>
+    </message>
+    <message>
+        <source>Use regular expression search</source>
+        <translation>Use regular expression search</translation>
+    </message>
+    <message>
+        <source>Show NBT details</source>
+        <translation>Show NBT details</translation>
+    </message>
+    <message>
+        <source>Hide NBT details</source>
+        <translation>Hide NBT details</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished">Save</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">Close</translation>
     </message>
 </context>
 <context>
@@ -2996,6 +3045,53 @@
     <message>
         <source>I understand</source>
         <translation>I understand</translation>
+    </message>
+</context>
+<context>
+    <name>StructureDocumentActions</name>
+    <message>
+        <source>Import structure</source>
+        <translation>Import structure</translation>
+    </message>
+    <message>
+        <source>Import failed</source>
+        <translation>Import failed</translation>
+    </message>
+    <message>
+        <source>Import successful</source>
+        <translation>Import successful</translation>
+    </message>
+    <message>
+        <source>Replace structure</source>
+        <translation>Replace structure</translation>
+    </message>
+    <message>
+        <source>Export current structure</source>
+        <translation>Export current structure</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>Export failed</translation>
+    </message>
+    <message>
+        <source>Export successful</source>
+        <translation>Export successful</translation>
+    </message>
+    <message>
+        <source>Delete structure</source>
+        <translation>Delete structure</translation>
+    </message>
+    <message>
+        <source>Delete the selected structure? This cannot be undone after saving.</source>
+        <translation>Delete the selected structure? This cannot be undone after saving.</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Delete failed</source>
+        <translation>Delete failed</translation>
     </message>
 </context>
 <context>

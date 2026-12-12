@@ -7,10 +7,12 @@
 #include "controller/blockvolumecontroller.h"
 #include "controller/chunkeditorcontroller.h"
 #include "controller/globaldatacontroller.h"
+#include "controller/globalstructuresection.h"
 #include "controller/mapcontroller.h"
 #include "controller/mapitemcontroller.h"
 #include "controller/nbtdocumentcontroller.h"
 #include "controller/nbtrecordfiltermodel.h"
+#include "controller/recordfiltermodel.h"
 #include "controller/regionimportcontroller.h"
 #include "controller/runtimesettings.h"
 #include "controller/sessioncontroller.h"
@@ -36,6 +38,19 @@ struct NbtTreeModelQml {
     Q_GADGET
     QML_FOREIGN(NbtTreeModel)
     QML_NAMED_ELEMENT(NbtTreeModel)
+};
+
+struct RecordFilterModelQml {
+    Q_GADGET
+    QML_FOREIGN(RecordFilterModel)
+    QML_NAMED_ELEMENT(RecordFilterModel)
+    QML_UNCREATABLE("Use NbtRecordFilterModel or RecordListFilterModel")
+};
+
+struct RecordListFilterModelQml {
+    Q_GADGET
+    QML_FOREIGN(RecordListFilterModel)
+    QML_NAMED_ELEMENT(RecordListFilterModel)
 };
 
 struct NbtRecordFilterModelQml {
@@ -86,11 +101,32 @@ struct GlobalDataControllerQml {
     QML_UNCREATABLE("Provided by WorldSession")
 };
 
+struct GlobalDataSectionQml {
+    Q_GADGET
+    QML_FOREIGN(GlobalDataSection)
+    QML_NAMED_ELEMENT(GlobalDataSection)
+    QML_UNCREATABLE("Created by GlobalDataController")
+};
+
 struct GlobalNbtSectionQml {
     Q_GADGET
     QML_FOREIGN(GlobalNbtSection)
     QML_NAMED_ELEMENT(GlobalNbtSection)
     QML_UNCREATABLE("Created by GlobalDataController")
+};
+
+struct GlobalStructureSectionQml {
+    Q_GADGET
+    QML_FOREIGN(GlobalStructureSection)
+    QML_NAMED_ELEMENT(GlobalStructureSection)
+    QML_UNCREATABLE("Created by GlobalDataController")
+};
+
+struct StructureRecordModelQml {
+    Q_GADGET
+    QML_FOREIGN(StructureRecordModel)
+    QML_NAMED_ELEMENT(StructureRecordModel)
+    QML_UNCREATABLE("Created by GlobalStructureSection")
 };
 
 struct MapControllerQml {

@@ -7,18 +7,25 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import "controls"
 
+// Multi-select export/delete over a record list. `target` must provide
+// exportItems(indices, url), removeItems(indices), lastError and, optionally,
+// readOnly. `items` holds {text, value} entries where value is a source index.
 AppDialog {
     id: root
 
-    property var document: null
+    property var target: null
     property var items: []
     property var selectedValues: []
+    property string singleExportSuffix: "nbt"
+    property string multipleExportSuffix: "nbts"
+    property var singleExportFilters: FileDialogSupport.nbtRecordFilters
+    property var multipleExportFilters: FileDialogSupport.nbtRecordFilters
     readonly property int selectedCount: selectedValues.length
 
     preferredWidth: Theme.ui(460)
 
-    function openFor(editorDocument, newItems) {
-        document = editorDocument
+    function openFor(newTarget, newItems) {
+        target = newTarget
         items = newItems || []
         selectedValues = []
         open()
@@ -43,7 +50,9 @@ AppDialog {
         selectedValues = items.map(item => item.value).filter(value => current.indexOf(value) < 0)
     }
     function openExportDialog() {
-        const fileName = root.selectedCount > 1 ? "records.nbts" : "record.nbt"
+        const multiple = root.selectedCount > 1
+        const suffix = multiple ? root.multipleExportSuffix : root.singleExportSuffix
+        const fileName = (multiple ? "records" : "record") + "." + suffix
         exportDialog.selectedFile = FileDialogSupport.selectedUrl(exportDialog, fileName)
         exportDialog.open()
     }
@@ -58,11 +67,11 @@ AppDialog {
         id: exportDialog
         title: qsTr("Export selected records")
         fileMode: FileDialog.SaveFile
-        defaultSuffix: root.selectedCount > 1 ? "nbts" : "nbt"
-        nameFilters: FileDialogSupport.nbtRecordFilters
+        defaultSuffix: root.selectedCount > 1 ? root.multipleExportSuffix : root.singleExportSuffix
+        nameFilters: root.selectedCount > 1 ? root.multipleExportFilters : root.singleExportFilters
         onAccepted: {
-            if (!root.document || !root.document.exportItems(root.selectedValues, selectedUrl)) {
-                AppErrorReporter.report(qsTr("Export failed"), root.document)
+            if (!root.target || !root.target.exportItems(root.selectedValues, selectedUrl)) {
+                AppErrorReporter.report(qsTr("Export failed"), root.target)
                 return
             }
             App.notifications.info(qsTr("Export successful"))
@@ -76,8 +85,8 @@ AppDialog {
         confirmText: qsTr("Delete")
         danger: true
         onConfirmed: {
-            if (!root.document || !root.document.removeItems(root.selectedValues)) {
-                AppErrorReporter.report(qsTr("Delete failed"), root.document)
+            if (!root.target || !root.target.removeItems(root.selectedValues)) {
+                AppErrorReporter.report(qsTr("Delete failed"), root.target)
                 return
             }
             root.close()
@@ -146,13 +155,13 @@ AppDialog {
             DialogButton {
                 text: qsTr("Export")
                 primary: true
-                enabled: root.selectedCount > 0 && !!root.document
+                enabled: root.selectedCount > 0 && !!root.target
                 onClicked: root.openExportDialog()
             }
             DialogButton {
                 text: qsTr("Delete")
                 danger: true
-                enabled: root.selectedCount > 0 && !!root.document && !root.document.readOnly
+                enabled: root.selectedCount > 0 && !!root.target && !root.target.readOnly
                 onClicked: deleteDialog.open()
             }
         }

@@ -278,8 +278,11 @@ void AsyncLevelLoader::loadGlobalData(GlobalNBTLoadResult& result, std::atomic_b
 
     LOG_F(INFO, "Loading Global Data(Structures)");
     storage_.level().foreach_key_with_prefix(
-        "structuretemplate_", [&result, &stop](const auto& key, const auto& value) { result.structuresData.append_nbt(key, value); }, stop,
-        setting::current().maxGlobalDataLoadCount);
+        "structuretemplate_",
+        [&result](const auto& key, const auto& value) {
+            result.structuresData.emplace_back(std::string(key), QByteArray(value.data(), static_cast<qsizetype>(value.size())));
+        },
+        stop, setting::current().maxGlobalDataLoadCount);
 
     LOG_F(INFO, "Loading Global Data(Player)");
 

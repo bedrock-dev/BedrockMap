@@ -13,15 +13,13 @@ Item {
     property string itemFilter: ""
     property bool itemFilterRegex: false
     property var document: section ? section.document : null
-    readonly property var structurePreview: section ? section.structurePreview : null
-    readonly property bool hasStructurePreview: !!structurePreview
     readonly property var mapPreview: section ? section.mapPreview : null
     readonly property bool hasMapPreview: !!mapPreview
     readonly property bool singleRecord: !!document && document.singleRecord
     readonly property bool compact: Theme.compact
     property bool detailsHidden: false
 
-    onSectionChanged: detailsHidden = !!section && (!!section.structurePreview || !!section.mapPreview)
+    onSectionChanged: detailsHidden = !!section && !!section.mapPreview
 
     function reportMapChange(controller, ok) {
         if (!ok)
@@ -129,9 +127,8 @@ Item {
             id: panes
             readonly property real editorMinimumWidth: Theme.ui(page.detailsHidden ? 200 : 420)
             readonly property real previewMinimumWidth: Theme.ui(320)
-            readonly property bool previewBeside: (page.hasStructurePreview || page.hasMapPreview) && width
-                                                  >= editorMinimumWidth + previewMinimumWidth + Theme.gapSmall && width
-                                                  >= height * 1.1
+            readonly property bool previewBeside: page.hasMapPreview && width >= editorMinimumWidth
+                                                  + previewMinimumWidth + Theme.gapSmall && width >= height * 1.1
             Layout.fillWidth: true
             Layout.fillHeight: true
             orientation: previewBeside ? Qt.Horizontal : Qt.Vertical
@@ -151,16 +148,6 @@ Item {
                 itemListTitle: qsTr("Records")
                 showItemList: !page.singleRecord
                 detailsHidden: page.detailsHidden
-            }
-
-            VoxelView {
-                visible: page.hasStructurePreview
-                SplitView.fillWidth: !panes.previewBeside
-                SplitView.minimumWidth: panes.previewBeside ? panes.previewMinimumWidth : 0
-                SplitView.minimumHeight: panes.previewBeside ? 0 : Math.min(Theme.ui(180), panes.height * 0.5)
-                SplitView.preferredWidth: panes.width * (page.detailsHidden ? 0.65 : 0.45)
-                SplitView.preferredHeight: panes.height * 0.5
-                controller: page.structurePreview
             }
 
             AppCard {

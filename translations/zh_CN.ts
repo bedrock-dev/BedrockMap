@@ -944,6 +944,36 @@
     </message>
 </context>
 <context>
+    <name>GlobalStructurePage</name>
+    <message>
+        <source>Select structures</source>
+        <translation>选择结构</translation>
+    </message>
+    <message>
+        <source>Structures</source>
+        <translation>结构</translation>
+    </message>
+</context>
+<context>
+    <name>GlobalStructureSection</name>
+    <message>
+        <source>Select a structure to replace.</source>
+        <translation>请选择要替换的结构。</translation>
+    </message>
+    <message>
+        <source>Select a structure to export.</source>
+        <translation>请选择要导出的结构。</translation>
+    </message>
+    <message>
+        <source>There are no selected structure records to export.</source>
+        <translation>没有选中要导出的结构记录。</translation>
+    </message>
+    <message>
+        <source>Cannot write file: %1</source>
+        <translation>无法写入文件：%1</translation>
+    </message>
+</context>
+<context>
     <name>HistoryLogDialog</name>
     <message>
         <source>View historical log</source>
@@ -1804,57 +1834,6 @@
     </message>
 </context>
 <context>
-    <name>NbtRecordSelectionDialog</name>
-    <message>
-        <source>Export selected records</source>
-        <translation>导出选中的记录</translation>
-    </message>
-    <message>
-        <source>Export failed</source>
-        <translation>导出失败</translation>
-    </message>
-    <message>
-        <source>Export successful</source>
-        <translation>导出成功</translation>
-    </message>
-    <message>
-        <source>Delete selected records</source>
-        <translation>删除选中的记录</translation>
-    </message>
-    <message>
-        <source>Delete %1 selected records?</source>
-        <translation>删除选中的 %1 条记录？</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>删除</translation>
-    </message>
-    <message>
-        <source>Delete failed</source>
-        <translation>删除失败</translation>
-    </message>
-    <message>
-        <source>%1 of %2 records selected</source>
-        <translation>已选择 %1 / %2 条记录</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>全选</translation>
-    </message>
-    <message>
-        <source>Invert</source>
-        <translation>反选</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>取消</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation>导出</translation>
-    </message>
-</context>
-<context>
     <name>NbtTagDialog</name>
     <message>
         <source>Add NBT tag</source>
@@ -1943,65 +1922,6 @@
     <message>
         <source>Long Array</source>
         <translation>长整型数组</translation>
-    </message>
-</context>
-<context>
-    <name>NbtToolbar</name>
-    <message>
-        <source>Search</source>
-        <translation>搜索</translation>
-    </message>
-    <message>
-        <source>Export all</source>
-        <translation>导出全部</translation>
-    </message>
-    <message>
-        <source>Export current</source>
-        <translation>导出当前</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation>添加</translation>
-    </message>
-    <message>
-        <source>Import</source>
-        <translation>导入</translation>
-    </message>
-    <message>
-        <source>Search (regular expression)</source>
-        <translation>搜索（正则表达式）</translation>
-    </message>
-    <message>
-        <source>Use plain text search</source>
-        <translation>使用普通文本搜索</translation>
-    </message>
-    <message>
-        <source>Use regular expression search</source>
-        <translation>使用正则表达式搜索</translation>
-    </message>
-    <message>
-        <source>Show NBT details</source>
-        <translation>显示 NBT 详情</translation>
-    </message>
-    <message>
-        <source>Hide NBT details</source>
-        <translation>隐藏 NBT 详情</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>替换</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>清空</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>保存</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>关闭</translation>
     </message>
 </context>
 <context>
@@ -2181,6 +2101,135 @@
     <message>
         <source>Request access</source>
         <translation>申请权限</translation>
+    </message>
+</context>
+<context>
+    <name>RecordListView</name>
+    <message>
+        <source>Records</source>
+        <translation>记录</translation>
+    </message>
+    <message>
+        <source>Select multiple records</source>
+        <translation>选择多条记录</translation>
+    </message>
+    <message>
+        <source>No records</source>
+        <translation>没有记录</translation>
+    </message>
+</context>
+<context>
+    <name>RecordSelectionDialog</name>
+    <message>
+        <source>Export selected records</source>
+        <translation>导出选中的记录</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>导出失败</translation>
+    </message>
+    <message>
+        <source>Export successful</source>
+        <translation>导出成功</translation>
+    </message>
+    <message>
+        <source>Delete selected records</source>
+        <translation>删除选中的记录</translation>
+    </message>
+    <message>
+        <source>Delete %1 selected records?</source>
+        <translation>删除选中的 %1 条记录？</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Delete failed</source>
+        <translation>删除失败</translation>
+    </message>
+    <message>
+        <source>%1 of %2 records selected</source>
+        <translation>已选择 %1 / %2 条记录</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>全选</translation>
+    </message>
+    <message>
+        <source>Invert</source>
+        <translation>反选</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>导出</translation>
+    </message>
+</context>
+<context>
+    <name>RecordToolbar</name>
+    <message>
+        <source>Search</source>
+        <translation>搜索</translation>
+    </message>
+    <message>
+        <source>Export all</source>
+        <translation>导出全部</translation>
+    </message>
+    <message>
+        <source>Export current</source>
+        <translation>导出当前</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>添加</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>导入</translation>
+    </message>
+    <message>
+        <source>Search (regular expression)</source>
+        <translation>搜索（正则表达式）</translation>
+    </message>
+    <message>
+        <source>Use plain text search</source>
+        <translation>使用普通文本搜索</translation>
+    </message>
+    <message>
+        <source>Use regular expression search</source>
+        <translation>使用正则表达式搜索</translation>
+    </message>
+    <message>
+        <source>Show NBT details</source>
+        <translation>显示 NBT 详情</translation>
+    </message>
+    <message>
+        <source>Hide NBT details</source>
+        <translation>隐藏 NBT 详情</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>替换</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>清空</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
     </message>
 </context>
 <context>
@@ -2996,6 +3045,53 @@
     <message>
         <source>I understand</source>
         <translation>我已了解</translation>
+    </message>
+</context>
+<context>
+    <name>StructureDocumentActions</name>
+    <message>
+        <source>Import structure</source>
+        <translation>导入结构</translation>
+    </message>
+    <message>
+        <source>Import failed</source>
+        <translation>导入失败</translation>
+    </message>
+    <message>
+        <source>Import successful</source>
+        <translation>导入成功</translation>
+    </message>
+    <message>
+        <source>Replace structure</source>
+        <translation>替换结构</translation>
+    </message>
+    <message>
+        <source>Export current structure</source>
+        <translation>导出当前结构</translation>
+    </message>
+    <message>
+        <source>Export failed</source>
+        <translation>导出失败</translation>
+    </message>
+    <message>
+        <source>Export successful</source>
+        <translation>导出成功</translation>
+    </message>
+    <message>
+        <source>Delete structure</source>
+        <translation>删除结构</translation>
+    </message>
+    <message>
+        <source>Delete the selected structure? This cannot be undone after saving.</source>
+        <translation>删除所选结构吗？保存后无法撤销。</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Delete failed</source>
+        <translation>删除失败</translation>
     </message>
 </context>
 <context>
