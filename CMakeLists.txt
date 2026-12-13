@@ -273,6 +273,12 @@ endif()
 # Target: BedrockMapBenchmark (console, excluded from normal builds)
 add_subdirectory(${PROJECT_SOURCE_DIR}/benchmark)
 
+# Targets: tst_* core tests (excluded from normal builds, run with CTest)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
+    enable_testing()
+    add_subdirectory(${PROJECT_SOURCE_DIR}/test)
+endif()
+
 # Shared translations
 # The application embeds the catalogs; the core is scanned for its tr() strings.
 qt6_add_translations(TARGETS BedrockMap
@@ -391,7 +397,10 @@ if(WIN32)
             target_compile_options(${_target} PRIVATE ${_dbg_flag} -fno-omit-frame-pointer)
         endforeach()
         # The crash handler lives in the core. ntdll provides
-        # RtlLookupFunctionEntry/RtlVirtualUnwind.
+        # RtlLookupFunctionEntry/RtlVirtualUnwind; the vendored libbacktrace
+        # reads the executable's DWARF so the toolchain needs no extra package.
+        enable_language(C)
+        add_subdirectory(${PROJECT_SOURCE_DIR}/third/libbacktrace libbacktrace)
         target_compile_definitions(BedrockMapCore PUBLIC BEDROCKMAP_ENABLE_CRASH_HANDLER=1)
         target_link_libraries(BedrockMapCore PUBLIC backtrace ntdll)
     endif()

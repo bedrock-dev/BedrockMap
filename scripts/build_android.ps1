@@ -16,9 +16,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($Jobs -eq 0) { $Jobs = [Environment]::ProcessorCount }
+. (Join-Path $PSScriptRoot 'common.ps1')
 
 # Resolve local tools and output paths.
-$sourceDir = Split-Path -Parent $PSScriptRoot
+$sourceDir = Get-BedrockMapRoot
 $qtAndroid = Join-Path $QtRoot 'android_arm64_v8a'
 $qtHost = Join-Path $QtRoot 'mingw_64'
 $ndkBin = Join-Path $NdkRoot 'toolchains\llvm\prebuilt\windows-x86_64\bin'

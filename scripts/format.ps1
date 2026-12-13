@@ -3,10 +3,17 @@ param(
     [switch]$ForCommit
 )
 
-$root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'common.ps1')
+$root = Get-BedrockMapRoot
 Set-Location $root
 
-$qtBin = if ($env:QT_ROOT) { Join-Path $env:QT_ROOT "bin" }
+$qtPath = $null
+try {
+    $qtPath = Resolve-BedrockMapQtPath -BuildDir (Join-Path $root 'build') -PreferBuildCache
+} catch {
+    # Formatting can use qmlformat and clang-format already present on PATH.
+}
+$qtBin = if ($qtPath) { Join-Path $qtPath 'bin' }
 if ($qtBin -and (Test-Path -LiteralPath $qtBin)) {
     $env:PATH = "$qtBin;$env:PATH"
 }

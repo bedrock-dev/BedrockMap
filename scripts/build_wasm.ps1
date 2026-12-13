@@ -9,7 +9,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($Jobs -eq 0) { $Jobs = [Environment]::ProcessorCount }
-$sourceDir = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'common.ps1')
+$sourceDir = Get-BedrockMapRoot
 $qtWasm = Join-Path $QtRoot 'wasm_multithread'
 $qtHost = Join-Path $QtRoot 'mingw_64'
 $qtCmake = Join-Path $qtWasm 'bin/qt-cmake.bat'
@@ -31,11 +32,7 @@ try {
     cmake --build $BuildDir --target BedrockMap --parallel $Jobs
     if ($LASTEXITCODE -ne 0) { throw "Wasm build failed ($LASTEXITCODE)." }
     # Name the distribution directory after the configured application version.
-    $cache = Get-Content -LiteralPath (Join-Path $BuildDir 'CMakeCache.txt') -Raw
-    $version = [regex]::Match($cache, '(?m)^CMAKE_PROJECT_VERSION:STATIC=([^\r\n]+)').Groups[1].Value
-    $suffix = [regex]::Match($cache, '(?m)^BEDROCKMAP_VERSION_SUFFIX:STRING=([^\r\n]*)').Groups[1].Value
-    $versionName = "$version$suffix"
-    if (-not $version -or $versionName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw 'The configured application version is invalid.' }
+    $versionName = Get-BedrockMapVersion -BuildDir $BuildDir
     $distDir = Join-Path $sourceDir "dist/BedrockMap-$versionName-wasm"
     $runtimeFiles = @('index.html', 'BedrockMap.js', 'BedrockMap.wasm', 'qtloader.js', 'coi-serviceworker.js')
     foreach ($name in $runtimeFiles) {

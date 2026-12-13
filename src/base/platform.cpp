@@ -66,20 +66,43 @@ namespace platform {
             sink_printf(sink, "  [backtrace] %s (errno %d)\n", msg, errnum);
         }
 
-        int frame_cb(void* data, uintptr_t pc, const char* filename, int lineno, const char* function) {
+        int frame_cb(void* data, uintptr_t, const char* filename, int lineno, const char* function) {
             auto* sink = static_cast<Sink*>(data);
+            // Inlined calls report several entries for one PC, innermost first.
             if (function) {
-                sink_printf(sink, "  %s\n      at %s:%d (0x%llx)\n", function, filename ? filename : "?", lineno,
-                            static_cast<unsigned long long>(pc));
+                sink_printf(sink, "      %s\n        at %s:%d\n", function, filename ? filename : "?", lineno);
             } else if (filename) {
-                sink_printf(sink, "  %s:%d (0x%llx)\n", filename, lineno, static_cast<unsigned long long>(pc));
-            } else {
-                sink_printf(sink, "  0x%llx\n", static_cast<unsigned long long>(pc));
+                sink_printf(sink, "      %s:%d\n", filename, lineno);
             }
             return 0;  // keep walking
         }
 
-        void symbol_pc(Sink* sink, uintptr_t pc) { backtrace_pcinfo(g_state, pc, frame_cb, backtrace_error_cb, sink); }
+        /// Writes "#n module+0xRVA" for one frame, then the source location when
+        /// libbacktrace can resolve it. The stable frame label remains available
+        /// even when the corresponding module has no DWARF information.
+        void print_frame(Sink* sink, int index, uintptr_t pc) {
+            HMODULE module = nullptr;
+            char path[MAX_PATH] = "?";
+            if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                   reinterpret_cast<LPCSTR>(pc), &module) &&
+                module) {
+                const DWORD length = GetModuleFileNameA(module, path, MAX_PATH);
+                if (length == 0 || length >= MAX_PATH) strcpy_s(path, "?");
+            }
+            const char* name = path;
+            for (const char* cursor = path; *cursor; ++cursor) {
+                if (*cursor == '\\' || *cursor == '/') name = cursor + 1;
+            }
+            if (module) {
+                sink_printf(sink, "  #%d %s+0x%llx\n", index, name,
+                            static_cast<unsigned long long>(pc - reinterpret_cast<uintptr_t>(module)));
+            } else {
+                sink_printf(sink, "  #%d 0x%llx\n", index, static_cast<unsigned long long>(pc));
+            }
+            // Caller frames hold return addresses, which point after the call;
+            // look up the byte before so the call's own line is reported.
+            if (g_state) backtrace_pcinfo(g_state, index > 0 ? pc - 1 : pc, frame_cb, backtrace_error_cb, sink);
+        }
 
         // x64 unwinding uses the per-function .pdata/.xdata unwind info via
         // RtlLookupFunctionEntry/RtlVirtualUnwind (the same metadata the OS uses for
@@ -89,7 +112,7 @@ namespace platform {
         // unwind codes in .pdata describe the real frame layout for every function.
         void unwind_from_context(Sink* sink, PCONTEXT ctx, int skip_frames) {
             for (int frame = 0; frame < 64 && ctx->Rip != 0; ++frame) {
-                if (frame >= skip_frames) symbol_pc(sink, static_cast<uintptr_t>(ctx->Rip));
+                if (frame >= skip_frames) print_frame(sink, frame - skip_frames, static_cast<uintptr_t>(ctx->Rip));
                 DWORD64 image_base = 0;
                 auto* entry = RtlLookupFunctionEntry(ctx->Rip, &image_base, nullptr);
                 if (entry == nullptr) break;  // leaf frame, no unwind metadata
@@ -134,14 +157,11 @@ namespace platform {
                 sink_printf(&sink, "  %s of address 0x%llx\n", kind, static_cast<unsigned long long>(access[1]));
             }
             sink_printf(&sink, "Stack trace:\n");
-            if (g_state) {
-                // Start from the faulting instruction's register context so the crashing
-                // function is printed first.
-                CONTEXT ctx = *ep->ContextRecord;
-                unwind_from_context(&sink, &ctx, 0);
-            } else {
-                sink_printf(&sink, "  (backtrace state not initialized)\n");
-            }
+            if (!g_state) sink_printf(&sink, "  (stack symbols unavailable)\n");
+            // Start from the faulting instruction's register context so the crashing
+            // function is printed first.
+            CONTEXT ctx = *ep->ContextRecord;
+            unwind_from_context(&sink, &ctx, 0);
 #else
             sink_printf(&sink, "Stack trace:\n  (x86 unwind not supported)\n");
 #endif
@@ -162,16 +182,13 @@ namespace platform {
             Sink sink;
             sink_printf(&sink, "\n===== signal %d caught =====\n", sig);
             sink_printf(&sink, "Stack trace:\n");
-            if (g_state) {
-                // Synchronous call from the aborting code: snapshot the live stack and
-                // walk it with the same metadata-driven unwinder as the SEH path.
-                // libbacktrace cannot walk a MinGW PE stack on its own.
-                CONTEXT ctx;
-                RtlCaptureContext(&ctx);
-                unwind_from_context(&sink, &ctx, 1);  // skip this handler's own frame
-            } else {
-                sink_printf(&sink, "  (backtrace state not initialized)\n");
-            }
+            if (!g_state) sink_printf(&sink, "  (stack symbols unavailable)\n");
+            // Synchronous call from the aborting code: snapshot the live stack and
+            // walk it with the same metadata-driven unwinder as the SEH path.
+            // libbacktrace cannot walk a MinGW PE stack on its own.
+            CONTEXT ctx;
+            RtlCaptureContext(&ctx);
+            unwind_from_context(&sink, &ctx, 1);  // skip this handler's own frame
             sink_printf(&sink, "===== end =====\n");
 
             // Same routing as the SEH handler: into the normal run log + stderr.

@@ -29,13 +29,13 @@ namespace byte_format {
         compact.reserve(text.size());
         for (const QChar ch : text) {
             if (ch.isSpace()) continue;
-            if (!ch.isLetterOrNumber() || ch.unicode() > 0x7f) return std::nullopt;
-            compact.append(static_cast<char>(ch.unicode()));
+            const auto digit = ch.unicode();
+            if (!((digit >= '0' && digit <= '9') || (digit >= 'a' && digit <= 'f') || (digit >= 'A' && digit <= 'F'))) {
+                return std::nullopt;
+            }
+            compact.append(static_cast<char>(digit));
         }
         if (compact.isEmpty() || compact.size() % 2 != 0) return std::nullopt;
-        const QByteArray bytes = QByteArray::fromHex(compact);
-        // fromHex() silently skips invalid digits; reject any loss.
-        if (bytes.size() * 2 != compact.size()) return std::nullopt;
-        return bytes;
+        return QByteArray::fromHex(compact);
     }
 }  // namespace byte_format
