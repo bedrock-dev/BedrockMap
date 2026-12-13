@@ -30,7 +30,7 @@ class RenderTimings;
 class ResourceManager;
 
 struct GlobalNBTLoadResult {
-    bl::village_data villageData;
+    bl::general_kv_nbts villageData;
     bl::general_kv_nbts portalData;
     bl::general_kv_nbts playerData;
     bl::general_kv_nbts mapData;

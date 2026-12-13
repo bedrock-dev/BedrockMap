@@ -24,6 +24,9 @@ namespace leveldb {
 namespace testsupport {
     /// Builds the archive once per test executable in a temporary directory.
     [[nodiscard]] QString fixtureWorldArchive(QString* error = nullptr);
+
+    /// Builds a fixture key with the requested dimension spelling. An empty dimension omits the segment.
+    [[nodiscard]] std::string makeVillageKey(std::string_view uuid, std::string_view type, std::string_view dimension = {});
 }
 
 /// Creates a real temporary Bedrock world with a valid level.dat and LevelDB.

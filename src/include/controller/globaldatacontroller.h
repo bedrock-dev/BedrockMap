@@ -132,9 +132,9 @@ class GlobalDataController : public QObject {
         return section_ptr;
     }
     void registerSection(std::unique_ptr<GlobalDataSection> section);
-    void appendVillageSection(std::shared_ptr<GlobalNBTLoadResult> result);
+    void appendVillageSection(const GlobalNBTLoadResult& result);
+    void appendVillageRect(const bl::nbt::compound_tag& info, int dimension);
     void appendLevelDatSection();
-    void collectVillageRects(GlobalNBTLoadResult& result);
 
     QFutureWatcher<void> watcher_;
     std::shared_ptr<GlobalNBTLoadResult> result_;

@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 #include <QtConcurrent>
 #include <algorithm>
+#include <tuple>
 #include <utility>
 
 #include "base/appcontext.h"
@@ -164,38 +165,38 @@ void GlobalDataController::registerSection(std::unique_ptr<GlobalDataSection> se
     sections_.push_back(QVariant::fromValue(static_cast<QObject*>(sections_storage_.back().get())));
 }
 
-void GlobalDataController::appendVillageSection(std::shared_ptr<GlobalNBTLoadResult> result) {
+void GlobalDataController::appendVillageSection(const GlobalNBTLoadResult& result) {
     struct VillageRecord {
         std::string display_key;
         std::string raw_key;
-        bl::nbt::compound_tag* tag;
+        const bl::nbt::compound_tag* tag;
+        int dimension;
+        bool is_info;
     };
     std::vector<VillageRecord> ordered;
-    for (size_t dim = 0; dim < result->villageData.data().size(); ++dim) {
-        for (const auto& [uuid, records] : result->villageData.data()[dim]) {
-            for (size_t type = 0; type < records.size(); ++type) {
-                auto* tag = records[type];
-                if (!tag) continue;
-                const auto type_name = bl::village_key::village_key_type_to_str(static_cast<bl::village_key::key_type>(type));
-                ordered.push_back(VillageRecord{QStringLiteral("%1/%2/%3")
-                                                    .arg(dim)
-                                                    .arg(QString::fromStdString(uuid))
-                                                    .arg(QString::fromStdString(type_name))
-                                                    .toStdString(),
-                                                "VILLAGE_" + uuid + "_" + type_name, tag});
-            }
-        }
+    ordered.reserve(result.villageData.data().size());
+    for (const auto& [raw_key, tag] : result.villageData.data()) {
+        if (!tag) continue;
+        const auto key = bl::village_key::parse(raw_key);
+        auto display_key = std::to_string(key.dim) + "/" + key.uuid + "/" + bl::village_key::village_key_type_to_str(key.type);
+        ordered.push_back({std::move(display_key), raw_key, tag, key.dim, key.type == bl::village_key::INFO});
     }
-    std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.display_key < b.display_key; });
+    std::sort(ordered.begin(), ordered.end(),
+              [](const auto& a, const auto& b) { return std::tie(a.display_key, a.raw_key) < std::tie(b.display_key, b.raw_key); });
     std::vector<std::unique_ptr<bl::nbt::compound_tag>> roots;
     QStringList raw_keys;
     roots.reserve(ordered.size());
     raw_keys.reserve(static_cast<qsizetype>(ordered.size()));
-    for (const auto& record : ordered) {
+    for (size_t index = 0; index < ordered.size(); ++index) {
+        const auto& record = ordered[index];
         auto* copy = static_cast<bl::nbt::compound_tag*>(record.tag->copy());
         copy->set_key(record.display_key);
         roots.emplace_back(copy);
         raw_keys.append(QString::fromStdString(record.raw_key));
+        // Keep distinct database rows editable while showing one rectangle per village.
+        if (record.is_info && (index + 1 == ordered.size() || ordered[index + 1].display_key != record.display_key)) {
+            appendVillageRect(*record.tag, record.dimension);
+        }
     }
     GlobalNbtPolicy policy;
     policy.title = QStringLiteral("Villages");
@@ -239,31 +240,22 @@ void GlobalDataController::appendLevelDatSection() {
         addSection(std::make_unique<GlobalNbtSection>(std::move(policy), std::move(roots), QStringList{"level.dat"}, context_, this));
 }
 
-void GlobalDataController::collectVillageRects(GlobalNBTLoadResult& result) {
-    village_rects_.clear();
+void GlobalDataController::appendVillageRect(const bl::nbt::compound_tag& info, int dimension) {
+    const auto* x0 = info.get("X0") ? info.get("X0")->as<const bl::nbt::int_tag*>() : nullptr;
+    const auto* z0 = info.get("Z0") ? info.get("Z0")->as<const bl::nbt::int_tag*>() : nullptr;
+    const auto* x1 = info.get("X1") ? info.get("X1")->as<const bl::nbt::int_tag*>() : nullptr;
+    const auto* z1 = info.get("Z1") ? info.get("Z1")->as<const bl::nbt::int_tag*>() : nullptr;
+    if (!x0 || !z0 || !x1 || !z1) return;
+
     const QColor outline(0, 223, 162, 255);
     QColor fill = outline;
     fill.setAlpha(30);
-    for (size_t dim = 0; dim < result.villageData.data().size(); ++dim) {
-        for (const auto& [key, records] : result.villageData.data()[dim]) {
-            Q_UNUSED(key);
-            const auto* info = records[static_cast<size_t>(bl::village_key::INFO)];
-            if (!info) continue;
-            const auto* x0 = info->get("X0") ? info->get("X0")->as<const bl::nbt::int_tag*>() : nullptr;
-            const auto* z0 = info->get("Z0") ? info->get("Z0")->as<const bl::nbt::int_tag*>() : nullptr;
-            const auto* x1 = info->get("X1") ? info->get("X1")->as<const bl::nbt::int_tag*>() : nullptr;
-            const auto* z1 = info->get("Z1") ? info->get("Z1")->as<const bl::nbt::int_tag*>() : nullptr;
-            if (!x0 || !z0 || !x1 || !z1) continue;
-            village_rects_.push_back(OverlayRect{static_cast<float>(x0->value), static_cast<float>(z0->value),
-                                                 static_cast<float>(x1->value), static_cast<float>(z1->value), static_cast<int>(dim),
-                                                 outline, fill});
-        }
-    }
+    village_rects_.push_back(OverlayRect{static_cast<float>(x0->value), static_cast<float>(z0->value), static_cast<float>(x1->value),
+                                         static_cast<float>(z1->value), dimension, outline, fill});
 }
 
 void GlobalDataController::publish(std::shared_ptr<GlobalNBTLoadResult> result) {
     clearSections();
-    collectVillageRects(*result);
     appendLevelDatSection();
 
     const auto make_policy = [](QString title, QString short_label, QString icon) {
@@ -279,7 +271,7 @@ void GlobalDataController::publish(std::shared_ptr<GlobalNBTLoadResult> result) 
     players.keyResolver = playerKeyResolver();
     appendGeneralSection(std::move(players), result->playerData.data());
 
-    appendVillageSection(result);
+    appendVillageSection(*result);
 
     auto portals = make_policy(QStringLiteral("Portals"), QStringLiteral("⇄"), QStringLiteral("portal"));
     portals.singleRecord = true;

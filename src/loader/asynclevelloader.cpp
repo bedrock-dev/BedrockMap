@@ -265,9 +265,9 @@ void AsyncLevelLoader::loadGlobalData(GlobalNBTLoadResult& result, std::atomic_b
     LOG_F(INFO, "Loading Global Data(Village)");
     storage_.level().foreach_key_with_prefix(
         "VILLAGE_",
-        [&result, &stop](const auto& key, const auto& value) {
-            auto vk = bl::village_key::parse(key);
-            if (vk.valid()) result.villageData.append_village(vk, value);
+        [&result](std::string_view key, std::string_view value) {
+            // Preserve the actual database key, including optional dimension segments.
+            if (bl::village_key::parse(key).valid()) result.villageData.append_nbt(key, value);
         },
         stop, setting::current().maxGlobalDataLoadCount);
 

@@ -5,9 +5,11 @@
 #include <QEventLoop>
 #include <QSignalSpy>
 #include <QtTest>
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <functional>
+#include <random>
 
 #include "base/appcontext.h"
 #include "controller/globaldatacontroller.h"
@@ -91,17 +93,13 @@ namespace {
         player.put(new bl::nbt::string_tag("ServerId", PLAYER_KEY.toStdString()));
         if (!world.putNbt(PLAYER_KEY.toStdString(), player)) return false;
 
-        bl::village_key village_key;
-        village_key.uuid = VILLAGE_UUID.toStdString();
-        village_key.dim = 0;
-        village_key.type = bl::village_key::INFO;
-        const QString key = QString::fromStdString(village_key.serialize());
-        bl::nbt::compound_tag village(key.toStdString());
+        const auto key = testsupport::makeVillageKey(VILLAGE_UUID.toStdString(), "INFO");
+        bl::nbt::compound_tag village(key);
         village.put(new bl::nbt::int_tag("X0", 0));
         village.put(new bl::nbt::int_tag("Z0", 0));
         village.put(new bl::nbt::int_tag("X1", 15));
         village.put(new bl::nbt::int_tag("Z1", 15));
-        return world.putNbt(key.toStdString(), village);
+        return world.putNbt(key, village);
     }
 }  // namespace
 
@@ -330,9 +328,49 @@ class TstGlobalData : public QObject {
         reopened.close();
     }
 
+    void villages_editSave_data() {
+        QTest::addColumn<QString>("dimension");
+        QTest::newRow("legacy overworld key") << QString{};
+        QTest::newRow("explicit overworld key") << QStringLiteral("Overworld");
+        QTest::newRow("nether key") << QStringLiteral("Nether");
+        QTest::newRow("end key") << QStringLiteral("TheEnd");
+    }
+
     void villages_editSave() {
+        QFETCH(QString, dimension);
+        const auto uuid = VILLAGE_UUID.toStdString();
+        const auto raw_dimension = dimension.toStdString();
+        const auto raw_key = testsupport::makeVillageKey(uuid, "INFO", raw_dimension);
+        bl::nbt::compound_tag data("");
+        data.put(new bl::nbt::int_tag("Marker", 1));
+        data.put(new bl::nbt::int_tag("X0", -16));
+        data.put(new bl::nbt::int_tag("Z0", 32));
+        data.put(new bl::nbt::int_tag("X1", -1));
+        data.put(new bl::nbt::int_tag("Z1", 47));
         TestWorld world;
-        QVERIFY(populateGlobalData(world));
+        QVERIFY(world.putNbt(raw_key, data));
+        std::unordered_map<std::string, std::string> retained{
+            {testsupport::makeVillageKey(uuid, "POI", raw_dimension), data.serialize()},
+        };
+        if (!dimension.isEmpty()) {
+            // A legacy key can share the same UUID and record type as a qualified key.
+            retained.emplace(testsupport::makeVillageKey(uuid, "INFO"), data.serialize());
+        }
+        std::mt19937 random(20261213);
+        const std::array dimensions{"", "Overworld", "Nether", "TheEnd"};
+        const std::array types{"INFO", "DWELLERS", "PLAYERS", "POI"};
+        for (int index = 0; index < 8; ++index) {
+            const auto random_uuid = QStringLiteral("00000000-0000-4000-8000-%1%2")
+                                         .arg(random(), 8, 16, QLatin1Char('0'))
+                                         .arg(index, 4, 16, QLatin1Char('0'));
+            const auto random_dimension = dimensions[random() % dimensions.size()];
+            const auto type = types[random() % types.size()];
+            const auto key = testsupport::makeVillageKey(random_uuid.toStdString(), type, random_dimension);
+            bl::nbt::compound_tag record("");
+            record.put(new bl::nbt::int_tag("Marker", static_cast<int>(random() & 0xffff)));
+            retained.emplace(key, record.serialize());
+        }
+        for (const auto& [key, value] : retained) QVERIFY(world.putRaw(key, value));
         QVERIFY(world.close());
         {
             WorldSession session(world.path(), QStringLiteral("Villages"), *context_);
@@ -340,7 +378,15 @@ class TstGlobalData : public QObject {
             QVERIFY(waitUntil([&] { return session.ready() || session.failed(); }));
             QVERIFY(!session.failed());
             QVERIFY(waitUntil([&] { return session.globalData()->loaded(); }));
-            QVERIFY(removeFirstRecord(session.globalData(), QStringLiteral("Villages")));
+            auto* section = findNbtSection(session.globalData(), QStringLiteral("Villages"));
+            QVERIFY(section);
+            QCOMPARE(section->count(), static_cast<int>(retained.size() + 1));
+            const bool separate_dimension = dimension == QStringLiteral("Nether") || dimension == QStringLiteral("TheEnd");
+            QCOMPARE(session.globalData()->villageRects().size(), separate_dimension ? std::size_t{2} : std::size_t{1});
+            const auto label = dimension.isEmpty() ? VILLAGE_UUID : dimension + QLatin1Char('_') + VILLAGE_UUID;
+            const auto selected = section->document()->itemLabels().indexOf(label + QStringLiteral(" / INFO"));
+            QVERIFY(selected >= 0);
+            QVERIFY(section->document()->removeItems({static_cast<int>(selected)}));
             QString error;
             QVERIFY2(commitSession(session, &error), qPrintable(error));
             session.close();
@@ -350,7 +396,16 @@ class TstGlobalData : public QObject {
         QVERIFY(waitUntil([&] { return reopened.ready() || reopened.failed(); }));
         QVERIFY(!reopened.failed());
         QVERIFY(waitUntil([&] { return reopened.globalData()->loaded(); }));
-        QCOMPARE(findSection(reopened.globalData(), QStringLiteral("Villages"))->count(), 0);
+        auto* section = findNbtSection(reopened.globalData(), QStringLiteral("Villages"));
+        QVERIFY(section);
+        std::string value;
+        QVERIFY(!reopened.loader()->level().load_raw(raw_key, value));
+        for (const auto& [key, expected] : retained) {
+            QVERIFY2(reopened.loader()->level().load_raw(key, value), key.c_str());
+            QCOMPARE(value, expected);
+        }
+        QCOMPARE(section->count(), static_cast<int>(retained.size()));
+        QCOMPARE(reopened.globalData()->villageRects().size(), dimension.isEmpty() ? std::size_t{0} : std::size_t{1});
         reopened.close();
     }
 

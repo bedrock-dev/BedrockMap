@@ -38,6 +38,13 @@ QString testsupport::fixtureWorldArchive(QString* error) {
     return message.isEmpty() ? archive : QString{};
 }
 
+std::string testsupport::makeVillageKey(std::string_view uuid, std::string_view type, std::string_view dimension) {
+    std::string key = "VILLAGE_";
+    if (!dimension.empty()) key.append(dimension).push_back('_');
+    key.append(uuid).append("_").append(type);
+    return key;
+}
+
 TestWorld::TestWorld(QString levelName) {
     if (!directory_.isValid()) {
         setError(QStringLiteral("Could not create a temporary world directory."));
