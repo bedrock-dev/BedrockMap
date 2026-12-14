@@ -46,6 +46,7 @@ class RegionImportController final : public QObject {
     void updateDrag(const QPointF& chunkPosition);
     void endDrag() { dragging_ = false; }
     Q_INVOKABLE void cancel();
+    QFuture<void> pendingLoad() const { return watcher_.future(); }
     void waitForLoad();
 
    signals:

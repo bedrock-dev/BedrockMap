@@ -20,7 +20,7 @@
 
 #include "base/apppaths.h"
 #include "base/platform.h"
-#include "io/documentio.h"
+#include "io/vfs.h"
 
 namespace {
     constexpr auto CallbackId = "bedrockmap-log-tab";
@@ -436,7 +436,7 @@ bool LogModel::save(const QUrl& destination) {
         error_ = tr("The selected log destination is not supported.");
     } else if (viewing_history_) {
         QFile source(historical_path_);
-        const QString writeError = io::DocumentIo::writeStream(destination, [&source](QIODevice& file) {
+        const QString writeError = io::fileSystem().writeStream(destination, [&source](QIODevice& file) {
             if (!source.open(QIODevice::ReadOnly)) return source.errorString();
             while (!source.atEnd()) {
                 const QByteArray bytes = source.read(256 * 1024);
@@ -447,12 +447,12 @@ bool LogModel::save(const QUrl& destination) {
         });
         if (!writeError.isEmpty()) error_ = tr("Could not save logs: %1").arg(writeError);
     } else if (destination.isLocalFile() && !log_file_.isEmpty() &&
-               io::DocumentIo::canonicalLocalPath(destination.toLocalFile()) == io::DocumentIo::canonicalLocalPath(log_file_)) {
+               io::canonicalLocalPath(destination.toLocalFile()) == io::canonicalLocalPath(log_file_)) {
         error_ = tr("Choose a different file from the active log file.");
     } else {
         loguru::flush();
         QFile source(log_file_);
-        const QString writeError = io::DocumentIo::writeStream(destination, [this, &source](QIODevice& file) {
+        const QString writeError = io::fileSystem().writeStream(destination, [this, &source](QIODevice& file) {
             if (!log_file_.isEmpty() && !source.open(QIODevice::ReadOnly)) return source.errorString();
             if (!source.isOpen()) {
                 const QByteArray bytes = (snapshot(true) + QLatin1Char('\n')).toUtf8();

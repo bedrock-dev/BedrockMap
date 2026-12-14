@@ -2,7 +2,8 @@
 #define BEDROCKMAP_SESSIONCONTROLLER_H
 
 #include <QAbstractListModel>
-#include <QList>
+#include <QFutureWatcher>
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -21,13 +22,13 @@ class WorkspaceSessionModel final : public QAbstractListModel {
     enum Role { PathRole = Qt::UserRole + 1, TitleRole, SessionIndexRole, SessionRole, DirtyRole, KindRole };
     explicit WorkspaceSessionModel(QObject* parent);
 
-    [[nodiscard]] int count() const { return sessions_.size(); }
+    [[nodiscard]] int count() const { return static_cast<int>(sessions_.size()); }
     [[nodiscard]] int rowCount(const QModelIndex& parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
-    int addSession(WorkspaceSession* session);
-    void removeSession(int index);
+    int addSession(std::unique_ptr<WorkspaceSession> session);
+    std::unique_ptr<WorkspaceSession> takeSession(int index);
     [[nodiscard]] WorkspaceSession* at(int index) const;
     [[nodiscard]] int indexOf(WorkspaceSession* session) const;
 
@@ -35,7 +36,7 @@ class WorkspaceSessionModel final : public QAbstractListModel {
     void countChanged();
 
    private:
-    QList<WorkspaceSession*> sessions_;
+    std::vector<std::unique_ptr<WorkspaceSession>> sessions_;
 };
 
 /// Owns every open workspace session: worlds, NBT documents and future
@@ -69,6 +70,7 @@ class SessionController final : public QObject {
     void discardSession(int index);
     void discardSession(WorkspaceSession* session);
 
+    bool isClosingWorld(const QString& path) const;
     bool hasSessions() const { return open_sessions_.count() > 0; }
 
    signals:
@@ -86,6 +88,7 @@ class SessionController final : public QObject {
     void worldNotWritable(const QString& path);
 
    private:
+    bool databaseAvailable(const QString& path);
     void removeSessionAt(int index);
     void updateSessionActivation();
     /// Activates and returns the open session of `kind` for `path`, if any.
@@ -93,9 +96,9 @@ class SessionController final : public QObject {
     int appendSession(std::unique_ptr<WorkspaceSession> session);
 
     WorkspaceSessionModel open_sessions_;
+    QHash<WorkspaceSession*, QFutureWatcher<void>*> closing_;
     AppContext& context_;
     WorldListModel* world_model_{nullptr};
-    std::vector<std::unique_ptr<WorkspaceSession>> sessions_;
     int active_index_{0};
     bool active_{false};
 };

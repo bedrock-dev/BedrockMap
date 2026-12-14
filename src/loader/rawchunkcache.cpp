@@ -33,18 +33,16 @@ void RawChunkCache::putChunk(const bl::chunk_pos& pos, const bl::raw_chunk& chun
     incrementCount(entry);
 }
 
-bl::chunk* RawChunkCache::getChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy) const {
+std::unique_ptr<bl::chunk> RawChunkCache::readChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy) const {
     auto it = cache_.find(pos);
-    // if a chunk are mark as deleted in cache, we think is does not exist
     if (it == cache_.end() || it->second.shouldDelete || !it->second.chunk) return nullptr;
-    auto* c = new bl::chunk(pos);
-    c->deserialize(*it->second.chunk, policy);
+    auto c = std::make_unique<bl::chunk>(pos);
+    if (!c->deserialize(*it->second.chunk, policy)) return nullptr;
     return c;
 }
 
 std::optional<bl::raw_chunk> RawChunkCache::getRawChunk(const bl::chunk_pos& pos) const {
     auto it = cache_.find(pos);
-    // if a chunk are mark as deleted in cache, we think is does not exist
     if (it == cache_.end() || it->second.shouldDelete || !it->second.chunk) return std::nullopt;
     return *it->second.chunk;
 }

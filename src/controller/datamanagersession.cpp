@@ -63,6 +63,7 @@ bool DataManagerSession::copyContextKey(bool binary) {
 }
 
 void DataManagerSession::exportContextValue(const QUrl& destination) {
+    if (stop_scan_) return;
     if (exporting_ || destination.isEmpty()) return;
     if (!context_ready_) {
         emit valueExported(destination.toString(), tr("The selected key is unavailable."));
@@ -91,6 +92,7 @@ void DataManagerSession::exportContextValue(const QUrl& destination) {
 }
 
 void DataManagerSession::finishExport() {
+    if (stop_scan_) return;
     const ExportResult result = export_watcher_.result();
     exporting_ = false;
     emit exportStateChanged();
@@ -143,6 +145,7 @@ bool DataManagerSession::selectSearchResult(int row) {
 }
 
 void DataManagerSession::searchKeys(const QString& text, bool prefix, bool byte_input) {
+    if (stop_scan_) return;
     search_error_.clear();
     search_truncated_ = false;
 
@@ -246,6 +249,7 @@ void DataManagerSession::startSearch(std::string query, bool prefix) {
 }
 
 void DataManagerSession::finishSearch() {
+    if (stop_scan_) return;
     const SearchResult result = search_watcher_.result();
     searching_ = false;
     if (pending_search_) {
@@ -287,6 +291,7 @@ void DataManagerSession::open() {
             QMetaObject::invokeMethod(
                 this,
                 [this, scanned, indexed] {
+                    if (stop_scan_) return;
                     scanned_keys_ = scanned;
                     indexed_keys_ = indexed;
                     emit scanStatsChanged();
@@ -296,6 +301,13 @@ void DataManagerSession::open() {
         if (!success) return ScanResult{false, tr("The world database could not be scanned.")};
         return ScanResult{true, {}, std::move(level), std::move(index)};
     }));
+}
+
+QFuture<void> DataManagerSession::prepareClose() {
+    stop_scan_.store(true, std::memory_order_release);
+    stop_search_.store(true, std::memory_order_release);
+    pending_search_.reset();
+    return QtFuture::whenAll(scan_watcher_.future(), search_watcher_.future(), export_watcher_.future());
 }
 
 void DataManagerSession::close() {
@@ -339,8 +351,8 @@ void DataManagerSession::close() {
 }
 
 void DataManagerSession::finishScan() {
+    if (stop_scan_ || scan_watcher_.isCanceled()) return;
     setLoading(false);
-    if (scan_watcher_.isCanceled() || stop_scan_.load(std::memory_order_acquire)) return;
     const ScanResult result = scan_watcher_.result();
     if (!result.success) {
         setErrorMessage(result.error);

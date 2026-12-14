@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "base/config.h"
-#include "base/resourcemanager.h"
 #include "bedrock_key.h"
 #include "color.h"
 #include "data_3d.h"
@@ -153,21 +152,14 @@ namespace {
         }
     }
 
-    void readChunkActors(bl::chunk& chunk, const MapFilter& filter, ChunkRegion& region, ResourceManager* resources) {
+    void readChunkActors(bl::chunk& chunk, const MapFilter& filter, ChunkRegion& region) {
         auto entities = chunk.entities();
-        const auto mode = setting::current().actorRenderStyle;
         for (auto& entity : entities) {
             const auto identifier = entity->identifier();
-            auto key = QString::fromUtf8(identifier.data(), static_cast<qsizetype>(identifier.size())).replace("minecraft:", "");
-            if ((filter.actors_list_.count(key.toStdString()) == 0) == filter.actor_black_mode_) {
-                const QImage* icon = resources ? resources->actorImage(key) : nullptr;
-                if (mode == 0) {
-                    region.actors_[icon].push_back(entity->pos());
-                } else {
-                    auto& count = region.actors_counts_[chunk.get_pos()][icon];
-                    count = {entity->pos(), count.count + 1};
-                }
-            }
+            QString key = QString::fromUtf8(identifier.data(), static_cast<qsizetype>(identifier.size()));
+            if (key.startsWith(QStringLiteral("minecraft:"))) key.remove(0, 10);
+            if ((!filter.actors_list_.contains(key.toStdString())) == filter.actor_black_mode_)
+                region.actors_[chunk.get_pos()][key].push_back(entity->pos());
         }
     }
 }  // namespace
@@ -206,16 +198,16 @@ void LoadRegionTask::run() {
     const auto timings = loader_ ? loader_->timings() : std::shared_ptr<RenderTimings>{};
     const RenderTimingScope region_scope(timings.get(), QStringLiteral("Region bake"));
 
-    auto* region = new ChunkRegion();
-    bl::chunk* chunks_[constant::RW * constant::RW]{nullptr};
+    auto region = std::make_shared<ChunkRegion>();
+    std::array<std::unique_ptr<bl::chunk>, constant::RW * constant::RW> chunks;
     {
         const RenderTimingScope scope(timings.get(), QStringLiteral("Chunk load"));
         for (int i = 0; i < constant::RW; i++) {
             for (int j = 0; j < constant::RW; j++) {
                 bl::chunk_pos p{this->pos_.x + i, this->pos_.z + j, this->pos_.dim};
                 if (this->loader_->chunkPresence(p) == AsyncLevelLoader::ChunkPresence::Absent) continue;
-                chunks_[i * constant::RW + j] =
-                    this->loader_->getChunk(p, bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Actor | bl::chunk_load_policy::HSA);
+                chunks[i * constant::RW + j] =
+                    this->loader_->readChunk(p, bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Actor | bl::chunk_load_policy::HSA);
             }
         }
     }
@@ -227,7 +219,7 @@ void LoadRegionTask::run() {
     int64_t biome_decode_ns = 0;
     int64_t actor_decode_ns = 0;
     int64_t other_decode_ns = 0;
-    for (auto* chunk : chunks_) {
+    for (const auto& chunk : chunks) {
         if (!chunk) continue;
         const auto& load_timings = chunk->load_timings();
         raw_read_ns += load_timings.raw_read_ns;
@@ -237,7 +229,7 @@ void LoadRegionTask::run() {
         other_decode_ns += load_timings.other_decode_ns;
     }
 
-    for (auto& chunk : chunks_) {
+    for (const auto& chunk : chunks) {
         if (chunk && chunk->loaded()) {
             region->valid = true;
             break;
@@ -249,7 +241,7 @@ void LoadRegionTask::run() {
     if (region->valid) {
         for (int rw = 0; rw < constant::RW; rw++) {
             for (int rh = 0; rh < constant::RW; rh++) {
-                auto* chunk = chunks_[rw * constant::RW + rh];
+                const auto& chunk = chunks[rw * constant::RW + rh];
                 region->chunk_bit_map_.set(rw * constant::RW + rh, chunk != nullptr);
             }
         }
@@ -258,7 +250,7 @@ void LoadRegionTask::run() {
             const RenderTimingScope scope(timings.get(), QStringLiteral("Read terrain data"));
             for (int rw = 0; rw < constant::RW; rw++) {
                 for (int rh = 0; rh < constant::RW; rh++) {
-                    auto* chunk = chunks_[rw * constant::RW + rh];
+                    const auto& chunk = chunks[rw * constant::RW + rh];
                     if (!chunk) continue;
                     chunk_count++;
                     readChunkTerrain(*chunk, this->filter_, rw, rh, *region);
@@ -270,9 +262,9 @@ void LoadRegionTask::run() {
             const RenderTimingScope scope(timings.get(), QStringLiteral("Read actor data"));
             for (int rw = 0; rw < constant::RW; rw++) {
                 for (int rh = 0; rh < constant::RW; rh++) {
-                    auto* chunk = chunks_[rw * constant::RW + rh];
+                    const auto& chunk = chunks[rw * constant::RW + rh];
                     if (!chunk) continue;
-                    readChunkActors(*chunk, this->filter_, *region, resources_);
+                    readChunkActors(*chunk, this->filter_, *region);
                     auto& hss = chunk->HSAs();
                     region->HSAs_.insert(region->HSAs_.end(), hss.begin(), hss.end());
                 }
@@ -294,7 +286,7 @@ void LoadRegionTask::run() {
     }
     RegionRenderResult result;
     result.pos = pos_;
-    result.region = std::shared_ptr<ChunkRegion>(region);
+    result.region = std::move(region);
     result.load_time = load_time;
     const auto mean_load_time = [chunk_count](int64_t total_ns) { return chunk_count > 0 ? total_ns / chunk_count / 1000 : 0; };
     result.raw_read_time = mean_load_time(raw_read_ns);
@@ -305,7 +297,6 @@ void LoadRegionTask::run() {
     result.render_time = render_time;
     result.tile = std::move(tile);
     emit finish(std::move(result));
-    for (auto* chunk : chunks_) delete chunk;
 }
 
 int64_t RegionTimer::mean() const {

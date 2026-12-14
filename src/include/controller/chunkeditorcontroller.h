@@ -147,10 +147,10 @@ class ChunkEditorController : public VoxelSceneController {
     /// The world save remains responsible for committing that cache to disk.
     Q_INVOKABLE [[nodiscard]] bool saveToCache();
     void setLoader(AsyncLevelLoader* loader);
+    QFuture<void> prepareClose();
 
    signals:
     void chunkChanged();
-    void chunkSavedToCache(int chunkX, int chunkZ, int dimension);
     void dirtyChanged();
     void terrainChanged();
     void statisticsChanged();

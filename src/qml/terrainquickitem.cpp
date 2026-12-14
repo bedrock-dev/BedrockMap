@@ -426,7 +426,6 @@ void TerrainQuickItem::syncViewState() {
     // Settle the level first so the provider sees the final mode, level and
     // window in one pass.
     scheduleLodRequest();
-    provider_->setOverviewMode(!detailedTileMode(), requested_blocks_per_texel_.load(std::memory_order_acquire));
     // Cover the viewport plus the shading margin, rather than a fixed tile radius:
     // the window has to follow the view, or a zoomed-out map stays mostly
     // placeholder. The level of detail picked for the frame keeps the visible
@@ -454,7 +453,7 @@ void TerrainQuickItem::syncViewState() {
             static_cast<qint64>(terrain_render_config::max_requested_regions) * requestBlocksPerTexel * requestBlocksPerTexel);
     if (region_x1 < region_x0 || region_z1 < region_z0) return;
     const QRect regionWindow(region_x0, region_z0, region_x1 - region_x0 + 1, region_z1 - region_z0 + 1);
-    request_ = TerrainViewportRequest{regionWindow, camera_.dimension, camera_.layer};
+    request_ = TerrainViewportRequest{regionWindow, camera_.dimension, camera_.layer, requestBlocksPerTexel, !detailedTileMode()};
     // Publish the window to the provider: that call is also what makes the
     // shared scheduler bake, prune and prioritise for this viewport.
     publishViewport();
@@ -518,8 +517,6 @@ void TerrainQuickItem::scheduleLodRequest() {
 }
 
 void TerrainQuickItem::commitLodRequest(int level) {
-    // syncViewState() hands the level to the provider through setOverviewMode(),
-    // which resets delivery once for the new level.
     requested_blocks_per_texel_.store(level, std::memory_order_release);
     update();
 }

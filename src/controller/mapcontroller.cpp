@@ -251,6 +251,7 @@ void MapController::setLevelLoader(AsyncLevelLoader* loader) {
     loader_ = loader;
     initial_position_applied_ = false;
     if (loader_) {
+        centerOnInitialMapPosition();
         auto filter = loader_->filter();
         filter.cave_mode_ = layer() == MapRenderOptions::Cave;
         loader_->setFilter(filter);
@@ -258,18 +259,13 @@ void MapController::setLevelLoader(AsyncLevelLoader* loader) {
             emit deleteOutsideAvailableChanged();
             emit worldStateChanged();
         });
+        connect(loader_, &AsyncLevelLoader::chunksChanged, this, &MapController::mapDataChanged);
         connect(loader_, &AsyncLevelLoader::dirtyChanged, this, &MapController::modificationStateChanged);
     }
     emit modificationStateChanged();
     emit deleteOutsideAvailableChanged();
     emit transparentVoidChanged();
     emit worldStateChanged();
-}
-
-void MapController::refreshRegions(const QRegion& region, int dimension) {
-    if (region.isEmpty()) return;
-    if (loader_) loader_->invalidateRegionTiles(region, dimension);
-    emit mapDataChanged(region, dimension);
 }
 
 void MapController::applyZoomLimits() {
@@ -281,11 +277,12 @@ void MapController::applyZoomLimits() {
 void MapController::setViewportSize(const QSize& size) {
     applyZoomLimits();
     map_view_state_.setViewportSize(size);
+    centerOnInitialMapPosition();
 }
 
 void MapController::setDimension(int dimension) {
     if (dimension != this->dimension()) {
-        if (operation_running_) return;
+        if (operationRunning()) return;
         region_import_.cancel();
     }
     map_view_state_.setDim(dimension);
@@ -319,9 +316,8 @@ void MapController::pan(qreal dx, qreal dy) {
 
 void MapController::gotoBlock(int x, int z) { (void)centerOnBlockPosition(x, z); }
 
-bool MapController::centerOnInitialMapPosition() {
-    if (initial_position_applied_) return true;
-    if (!loader_ || !loader_->isOpen()) return false;
+void MapController::centerOnInitialMapPosition() {
+    if (initial_position_applied_ || !loader_ || !loader_->isOpen() || map_view_state_.viewportSize().isEmpty()) return;
 
     QPointF position{0.0, 0.0};
     const QString mode = setting::current().initialMapPosition;
@@ -331,9 +327,7 @@ bool MapController::centerOnInitialMapPosition() {
         if (const auto player = loader_->localPlayerPosition()) position = QPointF(player->x, player->z);
     }
 
-    if (!centerOnBlockPosition(position.x(), position.y())) return false;
-    initial_position_applied_ = true;
-    return true;
+    initial_position_applied_ = centerOnBlockPosition(position.x(), position.y());
 }
 
 bool MapController::centerOnBlockPosition(qreal x, qreal z) {
@@ -399,7 +393,7 @@ void MapController::setSelectionMode(int mode) {
 void MapController::clearSelection() { map_view_state_.clearSelection(); }
 
 void MapController::beginSelectionDragAt(const QPointF& view_position) {
-    if (region_import_.active() || region_import_.loading() || operation_running_) return;
+    if (region_import_.active() || region_import_.loading() || operationRunning()) return;
     map_view_state_.beginSelectionDrag(map_view_state_.chunkPosAt(view_position, map_view_state_.viewportSize()));
 }
 
@@ -416,12 +410,17 @@ void MapController::cancelSelectionDrag() {
     if (map_view_state_.selection().isDragging()) map_view_state_.cancelSelectionDrag();
 }
 
+MapController::SelectionOperationResult MapController::SelectionOperationResult::fromEdit(const ChunkEditResult& edit, QString error) {
+    return {static_cast<bool>(edit), std::move(error), {}, false, edit.affectedRegions.size()};
+}
+
 bool MapController::deleteSelectionAsync() {
     return startSelectionOperation(
+        tr("Deleting selected chunks…"),
         [](AsyncLevelLoader& loader, const QRegion& region, int dimension) {
-            const bool success = ChunkOperator::deleteRegion(region, loader, dimension, false);
-            return SelectionOperationResult::refreshSelection(
-                success, success ? QString() : QStringLiteral("Some selected chunks could not be deleted."));
+            const auto edit = ChunkOperator::deleteRegion(region, loader, dimension);
+            const auto error = edit ? QString() : MapController::tr("Some selected chunks could not be deleted.");
+            return SelectionOperationResult::fromEdit(edit, error);
         },
         QStringLiteral("delete-selection"));
 }
@@ -429,22 +428,22 @@ bool MapController::deleteSelectionAsync() {
 bool MapController::deleteOutsideSelectionAsync() {
     if (!deleteOutsideAvailable()) return false;
     return startSelectionOperation(
+        tr("Deleting chunks outside the selection…"),
         [](AsyncLevelLoader& loader, const QRegion& region, int dimension) {
-            std::vector<bl::chunk_pos> affected_regions;
-            const bool success = ChunkOperator::deleteOutsideRegion(region, loader, dimension, &affected_regions, false);
-            const QString error = success ? QString() : MapController::tr("Some chunks outside the selection could not be deleted.");
-            if (affected_regions.empty()) return SelectionOperationResult::noRefresh(success, error);
-            return SelectionOperationResult::refreshRegions(success, std::move(affected_regions), error);
+            const auto edit = ChunkOperator::deleteOutsideRegion(region, loader, dimension);
+            const auto error = edit ? QString() : MapController::tr("Some chunks outside the selection could not be deleted.");
+            return SelectionOperationResult::fromEdit(edit, error);
         },
         QStringLiteral("delete-outside-selection"));
 }
 
 bool MapController::createVoidSelectionAsync() {
     return startSelectionOperation(
+        tr("Clearing selected chunks…"),
         [](AsyncLevelLoader& loader, const QRegion& region, int dimension) {
-            const bool success = ChunkOperator::createVoid(region, loader, dimension, false);
-            return SelectionOperationResult::refreshSelection(
-                success, success ? QString() : QStringLiteral("Some selected chunks could not be cleared."));
+            const auto edit = ChunkOperator::createVoid(region, loader, dimension);
+            const auto error = edit ? QString() : MapController::tr("Some selected chunks could not be cleared.");
+            return SelectionOperationResult::fromEdit(edit, error);
         },
         QStringLiteral("create-void"));
 }
@@ -454,10 +453,13 @@ bool MapController::setSelectionBiomeAsync(int biome) {
     const auto selected_biome = static_cast<bl::biome>(biome);
     const auto biome_name = magic_enum::enum_name(selected_biome);
     return startSelectionOperation(
+        tr("Applying biome…"),
         [selected_biome](AsyncLevelLoader& loader, const QRegion& region, int dimension) {
-            const bool success = ChunkOperator::setRegionBiome(region, loader, selected_biome, dimension, false);
-            return SelectionOperationResult::refreshSelection(
-                success, success ? QString() : QStringLiteral("The biome could not be applied to every selected chunk."));
+            const auto edit = ChunkOperator::setRegionBiome(region, loader, selected_biome, dimension);
+            const auto error =
+                edit ? QString()
+                     : MapController::tr("Biome applied to %1 chunks. Failed to update %2 chunks.").arg(edit.changed).arg(edit.failed);
+            return SelectionOperationResult::fromEdit(edit, error);
         },
         QStringLiteral("set-selection-biome/%1/%2")
             .arg(biome)
@@ -470,6 +472,7 @@ bool MapController::copySelectionAsync() {
         return false;
     }
     return startSelectionOperation(
+        tr("Copying selected chunks…"),
         [](AsyncLevelLoader& loader, const QRegion& region, int dimension) {
             ExportedRegion exported;
             for (const auto& rect : region) {
@@ -481,7 +484,7 @@ bool MapController::copySelectionAsync() {
                 }
             }
             if (exported.isEmpty())
-                return SelectionOperationResult::noRefresh(false, MapController::tr("No chunks were found in the selection."));
+                return SelectionOperationResult::status(false, MapController::tr("No chunks were found in the selection."));
             const auto bytes = exported.serialize();
             return SelectionOperationResult::withClipboard(QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size())));
         },
@@ -498,16 +501,17 @@ bool MapController::exportSelectionAsync(const QUrl& destination) {
     }
     LOG_F(INFO, "Map region export requested: output=%s", target.toString(QUrl::FullyEncoded).toStdString().c_str());
     return startSelectionOperation(
+        tr("Exporting selected chunks…"),
         [target](AsyncLevelLoader& loader, const QRegion& region, int dimension) {
             const bool success = ChunkOperator::exportRegion(region, target, loader, dimension);
-            return SelectionOperationResult::noRefresh(success,
-                                                       success ? QString() : QStringLiteral("The selected chunks could not be exported."));
+            return SelectionOperationResult::status(success,
+                                                    success ? QString() : QStringLiteral("The selected chunks could not be exported."));
         },
         QStringLiteral("export-selection"));
 }
 
 bool MapController::beginImportAsync(const QUrl& source, int chunkX, int chunkZ) {
-    if (!loader_ || !loader_->isOpen() || operation_running_ || editing_blocked_) return false;
+    if (!loader_ || !loader_->isOpen() || operationRunning() || editing_blocked_) return false;
     LOG_F(INFO, "Map region import requested: source=%s, anchor=(%d, %d), dimension=%d",
           source.toString(QUrl::FullyEncoded).toStdString().c_str(), chunkX, chunkZ, dimension());
     cancelSelectionDrag();
@@ -515,7 +519,7 @@ bool MapController::beginImportAsync(const QUrl& source, int chunkX, int chunkZ)
 }
 
 bool MapController::beginPasteAsync(int chunkX, int chunkZ) {
-    if (!loader_ || !loader_->isOpen() || operation_running_ || editing_blocked_ || region_import_.active() || region_import_.loading())
+    if (!loader_ || !loader_->isOpen() || operationRunning() || editing_blocked_ || region_import_.active() || region_import_.loading())
         return false;
     // Capture the payload on the GUI thread. The worker owns this snapshot, so
     // later clipboard changes cannot affect an in-progress placement.
@@ -531,19 +535,19 @@ bool MapController::beginPasteAsync(int chunkX, int chunkZ) {
 }
 
 bool MapController::beginImportDragAt(const QPointF& position) {
-    if (operation_running_ || editing_blocked_) return false;
+    if (operationRunning() || editing_blocked_) return false;
     return region_import_.beginDrag(map_view_state_.transformForViewport(map_view_state_.viewportSize()).inverted().map(position));
 }
 
 void MapController::updateImportDragAt(const QPointF& position) {
-    if (operation_running_ || editing_blocked_) return;
+    if (operationRunning() || editing_blocked_) return;
     region_import_.updateDrag(map_view_state_.transformForViewport(map_view_state_.viewportSize()).inverted().map(position));
 }
 
 void MapController::endImportDrag() { region_import_.endDrag(); }
 
 void MapController::cancelImport() {
-    if (!operation_running_) region_import_.cancel();
+    if (!operationRunning()) region_import_.cancel();
 }
 
 bool MapController::confirmImport() {
@@ -556,6 +560,7 @@ bool MapController::confirmImport() {
           region_import_.chunkCount(), offset.x(), offset.y(), import_bounds.left(), import_bounds.top(), import_bounds.right(),
           import_bounds.bottom(), region_import_.dimension());
     return startRegionOperation(
+        tr("Importing chunks…"),
         [source, offset](AsyncLevelLoader& loader, const QRegion&, int dimension) {
             try {
                 // Always relocate a copy. Canceled placement and retries preserve the
@@ -565,14 +570,16 @@ bool MapController::confirmImport() {
                     const auto pos = chunk.pos();
                     chunk.move_to(bl::chunk_pos(pos.x + offset.x(), pos.z + offset.y(), dimension), &loader.level());
                 }
-                const bool success = ChunkOperator::importRegion(imported, loader, false);
-                return SelectionOperationResult::importResult(
-                    success, success ? QString() : MapController::tr("Some imported chunks could not be written."));
+                const auto edit = ChunkOperator::importRegion(imported, loader);
+                auto result = SelectionOperationResult::fromEdit(
+                    edit, edit ? QString() : MapController::tr("Some imported chunks could not be written."));
+                result.imported = true;
+                return result;
             } catch (const std::exception& error) {
-                return SelectionOperationResult::importResult(
+                return SelectionOperationResult::status(
                     false, MapController::tr("The region could not be imported: %1").arg(QString::fromUtf8(error.what())));
             } catch (...) {
-                return SelectionOperationResult::importResult(false, MapController::tr("The region could not be imported."));
+                return SelectionOperationResult::status(false, MapController::tr("The region could not be imported."));
             }
         },
         region_import_.region(), region_import_.dimension(), QStringLiteral("import-region"));
@@ -620,20 +627,20 @@ bool MapController::applyMapFilterOptions(const QVariantMap& options) {
     return true;
 }
 
-bool MapController::startSelectionOperation(SelectionOperation operation, QString action) {
+bool MapController::startSelectionOperation(QString text, SelectionOperation operation, QString action) {
     if (map_view_state_.selection().isEmpty() || region_import_.active() || region_import_.loading()) return false;
 
     const QRegion region = map_view_state_.selection().region();
     const int dimension = map_view_state_.dim();
-    return startRegionOperation(std::move(operation), region, dimension, std::move(action));
+    return startRegionOperation(std::move(text), std::move(operation), region, dimension, std::move(action));
 }
 
-bool MapController::startRegionOperation(SelectionOperation operation, const QRegion& region, int dimension, QString action) {
-    if (!operation || operation_running_ || editing_blocked_ || !loader_ || !loader_->isOpen() || region.isEmpty()) return false;
+bool MapController::startRegionOperation(QString text, SelectionOperation operation, const QRegion& region, int dimension, QString action) {
+    if (!operation || operationRunning() || editing_blocked_ || !loader_ || !loader_->isOpen() || region.isEmpty()) return false;
     operation_region_ = region;
     operation_dimension_ = dimension;
     operation_name_ = std::move(action);
-    operation_running_ = true;
+    operation_text_ = std::move(text);
     emit operationChanged();
     const auto [deleted_chunks, modified_chunks] = loader_->chunkModifyCounts();
     logMapOperation(loguru::Verbosity_INFO, "started", operation_name_, dimension, region, deleted_chunks, modified_chunks);
@@ -641,9 +648,9 @@ bool MapController::startRegionOperation(SelectionOperation operation, const QRe
         try {
             return operation(*loader, region, dimension);
         } catch (const std::exception& error) {
-            return SelectionOperationResult::noRefresh(false, QString::fromUtf8(error.what()));
+            return SelectionOperationResult::status(false, QString::fromUtf8(error.what()));
         } catch (...) {
-            return SelectionOperationResult::noRefresh(false, QStringLiteral("The map operation failed."));
+            return SelectionOperationResult::status(false, QStringLiteral("The map operation failed."));
         }
     }));
     return true;
@@ -651,29 +658,13 @@ bool MapController::startRegionOperation(SelectionOperation operation, const QRe
 
 void MapController::finishSelectionOperation() {
     const auto result = operation_watcher_.result();
-    operation_running_ = false;
-    emit operationChanged();
 
-    QRegion refresh_region;
-    if (result.refresh_target == SelectionOperationResult::RefreshTarget::Selection) {
-        refresh_region = operation_region_;
-    } else if (result.refresh_target == SelectionOperationResult::RefreshTarget::Regions) {
-        for (const auto& region : result.refresh_regions) refresh_region += QRect(region.x, region.z, constant::RW, constant::RW);
-    }
-    if (loader_ && !refresh_region.isEmpty()) {
-        // The edit ran on a worker. Drop the old region tiles here, before the
-        // provider starts refilling, or cached centre tiles would be delivered
-        // again and only uncached surrounding regions would show the edit.
-        if (result.refresh_target == SelectionOperationResult::RefreshTarget::Regions)
-            loader_->invalidateTilesForRegions(result.refresh_regions);
-        else
-            loader_->invalidateRegionTiles(refresh_region, operation_dimension_);
-        emit mapDataChanged(refresh_region, operation_dimension_);
-    }
     const QRegion completed_region = operation_region_;
     const QString completed_action = operation_name_;
     operation_region_ = {};
     operation_name_.clear();
+    operation_text_.clear();
+    emit operationChanged();
     if (!result.success) {
         emit operationFailed(result.error.isEmpty() ? QStringLiteral("The map operation failed.") : result.error);
         return;
@@ -689,10 +680,17 @@ void MapController::finishSelectionOperation() {
         map_view_state_.setSelectionRegion(completed_region);
     }
     const auto [deleted_chunks, modified_chunks] = loader_ ? loader_->chunkModifyCounts() : std::pair<int, int>{};
-    const MapOperationLogResult log_result{result.refresh_regions.size(), result.clipboard.size()};
+    const MapOperationLogResult log_result{result.affectedRegions, result.clipboard.size()};
     logMapOperation(loguru::Verbosity_INFO, "finished", completed_action, operation_dimension_, completed_region, deleted_chunks,
                     modified_chunks, &log_result);
     emit operationFinished();
+}
+
+QFuture<void> MapController::prepareClose() {
+    setEditingBlocked(true);
+    setLevelLoader(nullptr);
+    disconnect(&operation_watcher_, nullptr, this, nullptr);
+    return QtFuture::whenAll(operation_watcher_.future(), region_import_.pendingLoad());
 }
 
 void MapController::waitForOperation() {

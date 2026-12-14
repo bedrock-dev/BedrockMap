@@ -34,7 +34,6 @@ Item {
     property real bottomLeftReservedWidth: 0
     property real bottomLeftReservedHeight: 0
     readonly property real importPlacementReservedHeight: importPlacementOverlay.reservedHeight
-    property string operationText: ""
     property bool hoverBlockActive: false
     property var hoverBlockInfo: ({})
     readonly property bool crosshairEnabled: !!App.settings && App.settings.showMapCrosshair
@@ -47,9 +46,6 @@ Item {
     property real lastPanSampleMs: 0
     property real lastPanMotionMs: 0
     property real lastInertiaTickMs: 0
-    // Avoid repeated QML-to-C++ calls after the controller has applied its
-    // one-time initial camera position for the current session.
-    property var initialPositionController: null
     signal chunkEditorRequested(int chunkX, int chunkZ, int dimension)
     signal voxelViewRequested(int chunkX, int chunkZ, int dimension)
     /// Both debug panels use the platform font.
@@ -86,8 +82,10 @@ Item {
         fileMode: FileDialog.SaveFile
         defaultSuffix: "bchks"
         nameFilters: FileDialogSupport.regionFilters
-        onAccepted: if (canvas.controller && canvas.controller.exportSelectionAsync(selectedUrl))
-                        canvas.operationText = qsTr("Exporting selected chunks…")
+        onAccepted: {
+            if (canvas.controller)
+                canvas.controller.exportSelectionAsync(selectedUrl)
+        }
     }
 
     FileUrlDialog {
@@ -103,8 +101,8 @@ Item {
         id: biomeDialog
         parent: Overlay.overlay
         onBiomeAccepted: function (value) {
-            if (canvas.controller && canvas.controller.setSelectionBiomeAsync(value))
-                canvas.operationText = qsTr("Applying biome…")
+            if (canvas.controller)
+                canvas.controller.setSelectionBiomeAsync(value)
         }
     }
 
@@ -122,21 +120,8 @@ Item {
         onSetBiomeRequested: canvas.openBiomePicker()
         onCopySelectionRequested: canvas.copySelectedChunks()
         onExportSelectionRequested: canvas.openChunkRegionExport()
-        onPasteRequested: {
-            const position = canvas.requestedChunkPosition()
-            if (position && canvas.controller)
-                canvas.controller.beginPasteAsync(position.chunkX, position.chunkZ)
-        }
-        onImportRequested: {
-            const position = canvas.requestedChunkPosition()
-            if (!position)
-                return
-            importDialog.targetX = position.chunkX
-            importDialog.targetZ = position.chunkZ
-            importDialog.dimension = position.dimension
-            importDialog.owner = canvas.controller
-            importDialog.open()
-        }
+        onPasteRequested: canvas.pasteAtRequestedPosition()
+        onImportRequested: canvas.openChunkImportDialog()
         onCopyTextRequested: function (text) {
             if (canvas.controller)
                 canvas.controller.copyText(text)
@@ -149,11 +134,9 @@ Item {
     Connections {
         target: canvas.controller
         function onOperationFinished() {
-            canvas.operationText = ""
             App.notifications.info(qsTr("Map operation completed"))
         }
         function onOperationFailed(message) {
-            canvas.operationText = ""
             App.notifications.error(qsTr("Map operation failed"), "", String(message || ""))
         }
         function onDimensionChanged() {
@@ -172,7 +155,6 @@ Item {
         }
         function onWorldStateChanged() {
             canvas.refreshHoverBlock(true)
-            canvas.applyInitialMapPosition()
         }
     }
 
@@ -187,8 +169,8 @@ Item {
     }
 
     function confirmImport() {
-        if (controller && controller.confirmImport())
-            operationText = qsTr("Importing chunks…")
+        if (controller)
+            controller.confirmImport()
     }
 
     // Zoom steps come from MapViewState::zoomToAdjacentLevel():
@@ -197,10 +179,6 @@ Item {
     // of an arbitrary multiplier.
     function zoomAnchorPoint(anchorX, anchorY) {
         return Qt.point(anchorX === undefined ? width / 2 : anchorX, anchorY === undefined ? height / 2 : anchorY)
-    }
-    function dimensionOrContext(source) {
-        const dimension = Number(source.dimension)
-        return Number.isFinite(dimension) ? dimension : mapContextMenu.dimension
     }
     function zoomIn(anchorX, anchorY) {
         if (!controller)
@@ -224,12 +202,6 @@ Item {
         if (controller)
             controller.setViewportSize(Qt.size(width, height))
         refreshCrosshairBlock(true)
-    }
-    function applyInitialMapPosition() {
-        if (!controller || initialPositionController === controller || width <= 0 || height <= 0)
-            return
-        if (controller.centerOnInitialMapPosition())
-            initialPositionController = controller
     }
     function beginMapDrag() {
         terrainLayer.setDragActive(true)
@@ -356,33 +328,24 @@ Item {
         biomeDialog.openFor(controller.biomeOptions(), biomeId)
     }
     function copySelectedChunks() {
-        if (!controller || !controller.hasSelection || controller.operationRunning)
-            return
-        if (controller.copySelectionAsync())
-            operationText = qsTr("Copying selected chunks…")
+        if (controller)
+            controller.copySelectionAsync()
     }
     function clearMapSelection() {
         if (controller)
             controller.clearSelection()
     }
     function deleteSelectedChunks() {
-        if (!controller || !controller.hasSelection || controller.operationRunning)
-            return
-        if (controller.deleteSelectionAsync())
-            operationText = qsTr("Deleting selected chunks…")
+        if (controller)
+            controller.deleteSelectionAsync()
     }
     function deleteChunksOutsideSelection() {
-        if (!controller || !controller.hasSelection || controller.operationRunning ||
-                !controller.deleteOutsideAvailable)
-            return
-        if (controller.deleteOutsideSelectionAsync())
-            operationText = qsTr("Deleting chunks outside the selection…")
+        if (controller)
+            controller.deleteOutsideSelectionAsync()
     }
     function clearSelectedChunks() {
-        if (!controller || !controller.hasSelection || controller.operationRunning)
-            return
-        if (controller.createVoidSelectionAsync())
-            operationText = qsTr("Clearing selected chunks…")
+        if (controller)
+            controller.createVoidSelectionAsync()
     }
     function pasteAtRequestedPosition() {
         const position = requestedChunkPosition()
@@ -440,36 +403,18 @@ Item {
     }
     function requestedChunkPosition() {
         const source = hoverBlockActive ? hoverBlockInfo : mapContextMenu.blockInfo
-        const blockX = Number(source.blockX)
-        const blockZ = Number(source.blockZ)
-        if (!Number.isFinite(blockX) || !Number.isFinite(blockZ))
-            return null
-        return {
-            chunkX: Math.floor(blockX / 16),
-            chunkZ: Math.floor(blockZ / 16),
-            dimension: dimensionOrContext(source)
-        }
+        return source && Number.isFinite(source.chunkX) && Number.isFinite(source.chunkZ) && Number.isFinite(
+                    source.dimension) ? source : null
     }
-    onWidthChanged: {
-        updateViewport()
-        applyInitialMapPosition()
-    }
-    onHeightChanged: {
-        updateViewport()
-        applyInitialMapPosition()
-    }
-    Component.onCompleted: {
-        updateViewport()
-        applyInitialMapPosition()
-    }
+    onWidthChanged: updateViewport()
+    onHeightChanged: updateViewport()
+    Component.onCompleted: updateViewport()
     onControllerChanged: {
         stopPanInertia()
         clearHoverBlock()
-        initialPositionController = null
         if (mapTouchInput)
             mapTouchInput.cancelGesture()
         updateViewport()
-        applyInitialMapPosition()
     }
     onCrosshairEnabledChanged: {
         refreshCrosshairBlock(true)
@@ -569,7 +514,8 @@ Item {
         anchors.fill: parent
         z: 20
         active: canvas.inputBlocked && !canvas.biomeDialogOpen && !!canvas.controller
-        text: canvas.regionImport && canvas.regionImport.loading ? qsTr("Loading region…") : canvas.operationText
+        text: canvas.regionImport && canvas.regionImport.loading ? qsTr("Loading region…") : (canvas.controller ? canvas.controller.operationText :
+                                                                                                                  "")
     }
 
     MapImportPlacementOverlay {

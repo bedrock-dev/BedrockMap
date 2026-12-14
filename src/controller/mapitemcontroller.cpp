@@ -11,7 +11,7 @@
 #include <utility>
 
 #include "controller/nbtdocumentcontroller.h"
-#include "io/documentio.h"
+#include "io/vfs.h"
 #include "nbt.h"
 
 namespace {
@@ -75,7 +75,7 @@ bool MapItemController::saveImage(const QUrl& url) {
         setError(tr("No map image is available to save."));
         return false;
     }
-    const QString error = io::DocumentIo::writeStream(url, [this](QIODevice& device) {
+    const QString error = io::fileSystem().writeStream(url, [this](QIODevice& device) {
         QImageWriter writer(&device, "PNG");
         return writer.write(image_) ? QString() : writer.errorString();
     });
@@ -98,7 +98,7 @@ bool MapItemController::replaceImage(const QUrl& url) {
         setError(tr("The selected map has an invalid image size."));
         return false;
     }
-    auto input = io::DocumentIo::openRead(url);
+    auto input = io::fileSystem().openRead(url);
     if (!input.ok()) {
         setError(tr("Could not load map image: %1").arg(input.error));
         return false;

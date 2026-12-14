@@ -9,8 +9,8 @@
 #include <QThread>
 #include <QtConcurrent>
 #include <algorithm>
+#include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,9 +33,8 @@ namespace {
     }
 }  // namespace
 
-AsyncLevelLoader::AsyncLevelLoader(ResourceManager* resources)
-    : region_scheduler_(this, resources),
-      edit_service_(storage_, cache_manager_, chunk_coords_service_, loaded_, preload_all_chunk_coords_) {
+AsyncLevelLoader::AsyncLevelLoader()
+    : region_scheduler_(this), edit_service_(storage_, chunk_coords_service_, loaded_, preload_all_chunk_coords_) {
     connect(&chunk_coords_service_, &ChunkCoordsService::preloadProgress, this, &AsyncLevelLoader::chunkCoordsPreloadProgress,
             Qt::QueuedConnection);
     connect(&chunk_coords_service_, &ChunkCoordsService::preloadFinished, this, &AsyncLevelLoader::chunkCoordsPreloadFinished,
@@ -133,20 +132,20 @@ void AsyncLevelLoader::closeImpl() {
     this->clearAllCache();
 }
 
-bl::chunk* AsyncLevelLoader::getChunk(const bl::chunk_pos& p, bl::chunk_load_policy policy) { return edit_service_.getChunk(p, policy); }
-
-std::optional<bl::raw_chunk> AsyncLevelLoader::getRawChunk(const bl::chunk_pos& p) { return edit_service_.getRawChunk(p); }
-
-bool AsyncLevelLoader::deleteChunks(std::span<const bl::chunk_pos> chunks) {
-    const ChunkEditResult result = edit_service_.deleteChunks(chunks);
-    if (result.changed > 0) emit dirtyChanged();
-    return result.success;
+std::unique_ptr<bl::chunk> AsyncLevelLoader::readChunk(const bl::chunk_pos& p, bl::chunk_load_policy policy) {
+    return isOpen() ? storage_.readChunk(p, policy) : nullptr;
 }
 
-bool AsyncLevelLoader::putRawChunks(std::span<const bl::raw_chunk> chunks) {
-    const ChunkEditResult result = edit_service_.putRawChunks(chunks);
-    if (result.changed > 0) emit dirtyChanged();
-    return result.success;
+std::optional<bl::raw_chunk> AsyncLevelLoader::getRawChunk(const bl::chunk_pos& p) {
+    return isOpen() ? storage_.getRawChunk(p) : std::nullopt;
+}
+
+ChunkEditResult AsyncLevelLoader::deleteChunks(std::span<const bl::chunk_pos> chunks) {
+    return publishEdit(edit_service_.deleteChunks(chunks));
+}
+
+ChunkEditResult AsyncLevelLoader::putRawChunks(std::span<const bl::raw_chunk> chunks) {
+    return publishEdit(edit_service_.putRawChunks(chunks));
 }
 
 bl::raw_chunk AsyncLevelLoader::makeVoidRawChunk(const bl::chunk_pos& p) const { return edit_service_.makeVoidRawChunk(p); }
@@ -162,6 +161,13 @@ void AsyncLevelLoader::reloadFilteredRegions() {
     if (!loaded_.load(std::memory_order_acquire)) return;
     cache_manager_.clear();
     region_scheduler_.reset();
+}
+
+// Called after opening has settled and the owner has stopped dispatching renders.
+// Keep the index and database alive for readers until final close on the owner thread.
+void AsyncLevelLoader::waitForBackgroundTasks() {
+    chunk_coords_service_.stopPreload();
+    region_scheduler_.waitForDone();
 }
 
 void AsyncLevelLoader::setRenderActive(bool active) {
@@ -182,54 +188,30 @@ std::shared_ptr<const ChunkRegion> AsyncLevelLoader::regionLease(const region_po
     return cache_manager_.findRegionLease(pos, empty);
 }
 
-bool AsyncLevelLoader::createVoidChunks(std::span<const bl::chunk_pos> chunks) {
-    const ChunkEditResult result = edit_service_.createVoidChunks(chunks);
-    if (result.changed > 0) emit dirtyChanged();
-    return result.success;
+ChunkEditResult AsyncLevelLoader::createVoidChunks(std::span<const bl::chunk_pos> chunks) {
+    return publishEdit(edit_service_.createVoidChunks(chunks));
 }
 
-bool AsyncLevelLoader::setChunkBiomes(std::span<const bl::chunk_pos> chunks, bl::biome biome) {
-    const ChunkEditResult result = edit_service_.setChunkBiomes(chunks, biome);
-    if (result.changed > 0) emit dirtyChanged();
-    return result.success;
+ChunkEditResult AsyncLevelLoader::setChunkBiomes(std::span<const bl::chunk_pos> chunks, bl::biome biome) {
+    return publishEdit(edit_service_.setChunkBiomes(chunks, biome));
 }
 
-void AsyncLevelLoader::invalidateRegionTiles(const std::vector<bl::chunk_pos>& chunks) {
-    // Collapse the edited chunks onto the 8x8-chunk region tiles covering them.
-    std::set<bl::chunk_pos> regions;
-    for (const auto& c : chunks) regions.insert(constant::c2r(c));
-    invalidateTilesForRegions({regions.begin(), regions.end()});
-}
+ChunkEditResult AsyncLevelLoader::publishEdit(ChunkEditResult result) {
+    if (!result.changed) return result;
+    std::map<int, QRegion> changed;
+    for (const auto& region : result.affectedRegions) changed[region.dim] += QRect(region.x, region.z, constant::RW, constant::RW);
 
-void AsyncLevelLoader::invalidateTilesForRegions(const std::vector<region_pos>& regions) {
-    if (regions.empty()) return;
-    // The index already reflects the edit; invalidate cached region tiles.
-    const auto drop = [this, regions] {
-        for (const auto& r : regions) cache_manager_.removeRegion(r);
-    };
-    if (QThread::currentThread() == thread()) {
-        drop();
-    } else {
-        // Edits run on a worker thread. Queue cache invalidation so a caller
-        // waiting for that worker (for example while closing a QML session)
-        // cannot deadlock the GUI event loop.
-        QMetaObject::invokeMethod(this, drop, Qt::QueuedConnection);
-    }
+    // Run inline on the loader thread, or queue without blocking a worker during close.
+    QMetaObject::invokeMethod(
+        this,
+        [this, regions = result.affectedRegions, changed = std::move(changed)] {
+            for (const auto& region : regions) cache_manager_.removeRegion(region);
+            emit dirtyChanged();
+            for (const auto& [dim, area] : changed) emit chunksChanged(area, dim);
+        },
+        Qt::AutoConnection);
+    return result;
 }
-
-void AsyncLevelLoader::invalidateRegionTiles(const QRegion& chunkRegion, int dim) {
-    std::set<region_pos> regions;
-    for (const auto& rect : chunkRegion) {
-        const auto minimum = constant::c2r({rect.left(), rect.top(), dim});
-        const auto maximum = constant::c2r({rect.right(), rect.bottom(), dim});
-        for (int x = minimum.x; x <= maximum.x; x += constant::RW) {
-            for (int z = minimum.z; z <= maximum.z; z += constant::RW) regions.emplace(x, z, dim);
-        }
-    }
-    invalidateTilesForRegions({regions.begin(), regions.end()});
-}
-
-void AsyncLevelLoader::clearChunkCache(const bl::chunk_pos& p) { edit_service_.clearChunkCache(p); }
 
 CommitResult AsyncLevelLoader::commit() {
     const CommitResult result = edit_service_.commit();
@@ -360,22 +342,6 @@ bool AsyncLevelLoader::isRegionAbsent(const region_pos& p) const {
     if (!chunk_coords_service_.ready()) return false;
     // Edit paths invalidate memoized empty regions before they are drawn again.
     return !chunk_coords_service_.index().containsAnyChunk(p.x, p.z, p.dim, constant::RW);
-}
-
-std::unordered_map<const QImage*, std::vector<bl::vec3>> AsyncLevelLoader::getActorList(const region_pos& rp) {
-    if (!this->loaded_) return {};
-    bool null_region{false};
-    auto* region = this->tryGetRegion(rp, null_region);
-    if (null_region || (!region)) return {};
-    return region->actors_;
-}
-
-std::map<bl::chunk_pos, std::map<const QImage*, ChunkRegion::ActorCount>> AsyncLevelLoader::getActorCountList(const region_pos& rp) {
-    if (!this->loaded_) return {};
-    bool null_region{false};
-    auto* region = this->tryGetRegion(rp, null_region);
-    if (null_region || (!region)) return {};
-    return region->actors_counts_;
 }
 
 std::vector<bl::hardcoded_spawn_area> AsyncLevelLoader::getHSAs(const region_pos& rp) {

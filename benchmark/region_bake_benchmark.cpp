@@ -93,7 +93,7 @@ namespace benchmark {
 
         std::optional<RunStats> runOnce(AsyncLevelLoader& loader, const region_pos& region, const MapFilter& filter,
                                         const TerrainTileRequest& tile_request) {
-            LoadRegionTask task(&loader, nullptr, region, filter, tile_request);
+            LoadRegionTask task(&loader, region, filter, tile_request);
             std::optional<RegionRenderResult> completed;
             QObject::connect(&task, &LoadRegionTask::finish, [&completed](RegionRenderResult result) {
                 completed = std::move(result);

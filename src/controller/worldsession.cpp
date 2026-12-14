@@ -7,14 +7,14 @@
 #include "base/config.h"
 #include "base/platform.h"
 #include "controller/worldvolumesource.h"
-#include "io/documentio.h"
+#include "io/vfs.h"
 #include "loader/asynclevelloader.h"
 #include "loader/worlddatabase.h"
 #include "loguru/loguru.hpp"
 #include "nbt.h"
 
 WorldSession::WorldSession(QString path, QString title, AppContext& context, QObject* parent)
-    : WorkspaceSession(QStringLiteral("world"), io::DocumentIo::canonicalLocalPath(path),
+    : WorkspaceSession(QStringLiteral("world"), io::canonicalLocalPath(path),
                        title.isEmpty() ? QStringLiteral("World workspace") : std::move(title), parent),
       context_(context),
       map_view_state_(this),
@@ -24,31 +24,24 @@ WorldSession::WorldSession(QString path, QString title, AppContext& context, QOb
       global_data_(context, this) {
     chunk_editor_.setClipboard(&context.binaryClipboard());
     connect(&open_watcher_, &QFutureWatcher<OpenError>::finished, this, &WorldSession::onOpenFinished);
-    connect(&save_watcher_, &QFutureWatcher<bool>::finished, this, &WorldSession::onSaveFinished);
+    connect(&save_watcher_, &QFutureWatcher<CommitResult>::finished, this, &WorldSession::onSaveFinished);
     connect(&global_data_, &GlobalDataController::dirtyChanged, this, &WorldSession::refreshDirty);
     connect(&global_data_, &GlobalDataController::sectionsChanged, this, &WorldSession::titleBarActionsChanged);
     connect(&chunk_editor_, &ChunkEditorController::dirtyChanged, this, &WorldSession::refreshDirty);
-    connect(&chunk_editor_, &ChunkEditorController::chunkSavedToCache, this,
-            [this](int chunkX, int chunkZ, int dimension) { map_controller_.refreshRegions(QRegion(chunkX, chunkZ, 1, 1), dimension); });
-    connect(this, &WorkspaceSession::savingChanged, this, &WorldSession::canSaveChanged);
+    connect(this, &WorkspaceSession::savingChanged, this, &WorldSession::refreshCapabilities);
+    connect(this, &WorldSession::readyChanged, this, &WorldSession::refreshCapabilities);
+    connect(&map_controller_, &MapController::operationChanged, this, &WorldSession::canSaveChanged);
+    connect(&chunk_editor_, &ChunkEditorController::dirtyChanged, this, &WorldSession::canSaveChanged);
     connect(this, &WorldSession::canSaveChanged, this, &WorkspaceSession::titleBarActionsChanged);
     connect(this, &WorldSession::workspaceSectionChanged, this, &WorkspaceSession::titleBarActionsChanged);
-    connect(this, &WorkspaceSession::savingChanged, this, [this] { map_controller_.setEditingBlocked(closing_ || saving()); });
     connect(&map_controller_, &MapController::mapDataChanged, this, [this](const QRegion& region, int dimension) {
         if (terrain_data_) terrain_data_->invalidateRegions(region, dimension);
     });
     connect(&map_controller_, &MapController::mapFilterChanged, this, [this] {
         if (terrain_data_) terrain_data_->reload();
     });
-    connect(&voxel_view_, &BlockVolumeController::regionsChanged, &map_controller_, &MapController::refreshRegions);
-    const auto refreshVoxelEditingState = [this] {
-        // Rebuilding the preview only reads the world, so map edits stay available meanwhile.
-        map_controller_.setEditingBlocked(closing_ || saving() || (voxel_view_.busy() && !voxel_view_.loading()) ||
-                                          voxel_view_.importPreviewActive());
-        emit canSaveChanged();
-    };
-    connect(&voxel_view_, &BlockVolumeController::operationChanged, this, refreshVoxelEditingState);
-    connect(&voxel_view_, &BlockVolumeController::importPreviewChanged, this, refreshVoxelEditingState);
+    connect(&voxel_view_, &BlockVolumeController::operationChanged, this, &WorldSession::refreshCapabilities);
+    connect(&voxel_view_, &BlockVolumeController::importPreviewChanged, this, &WorldSession::refreshCapabilities);
 }
 
 WorldSession::~WorldSession() { close(); }
@@ -73,8 +66,8 @@ void WorldSession::setActive(bool active) {
 }
 
 void WorldSession::ensureTerrainData() {
-    if (terrain_data_) return;
-    terrain_data_ = std::make_unique<TerrainDataProvider>(this);
+    if (closing_ || terrain_data_) return;
+    terrain_data_ = std::make_unique<TerrainDataProvider>(context_.resources(), this);
     // The session may already be active when its renderer-independent provider
     // is created. In that case no later activeChanged signal will arrive.
     terrain_data_->setActive(active());
@@ -93,12 +86,14 @@ void WorldSession::open() {
     setIndexProgress(0, 0);
     setIndexLoading(setting::current().preloadAllChunkCoords);
     setState(State::Running);
-    opening_loader_ = std::make_unique<AsyncLevelLoader>(&context_.resources());
+    opening_loader_ = std::make_unique<AsyncLevelLoader>();
     opening_loader_->setPreloadAllChunkCoords(setting::current().preloadAllChunkCoords);
     opening_loader_->setChunkOverviewEnabled(setting::current().chunkOverviewEnabled);
-    connect(opening_loader_.get(), &AsyncLevelLoader::chunkCoordsPreloadProgress, this,
-            [this](qulonglong scannedKeys, qulonglong chunks) { setIndexProgress(scannedKeys, chunks); });
+    connect(opening_loader_.get(), &AsyncLevelLoader::chunkCoordsPreloadProgress, this, [this](qulonglong scannedKeys, qulonglong chunks) {
+        if (!closing_) setIndexProgress(scannedKeys, chunks);
+    });
     connect(opening_loader_.get(), &AsyncLevelLoader::chunkCoordsPreloadFinished, this, [this] {
+        if (closing_) return;
         setProgress(100);
         setIndexLoading(false);
     });
@@ -123,24 +118,38 @@ void WorldSession::open() {
     }));
 }
 
-void WorldSession::close() {
-    if (closing_) return;
+QFuture<void> WorldSession::prepareClose() {
+    if (closing_) return draining_;
     LOG_F(INFO, "World close started: path=%s, dirty=%d, saving=%d, openPending=%d, savePending=%d", path().toStdString().c_str(),
           isDirty(), saving(), open_watcher_.isRunning(), save_watcher_.isRunning());
     closing_ = true;
-    map_controller_.setEditingBlocked(true);
+    refreshCapabilities();
     setActive(false);
     // Unload QML pages before clearing any controller's data. Watcher results
     // queued before close must never publish into this session again.
     if (state_ != State::Idle) setState(State::Cancelled);
-    if (open_watcher_.isRunning()) open_watcher_.waitForFinished();
-    if (save_watcher_.isRunning()) save_watcher_.waitForFinished();
-    map_controller_.waitForOperation();
+    if (loader_) loader_->setRenderActive(false);
+    auto* loader = loader_ ? loader_.get() : opening_loader_.get();
+    auto background = loader ? QtConcurrent::run([loader, terrain = terrain_data_.get(), opening = open_watcher_.future()]() mutable {
+        opening.waitForFinished();
+        loader->waitForBackgroundTasks();
+        if (terrain) terrain->waitForBackgroundTasks();
+    })
+                             : QFuture<void>{};
+    draining_ = QtFuture::whenAll(background, save_watcher_.future(), map_controller_.prepareClose(), global_data_.requestStop(),
+                                  chunk_editor_.prepareClose(), voxel_view_.prepareClose());
+    return draining_;
+}
+
+void WorldSession::close() {
+    if (closed_) return;
+    closed_ = true;
+    // Direct close and application shutdown must also work without an event loop.
+    prepareClose().waitForFinished();
     global_data_.stopAndWait();
-    chunk_editor_.setLoader(nullptr);
+    chunk_editor_.clear();
     voxel_view_.setLoader(nullptr);
     if (loader_) {
-        map_controller_.setLevelLoader(nullptr);
         if (terrain_data_) terrain_data_->setLoader(nullptr);
         loader_->close();
         loader_.reset();
@@ -182,38 +191,41 @@ void WorldSession::onOpenFinished() {
     emit opened();
 }
 
-bool WorldSession::commit() {
-    if (closing_ || saving()) return false;
-    if (!loader_ || !loader_->isOpen()) {
-        emit saveFailed(tr("The world database is not open."));
-        return true;
-    }
-    if (map_controller_.operationRunning()) {
-        emit saveFailed(tr("Wait for the current map operation to finish before saving."));
-        return true;
-    }
-    if (voxel_view_.busy() || voxel_view_.importPreviewActive()) {
-        emit saveFailed(tr("Wait for the current 3D view operation to finish before saving."));
-        return true;
-    }
+void WorldSession::refreshCapabilities() {
+    // Loading a read-only preview may overlap map edits.
+    map_controller_.setEditingBlocked(closing_ || !ready() || saving() || (voxel_view_.busy() && !voxel_view_.loading()) ||
+                                      voxel_view_.importPreviewActive());
+    emit canSaveChanged();
+}
 
-    if (chunk_editor_.dirty()) {
-        emit saveFailed(tr("Save chunk editor changes before saving the world."));
-        refreshDirty();
-        return true;
+QString WorldSession::saveBlockReason() const {
+    if (closing_ || !ready() || !loader_ || !loader_->isOpen()) return tr("The world database is not open.");
+    if (saving()) return tr("Saving…");
+    if (map_controller_.operationRunning()) return tr("Wait for the current map operation to finish before saving.");
+    if (voxel_view_.busy() || voxel_view_.importPreviewActive())
+        return tr("Wait for the current 3D view operation to finish before saving.");
+    if (chunk_editor_.dirty()) return tr("Save chunk editor changes before saving the world.");
+    return {};
+}
+
+WorkspaceSession::SaveResult WorldSession::requestSave(const QUrl& destination) {
+    if (!destination.isEmpty()) return SaveResult::Failed;
+    if (const auto reason = saveBlockReason(); !reason.isEmpty()) {
+        if (!saving()) emit saveFailed(reason);
+        return SaveResult::Failed;
     }
     QString global_error;
     pending_global_modifies_ = global_data_.collectLevelDbChanges(&global_error);
     if (!global_error.isEmpty()) {
         emit saveFailed(global_error);
         refreshDirty();
-        return true;
+        return SaveResult::Failed;
     }
     pending_level_dat_ = global_data_.levelDatSnapshot();
     if (!loader_->isDirty() && pending_global_modifies_.empty() && !pending_level_dat_) {
         LOG_F(INFO, "World save skipped: path=%s, reason=no-changes", path().toStdString().c_str());
         refreshDirty();
-        return true;
+        return SaveResult::Completed;
     }
 
     const auto [deleted_chunks, modified_chunks] = loader_->chunkModifyCounts();
@@ -231,27 +243,17 @@ bool WorldSession::commit() {
     auto* level_dat = pending_level_dat_.get();
     save_watcher_.setFuture(
         QtConcurrent::run([loader, global_modifies, level_dat] { return loader->commitEdits(global_modifies, level_dat); }));
-    return true;
+    return SaveResult::Started;
 }
 
 void WorldSession::onSaveFinished() {
     if (closing_) return;
     const CommitResult result = save_watcher_.result();
-    setSaving(false);
-
     if (result.success) {
         LOG_F(INFO, "World save finished: path=%s, success=1, deletedChunks=%llu, modifiedChunks=%llu, globalChanges=%llu",
               path().toStdString().c_str(), static_cast<unsigned long long>(save_deleted_chunks_),
               static_cast<unsigned long long>(save_modified_chunks_), static_cast<unsigned long long>(save_global_changes_));
         global_data_.markSaved();
-        save_deleted_chunks_ = 0;
-        save_modified_chunks_ = 0;
-        save_global_changes_ = 0;
-        pending_level_dat_.reset();
-        pending_global_modifies_.clear();
-        refreshDirty();
-        emit saved();
-        return;
     }
 
     save_deleted_chunks_ = 0;
@@ -260,6 +262,11 @@ void WorldSession::onSaveFinished() {
     pending_level_dat_.reset();
     pending_global_modifies_.clear();
     refreshDirty();
+    setSaving(false);
+    if (result.success) {
+        emit saved();
+        return;
+    }
     emit saveFailed(result.error.isEmpty() ? tr("Saving the world failed.") : result.error);
 }
 
@@ -274,7 +281,6 @@ void WorldSession::setState(State state) {
     state_ = state;
     emit stateChanged();
     emit readyChanged();
-    emit canSaveChanged();
 }
 
 void WorldSession::setProgress(int progress) {
@@ -289,7 +295,6 @@ void WorldSession::setIndexLoading(bool loading) {
     index_loading_ = loading;
     emit indexLoadingChanged();
     emit readyChanged();
-    emit canSaveChanged();
 }
 
 void WorldSession::setIndexProgress(qulonglong scannedKeys, qulonglong chunks) {

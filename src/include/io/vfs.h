@@ -212,7 +212,7 @@ namespace io {
     [[nodiscard]] QString canonicalLocalPath(const QString& input);
     [[nodiscard]] QString canonicalLocalPath(const QUrl& url);
 
-    /// Shared URI-aware router used by DocumentIo.
+    /// Shared router for local paths and platform document providers.
     [[nodiscard]] Vfs& fileSystem();
 }  // namespace io
 

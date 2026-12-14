@@ -6,13 +6,13 @@
 #include <array>
 #include <cstddef>
 
-#include "io/documentio.h"
+#include "io/vfs.h"
 
 namespace {
     constexpr std::array<unsigned char, 4> kXorMagic{0x80, 0x1d, 0x30, 0x01};
 
     [[nodiscard]] bool hasXorMagic(const QString& path) {
-        const auto input = io::DocumentIo::openRead(QUrl::fromLocalFile(path));
+        const auto input = io::fileSystem().openRead(QUrl::fromLocalFile(path));
         const QByteArray header = input.ok() ? input.file->read(static_cast<qint64>(kXorMagic.size())) : QByteArray{};
         if (header.size() != static_cast<qsizetype>(kXorMagic.size())) return false;
         for (qsizetype index = 0; index < header.size(); ++index)
@@ -25,13 +25,13 @@ namespace leveldb_xor {
 
     bool isEncrypted(const QString& worldRoot) {
         const QString database = QDir(worldRoot).filePath(QStringLiteral("db"));
-        const auto children = io::DocumentIo::list(QUrl::fromLocalFile(database));
+        const auto children = io::fileSystem().list(QUrl::fromLocalFile(database));
         if (!children.ok()) return false;
         for (const auto& name : children.names) {
             // The mcne format deliberately leaves log files unencrypted.
             if (name.endsWith(QStringLiteral(".log"), Qt::CaseInsensitive)) continue;
             const QString path = QDir(database).filePath(name);
-            const auto status = io::DocumentIo::stat(QUrl::fromLocalFile(path));
+            const auto status = io::fileSystem().stat(QUrl::fromLocalFile(path));
             if (!status.ok() || !status.info.isFile) continue;
             if (hasXorMagic(path)) return true;
         }

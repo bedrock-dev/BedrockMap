@@ -27,7 +27,6 @@
 #include "render/regionrenderscheduler.h"
 
 class RenderTimings;
-class ResourceManager;
 
 struct GlobalNBTLoadResult {
     bl::general_kv_nbts villageData;
@@ -52,6 +51,7 @@ class AsyncLevelLoader : public QObject {
 
    signals:
     void dirtyChanged();
+    void chunksChanged(const QRegion& region, int dimension);
     /// A specific region tile finished baking and is ready for a renderer.
     void regionTileReady(region_pos region);
     /// First tile generated in the same worker task as the region bake.
@@ -66,7 +66,7 @@ class AsyncLevelLoader : public QObject {
    public:
     // AsyncLevelLoader and its region scheduler/cache are UI-thread owned.
     // Chunk tasks run on the scheduler pool while the loader remains open.
-    explicit AsyncLevelLoader(ResourceManager* resources = nullptr);
+    AsyncLevelLoader();
 
     ~AsyncLevelLoader() override;
 
@@ -118,6 +118,7 @@ class AsyncLevelLoader : public QObject {
     /// Pause render-driven bakes for a session that is no longer visible.
     /// Running work is allowed to finish; queued work is dropped.
     void setRenderActive(bool active);
+    void waitForBackgroundTasks();
     void setPendingTileRequest(const TerrainTileRequest& request) { pending_tile_request_ = request; }
     /// Safe reference for sampling a region on a worker thread.
     [[nodiscard]] std::shared_ptr<const ChunkRegion> regionLease(const region_pos& pos);
@@ -154,36 +155,25 @@ class AsyncLevelLoader : public QObject {
 
     std::string getBlockName(const bl::block_pos& p, int dim);
 
-    std::unordered_map<const QImage*, std::vector<bl::vec3>> getActorList(const region_pos& rp);
-
-    std::map<bl::chunk_pos, std::map<const QImage*, ChunkRegion::ActorCount>> getActorCountList(const region_pos& rp);
-
     std::vector<bl::hardcoded_spawn_area> getHSAs(const region_pos& rp);
 
     /*Modify*/
-    // Caller owns the returned chunk.
-    bl::chunk* getChunk(const bl::chunk_pos& p, bl::chunk_load_policy policy = bl::chunk_load_policy::All);
+    [[nodiscard]] std::unique_ptr<bl::chunk> readChunk(const bl::chunk_pos& p, bl::chunk_load_policy policy = bl::chunk_load_policy::All);
+    /// Legacy callers take ownership of the returned pointer.
+    [[nodiscard]] bl::chunk* getChunk(const bl::chunk_pos& p, bl::chunk_load_policy policy = bl::chunk_load_policy::All) {
+        return readChunk(p, policy).release();
+    }
 
     // Return a raw chunk from cache or storage.
     std::optional<bl::raw_chunk> getRawChunk(const bl::chunk_pos& p);
 
-    bool deleteChunks(std::span<const bl::chunk_pos> chunks);
-    bool putRawChunks(std::span<const bl::raw_chunk> chunks);
+    ChunkEditResult deleteChunks(std::span<const bl::chunk_pos> chunks);
+    ChunkEditResult putRawChunks(std::span<const bl::raw_chunk> chunks);
 
     [[nodiscard]] bl::raw_chunk makeVoidRawChunk(const bl::chunk_pos& p) const;
-    bool createVoidChunks(std::span<const bl::chunk_pos> chunks);
+    ChunkEditResult createVoidChunks(std::span<const bl::chunk_pos> chunks);
 
-    bool setChunkBiomes(std::span<const bl::chunk_pos> chunks, bl::biome biome);
-
-    /// Drop cached region tiles covering edited chunks.
-    void invalidateRegionTiles(const std::vector<bl::chunk_pos>& chunks);
-    /// Drop tiles for already-normalized 8x8 chunk region origins.
-    void invalidateTilesForRegions(const std::vector<region_pos>& regions);
-
-    /// Convenience overload for a rectangular chunk selection.
-    void invalidateRegionTiles(const QRegion& chunkRegion, int dim);
-
-    void clearChunkCache(const bl::chunk_pos& p);
+    ChunkEditResult setChunkBiomes(std::span<const bl::chunk_pos> chunks, bl::biome biome);
 
     CommitResult commit();
 
@@ -194,6 +184,7 @@ class AsyncLevelLoader : public QObject {
     std::pair<int, int> chunkModifyCounts() const { return storage_.chunkModifyCounts(); }
 
    private:
+    ChunkEditResult publishEdit(ChunkEditResult result);
     void clearAllCache();
     void closeImpl();
 

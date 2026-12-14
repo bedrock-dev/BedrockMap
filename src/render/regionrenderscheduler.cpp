@@ -6,8 +6,8 @@
 
 #include "loader/asynclevelloader.h"
 
-RegionRenderScheduler::RegionRenderScheduler(AsyncLevelLoader* loader, ResourceManager* resources, QObject* parent)
-    : QObject(parent), loader_(loader), resources_(resources), owner_thread_(QThread::currentThread()) {
+RegionRenderScheduler::RegionRenderScheduler(AsyncLevelLoader* loader, QObject* parent)
+    : QObject(parent), loader_(loader), owner_thread_(QThread::currentThread()) {
     qRegisterMetaType<RegionRenderResult>();
     pool_.setMaxThreadCount(setting::current().threadCount);
 }
@@ -135,7 +135,7 @@ void RegionRenderScheduler::dispatch() {
         pending_.erase(pos);
         active_.insert(pos);
 
-        auto* task = new LoadRegionTask(loader_, resources_, pos, std::move(filter), tile_request);
+        auto* task = new LoadRegionTask(loader_, pos, std::move(filter), tile_request);
         const auto generation = task_generation_;
         connect(
             task, &LoadRegionTask::finish, this,
@@ -180,10 +180,7 @@ void RegionRenderScheduler::clear() {
     }
 }
 
-void RegionRenderScheduler::waitForDone() {
-    assertOwnerThread();
-    pool_.waitForDone();
-}
+void RegionRenderScheduler::waitForDone() { pool_.waitForDone(); }
 
 int RegionRenderScheduler::pendingCount() const {
     assertOwnerThread();

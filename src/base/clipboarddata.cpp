@@ -2,7 +2,7 @@
 
 #include <QFileInfo>
 
-#include "io/documentio.h"
+#include "io/vfs.h"
 
 namespace clipboard_data {
     QByteArray read(const QMimeData* mimeData, const char* mimeType, const QStringList& fileExtensions) {
@@ -13,9 +13,9 @@ namespace clipboard_data {
 
         for (const auto& url : mimeData->urls()) {
             if (!url.isLocalFile() && url.scheme() != QStringLiteral("content")) continue;
-            const QString name = io::DocumentIo::displayName(url);
+            const QString name = io::fileSystem().displayName(url);
             if (!fileExtensions.contains(QFileInfo(name).suffix(), Qt::CaseInsensitive)) continue;
-            const auto fileData = io::DocumentIo::readAll(url);
+            const auto fileData = io::fileSystem().readAll(url);
             if (fileData.ok() && !fileData.data.isEmpty()) return fileData.data;
         }
         return {};

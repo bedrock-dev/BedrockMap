@@ -128,7 +128,7 @@ Window {
     }
     Shortcut {
         sequence: ShortcutRegistry.sequence("app", "saveActiveSession")
-        enabled: window.workspaceOpen && !!window.activeSession && !window.activeSession.saving
+        enabled: window.workspaceOpen && !!window.activeSession && window.activeSession.titleBarSaveEnabled
         onActivated: window.saveActiveSession()
     }
     Shortcut {

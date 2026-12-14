@@ -1262,28 +1262,8 @@
         <translation>Import chunks</translation>
     </message>
     <message>
-        <source>Exporting selected chunks…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Save screenshot</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Deleting selected chunks…</source>
-        <translation>Deleting selected chunks…</translation>
-    </message>
-    <message>
-        <source>Deleting chunks outside the selection…</source>
-        <translation>Deleting chunks outside the selection…</translation>
-    </message>
-    <message>
-        <source>Clearing selected chunks…</source>
-        <translation>Clearing selected chunks…</translation>
-    </message>
-    <message>
-        <source>Copying selected chunks…</source>
-        <translation>Copying selected chunks…</translation>
     </message>
     <message>
         <source>Map operation completed</source>
@@ -1294,20 +1274,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Importing chunks…</source>
-        <translation>Importing chunks…</translation>
-    </message>
-    <message>
         <source>Save failed</source>
         <translation>Save failed</translation>
     </message>
     <message>
         <source>Save successful</source>
         <translation>Save successful</translation>
-    </message>
-    <message>
-        <source>Applying biome…</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Loading region…</source>
@@ -1396,16 +1368,52 @@
 <context>
     <name>MapController</name>
     <message>
+        <source>Deleting selected chunks…</source>
+        <translation>Deleting selected chunks…</translation>
+    </message>
+    <message>
+        <source>Some selected chunks could not be deleted.</source>
+        <translation>Some selected chunks could not be deleted.</translation>
+    </message>
+    <message>
+        <source>Deleting chunks outside the selection…</source>
+        <translation>Deleting chunks outside the selection…</translation>
+    </message>
+    <message>
         <source>Some chunks outside the selection could not be deleted.</source>
         <translation>Some chunks outside the selection could not be deleted.</translation>
+    </message>
+    <message>
+        <source>Clearing selected chunks…</source>
+        <translation>Clearing selected chunks…</translation>
+    </message>
+    <message>
+        <source>Some selected chunks could not be cleared.</source>
+        <translation>Some selected chunks could not be cleared.</translation>
+    </message>
+    <message>
+        <source>Applying biome…</source>
+        <translation>Applying biome…</translation>
+    </message>
+    <message>
+        <source>Biome applied to %1 chunks. Failed to update %2 chunks.</source>
+        <translation>Biome applied to %1 chunks. Failed to update %2 chunks.</translation>
     </message>
     <message>
         <source>The clipboard is not available.</source>
         <translation>The clipboard is not available.</translation>
     </message>
     <message>
+        <source>Copying selected chunks…</source>
+        <translation>Copying selected chunks…</translation>
+    </message>
+    <message>
         <source>No chunks were found in the selection.</source>
         <translation>No chunks were found in the selection.</translation>
+    </message>
+    <message>
+        <source>Exporting selected chunks…</source>
+        <translation>Exporting selected chunks…</translation>
     </message>
     <message>
         <source>The clipboard does not contain any copied chunks.</source>
@@ -1414,6 +1422,10 @@
     <message>
         <source>Clipboard</source>
         <translation>Clipboard</translation>
+    </message>
+    <message>
+        <source>Importing chunks…</source>
+        <translation>Importing chunks…</translation>
     </message>
     <message>
         <source>Some imported chunks could not be written.</source>
@@ -1826,7 +1838,7 @@
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Remove</translation>
     </message>
     <message>
         <source>Copy</source>
@@ -2278,10 +2290,6 @@
 <context>
     <name>SessionCloseFlow</name>
     <message>
-        <source>Save failed</source>
-        <translation>Save failed</translation>
-    </message>
-    <message>
         <source>Save NBT file</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2315,7 +2323,7 @@
     </message>
     <message>
         <source>Saving…</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Saving…</translation>
     </message>
     <message>
         <source>Save</source>
@@ -2324,6 +2332,14 @@
 </context>
 <context>
     <name>SessionController</name>
+    <message>
+        <source>The world is still closing. Try again shortly.</source>
+        <translation>The world is still closing. Try again shortly.</translation>
+    </message>
+    <message>
+        <source>Close the other tab for this world first.</source>
+        <translation>Close the other tab for this world first.</translation>
+    </message>
     <message>
         <source>World path is not available.</source>
         <translation>World path is not available.</translation>
@@ -3593,7 +3609,7 @@ Current version: %2</translation>
     <name>WorkspaceSidebar</name>
     <message>
         <source>Saving…</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Saving…</translation>
     </message>
     <message>
         <source>Save world</source>
@@ -3850,6 +3866,10 @@ Continue?</translation>
     <message>
         <source>The world database is not open.</source>
         <translation type="unfinished">The world database is not open.</translation>
+    </message>
+    <message>
+        <source>Saving…</source>
+        <translation>Saving…</translation>
     </message>
     <message>
         <source>Wait for the current map operation to finish before saving.</source>

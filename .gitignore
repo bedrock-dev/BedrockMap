@@ -96,6 +96,7 @@ config.ini
 .github/agents/*
 docs/*
 !docs/architecture-review.md
+!docs/BedrockMap.md
 !docs/qmlWorldRendering.md
 !docs/nativeDirtyState.md
 !docs/voxelStructureIO.md

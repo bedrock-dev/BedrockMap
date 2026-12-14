@@ -11,7 +11,7 @@
 
 #include "base/appcontext.h"
 #include "base/binaryclipboard.h"
-#include "io/documentio.h"
+#include "io/vfs.h"
 #include "loguru/loguru.hpp"
 
 namespace {
@@ -379,7 +379,6 @@ void BlockVolumeController::applyMutation(const BlockVolumeMutationResult& resul
         emit importPreviewChanged();
         emit overlayChanged();
     }
-    emit regionsChanged(result.region, result.dimension);
     // Keep the current scene visible until the edited volume has been rebuilt.
     startLoad(request_, true);
     if (import) emit importFinished();
@@ -408,7 +407,7 @@ bool BlockVolumeController::exportMcstructure(const QUrl& url, const QVector3D& 
             QString error;
             if (raw.empty()) {
                 error = tr("Could not generate the structure data.");
-            } else if (const QString write_error = io::DocumentIo::writeStream(
+            } else if (const QString write_error = io::fileSystem().writeStream(
                            output,
                            [&raw](QIODevice& file) {
                                return file.write(raw.data(), static_cast<qint64>(raw.size())) == static_cast<qint64>(raw.size())
@@ -455,6 +454,13 @@ bool BlockVolumeController::exportGlb(const QUrl& url, const QVector3D& minimum,
             emit exportFinished(output, error);
         });
     return true;
+}
+
+QFuture<void> BlockVolumeController::prepareClose() {
+    pending_load_ = {};
+    closing_ = true;
+    disconnect(&watcher_, nullptr, this, nullptr);
+    return watcher_.future();
 }
 
 void BlockVolumeController::setLoader(AsyncLevelLoader* loader) {

@@ -111,6 +111,7 @@ class GlobalDataController : public QObject {
     void markSaved();
 
     void start(AsyncLevelLoader* loader, bl::nbt::compound_tag* level_dat_root);
+    QFuture<void> requestStop();
     void stopAndWait();
 
    signals:

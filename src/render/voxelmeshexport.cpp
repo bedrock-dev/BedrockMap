@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "io/documentio.h"
+#include "io/vfs.h"
 #include "json/json.hpp"
 #include "render/voxelmesh.h"
 
@@ -320,7 +320,7 @@ bool VoxelMeshBuffers::exportGlb(const QUrl& url, bool mergeFaces, QString* erro
     appendRawValue(glb, BINARY_CHUNK_TYPE);
     glb.append(binaryChunk);
 
-    const QString writeError = io::DocumentIo::writeStream(
+    const QString writeError = io::fileSystem().writeStream(
         url, [&glb](QIODevice& file) { return file.write(glb) == glb.size() ? QString() : file.errorString(); });
     if (!writeError.isEmpty()) return fail(writeError);
 

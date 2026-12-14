@@ -21,6 +21,7 @@
 #include "model/mapviewstate.h"
 
 class AsyncLevelLoader;
+struct ChunkEditResult;
 class AppContext;
 
 /// Commands and observable state for one map view.
@@ -43,6 +44,7 @@ class MapController final : public QObject {
     Q_PROPERTY(int modifiedChunkCount READ modifiedChunkCount NOTIFY modificationStateChanged)
     Q_PROPERTY(int deletedChunkCount READ deletedChunkCount NOTIFY modificationStateChanged)
     Q_PROPERTY(bool deleteOutsideAvailable READ deleteOutsideAvailable NOTIFY deleteOutsideAvailableChanged)
+    Q_PROPERTY(QString operationText READ operationText NOTIFY operationChanged)
     Q_PROPERTY(bool operationRunning READ operationRunning NOTIFY operationChanged)
     Q_PROPERTY(RegionImportController* regionImport READ regionImport CONSTANT)
 
@@ -66,7 +68,8 @@ class MapController final : public QObject {
     [[nodiscard]] bool selectionDragging() const;
     [[nodiscard]] QVector<QRect> selectionRects() const;
     [[nodiscard]] QRect selectionDragRect() const;
-    [[nodiscard]] bool operationRunning() const { return operation_running_; }
+    [[nodiscard]] bool operationRunning() const { return !operation_name_.isEmpty(); }
+    [[nodiscard]] QString operationText() const { return operation_text_; }
     [[nodiscard]] Q_INVOKABLE bool selectionContainsChunkAt(const QPointF& view_position) const;
     [[nodiscard]] Q_INVOKABLE QVariantMap blockCoordinatesAt(const QPointF& view_position) const;
     [[nodiscard]] Q_INVOKABLE QVariantMap blockInfoAt(const QPointF& view_position) const;
@@ -87,7 +90,6 @@ class MapController final : public QObject {
     Q_INVOKABLE void zoomAdjacent(int direction, const QPointF& anchor = {});
     Q_INVOKABLE void pan(qreal dx, qreal dy);
     Q_INVOKABLE void gotoBlock(int x, int z);
-    Q_INVOKABLE bool centerOnInitialMapPosition();
     Q_INVOKABLE void setLayer(int layer);
     Q_INVOKABLE void setTransparentVoid(bool enabled);
     Q_INVOKABLE void setOverlay(int type, bool enabled);
@@ -109,12 +111,10 @@ class MapController final : public QObject {
     [[nodiscard]] Q_INVOKABLE QVariantMap mapFilterOptions() const;
     [[nodiscard]] Q_INVOKABLE QVariantMap defaultMapFilterOptions() const;
     Q_INVOKABLE bool applyMapFilterOptions(const QVariantMap& options);
+    QFuture<void> prepareClose();
     void waitForOperation();
     Q_INVOKABLE void copyText(const QString& text) const;
     void setLevelLoader(AsyncLevelLoader* loader);
-    /// Publish externally edited chunks to the map and terrain providers.
-    void refreshRegions(const QRegion& region, int dimension);
-
    signals:
     void dimensionChanged();
     void transparentVoidChanged();
@@ -137,45 +137,25 @@ class MapController final : public QObject {
    private:
     /// Re-apply the configured zoom limits for the current loader state.
     void applyZoomLimits();
+    void centerOnInitialMapPosition();
     [[nodiscard]] bool centerOnBlockPosition(qreal x, qreal z);
 
     struct SelectionOperationResult {
-        enum class RefreshTarget {
-            None,
-            Selection,
-            Regions,
-        };
-
         bool success{false};
         QString error;
         QByteArray clipboard;
         bool imported{false};
-        RefreshTarget refresh_target{RefreshTarget::None};
-        std::vector<bl::chunk_pos> refresh_regions;
+        std::size_t affectedRegions{};
 
-        static SelectionOperationResult noRefresh(bool success, QString error = {}) {
-            return {success, std::move(error), {}, false, RefreshTarget::None, {}};
-        }
+        static SelectionOperationResult fromEdit(const ChunkEditResult& edit, QString error);
 
-        static SelectionOperationResult refreshSelection(bool success, QString error = {}) {
-            return {success, std::move(error), {}, false, RefreshTarget::Selection, {}};
-        }
+        static SelectionOperationResult status(bool success, QString error = {}) { return {success, std::move(error), {}}; }
 
-        static SelectionOperationResult refreshRegions(bool success, std::vector<bl::chunk_pos> regions, QString error = {}) {
-            return {success, std::move(error), {}, false, RefreshTarget::Regions, std::move(regions)};
-        }
-
-        static SelectionOperationResult withClipboard(QByteArray clipboard) {
-            return {true, {}, std::move(clipboard), false, RefreshTarget::None, {}};
-        }
-
-        static SelectionOperationResult importResult(bool success, QString error = {}) {
-            return {success, std::move(error), {}, true, RefreshTarget::Selection, {}};
-        }
+        static SelectionOperationResult withClipboard(QByteArray clipboard) { return {true, {}, std::move(clipboard)}; }
     };
     using SelectionOperation = std::function<SelectionOperationResult(AsyncLevelLoader&, const QRegion&, int)>;
-    bool startSelectionOperation(SelectionOperation operation, QString action);
-    bool startRegionOperation(SelectionOperation operation, const QRegion& region, int dimension, QString action);
+    bool startSelectionOperation(QString text, SelectionOperation operation, QString action);
+    bool startRegionOperation(QString text, SelectionOperation operation, const QRegion& region, int dimension, QString action);
     void finishSelectionOperation();
 
     MapViewState& map_view_state_;
@@ -183,7 +163,7 @@ class MapController final : public QObject {
     RegionImportController region_import_;
     AsyncLevelLoader* loader_{nullptr};
     QFutureWatcher<SelectionOperationResult> operation_watcher_;
-    bool operation_running_{false};
+    QString operation_text_;
     QRegion operation_region_;
     QString operation_name_;
     int operation_dimension_{0};

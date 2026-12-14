@@ -16,7 +16,6 @@ class McstructureSession final : public WorkspaceSession {
     explicit McstructureSession(const QUrl& url, QString title, AppContext& context, QObject* parent = nullptr);
     [[nodiscard]] BlockVolumeController* controller() const { return controller_; }
     void open() override;
-    [[nodiscard]] bool commit() override { return true; }
 
    private:
     QUrl url_;

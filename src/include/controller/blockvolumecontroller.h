@@ -51,11 +51,12 @@ class BlockVolumeController final : public VoxelSceneController {
     Q_INVOKABLE bool exportGlb(const QUrl& url, const QVector3D& minimum, const QVector3D& maximum, bool compressMesh);
     Q_INVOKABLE bool deleteBlockVolumeAsync(const QVector3D& minimum, const QVector3D& maximum, bool deleteEntities);
     void setLoader(AsyncLevelLoader* loader);
+    QFuture<void> prepareClose();
 
     [[nodiscard]] std::shared_ptr<const BlockVolume> volume() const { return volume_; }
     [[nodiscard]] bool loading() const override { return operation_ == Operation::Loading; }
     [[nodiscard]] QString errorMessage() const override { return error_; }
-    [[nodiscard]] bool busy() const { return operation_ != Operation::None; }
+    [[nodiscard]] bool busy() const { return closing_ || operation_ != Operation::None; }
     [[nodiscard]] bool importPreviewActive() const { return import_volume_ != nullptr; }
     [[nodiscard]] bool importing() const { return operation_ == Operation::ImportLoading || operation_ == Operation::Importing; }
     [[nodiscard]] bool copying() const { return operation_ == Operation::Copying; }
@@ -78,7 +79,6 @@ class BlockVolumeController final : public VoxelSceneController {
     void deleteFailed(const QString& message);
     void exportFinished(const QUrl& url, const QString& error);
     void importPreviewChanged();
-    void regionsChanged(const QRegion& region, int dimension);
 
    private:
     /// Operations are mutually exclusive; loads may be superseded by a newer request.
@@ -106,6 +106,7 @@ class BlockVolumeController final : public VoxelSceneController {
 
     std::unique_ptr<BlockVolumeSource> source_;
     AppContext& context_;
+    bool closing_{false};
     QFutureWatcher<std::function<void()>> watcher_;
     Operation operation_{Operation::None};
     /// Runs after the current load finishes, replacing its result.

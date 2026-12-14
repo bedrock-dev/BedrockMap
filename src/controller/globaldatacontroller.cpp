@@ -14,6 +14,54 @@
 #include "global.h"
 #include "loader/asynclevelloader.h"
 
+NbtLevelDbPlan NbtLevelDbPlan::prepare(const std::vector<NbtDocumentRecord>& items, const QStringList& originalKeys,
+                                       const NbtKeyResolver& resolveKey, bool dirty) {
+    NbtLevelDbPlan plan;
+
+    plan.prepared = true;
+    plan.records.reserve(items.size());
+    if (!dirty) {
+        for (const auto& item : items) plan.records.push_back({item.id, item.revision, item.raw_key});
+        return plan;
+    }
+
+    QSet<QString> current_keys;
+    for (size_t index = 0; index < items.size(); ++index) {
+        const auto& item = items[index];
+        if (!item.root) {
+            plan.records.push_back({item.id, item.revision, {}});
+            continue;
+        }
+        QString key = item.raw_key;
+        if (!item.persisted || key.isEmpty()) {
+            if (!resolveKey) {
+                plan.error =
+                    QCoreApplication::translate("NbtDocumentController", "No LevelDB key rule is configured for record %1.").arg(index);
+                return plan;
+            }
+            key = resolveKey(item.root.get(), static_cast<int>(index), key).trimmed();
+            if (key.isEmpty()) {
+                plan.error = QCoreApplication::translate("NbtDocumentController", "Cannot generate a LevelDB key for record %1.")
+                                 .arg(item.label.isEmpty() ? QString::number(index) : item.label);
+                return plan;
+            }
+        }
+        if (current_keys.contains(key)) {
+            plan.error = QCoreApplication::translate("NbtDocumentController", "Duplicate LevelDB key: %1.").arg(key);
+            return plan;
+        }
+        current_keys.insert(key);
+        plan.records.push_back({item.id, item.revision, key});
+        if (item.modified || !item.persisted || item.raw_key.isEmpty()) {
+            plan.changes[key.toStdString()] = item.root->serialize();
+        }
+    }
+    for (const auto& key : originalKeys) {
+        if (!key.isEmpty() && !current_keys.contains(key)) plan.changes[key.toStdString()] = {};
+    }
+    return plan;
+}
+
 namespace {
 
     NbtItemPresenter rootKeyPresenter(QString icon) {
@@ -129,9 +177,13 @@ void GlobalDataController::start(AsyncLevelLoader* loader, bl::nbt::compound_tag
     }));
 }
 
-void GlobalDataController::stopAndWait() {
+QFuture<void> GlobalDataController::requestStop() {
     stop_.store(true, std::memory_order_release);
-    if (watcher_.isRunning()) watcher_.waitForFinished();
+    return watcher_.future();
+}
+
+void GlobalDataController::stopAndWait() {
+    requestStop().waitForFinished();
     result_.reset();
     loading_ = false;
 }

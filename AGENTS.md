@@ -11,16 +11,18 @@ BedrockMap is a Qt Quick application. The former Qt Widgets frontend has been re
 ## Architecture
 
 - `bedrock-level/` is the standalone C++ data library for LevelDB, NBT, chunks, actors and palettes. It has no Qt dependency.
-- `src/base/`, `src/loader/`, `src/model/`, `src/controller/` and `src/render/` build into `BedrockMapCore`. They contain configuration, world access, sessions, editing operations and CPU data preparation.
-- `src/qml/` contains the Qt Quick entry point, QML pages, controls, scene graph items and shaders. `BedrockMapQml` is the only GUI target.
+- `src/base/`, `src/loader/`, `src/model/`, `src/controller/`, `src/io/` and `src/render/` build into `BedrockMapCore`. They contain configuration, world access, sessions, editing operations, platform file routing and CPU data preparation. Public headers mirror these directories under `src/include/`.
+- `src/qml/` contains the Qt Quick entry point, QML pages, controls, scene graph items and shaders. `BedrockMap` is the only GUI target.
 - `AppController` manages application navigation and open sessions through `SessionController`. Each `WorldSession` owns its loader, `MapViewState`, `MapController`, terrain provider and world editing controllers.
 - `TerrainQuickItem` and `MapOverlayQuickItem` render data supplied by `TerrainDataProvider` and the world controllers. Keep camera, selection and map operations in `MapViewState`/`MapController`, not in a rendering item.
-- `WorkspaceSession` provides the common lifecycle and dirty state for world, NBT and mcstructure sessions.
+- `WorkspaceSession` provides the common lifecycle and dirty state for world, NBT, mcstructure and data manager sessions.
 
 ## Coding standards
 
 - Use C++20 and RAII. Prefer `std::unique_ptr` for ownership, non-owning raw pointers only for references, and `const` and `[[nodiscard]]` where useful.
 - Keep all code comments in English. When editing a file, translate any Chinese comments in the touched code to English.
+- Use `readChunk()` and `bedrock_level::read_chunk()` for owned chunks. Use `AsyncLevelLoader::getRawChunk()` for raw data including staged edits.
+- Route ordinary file operations through `io::fileSystem()`. Keep document identity, Save As policy, format checks and encoded output in `io::DocumentIo`.
 - Validate LevelDB reads and handle absent keys. Batch related writes with `leveldb::WriteBatch`.
 - Keep chunk loading, region baking and expensive exports off the GUI thread. Do not block Qt Quick input or scene graph threads on LevelDB.
 - Only load visible terrain regions and respect the configured thread and cache limits.

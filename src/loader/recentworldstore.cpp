@@ -4,13 +4,13 @@
 #include <QSettings>
 
 #include "base/apppaths.h"
-#include "io/documentio.h"
+#include "io/vfs.h"
 #include "loguru/loguru.hpp"
 
 RecentWorldStore::RecentWorldStore() : file_path_(app_paths::recentFile()) { load(); }
 
 void RecentWorldStore::add(const QString& path) {
-    const QString target = io::DocumentIo::canonicalLocalPath(path);
+    const QString target = io::canonicalLocalPath(path);
     if (target.isEmpty()) return;
     paths_.removeAll(target);
     paths_.prepend(target);
@@ -21,9 +21,9 @@ int RecentWorldStore::pruneMissing() {
     const auto before = paths_.size();
     paths_.removeIf([](const QString& path) {
         // An inaccessible parent is not evidence that the world was deleted.
-        const auto world = io::DocumentIo::stat(QUrl::fromLocalFile(path));
+        const auto world = io::fileSystem().stat(QUrl::fromLocalFile(path));
         if (!world.ok() || world.info.exists) return false;
-        const auto parent = io::DocumentIo::stat(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+        const auto parent = io::fileSystem().stat(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
         return parent.ok() && parent.info.exists && parent.info.isDirectory;
     });
     if (paths_.size() != before) save();
@@ -36,7 +36,7 @@ void RecentWorldStore::load() {
     const int size = settings.beginReadArray(QStringLiteral("RecentWorlds"));
     for (int i = 0; i < size; ++i) {
         settings.setArrayIndex(i);
-        const QString path = io::DocumentIo::canonicalLocalPath(settings.value(QStringLiteral("path")).toString());
+        const QString path = io::canonicalLocalPath(settings.value(QStringLiteral("path")).toString());
         if (path.isEmpty()) continue;
         if (!paths_.contains(path) && paths_.size() < MaxHistory) paths_.append(path);
     }

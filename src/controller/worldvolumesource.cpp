@@ -27,8 +27,8 @@ namespace {
         int completed = 0;
         for (int chunkZ = area.minChunkZ; chunkZ <= area.maxChunkZ; ++chunkZ) {
             for (int chunkX = area.minChunkX; chunkX <= area.maxChunkX; ++chunkX) {
-                auto chunk = std::unique_ptr<bl::chunk>(loader->getChunk(bl::chunk_pos(chunkX, chunkZ, area.dimension),
-                                                                         bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Others));
+                auto chunk = loader->readChunk(bl::chunk_pos(chunkX, chunkZ, area.dimension),
+                                               bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Others);
                 chunks[chunkX - area.minChunkX][chunkZ - area.minChunkZ] = chunk.get();
                 ownedChunks.push_back(std::move(chunk));
                 ++completed;

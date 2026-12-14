@@ -24,6 +24,7 @@ class ChunkCoordsService : public QObject {
     ~ChunkCoordsService();
 
     void start(bl::bedrock_level& level, bool overview = false);
+    void stopPreload();
     void close();
 
     bool ready() const { return ready_.load(std::memory_order_acquire); }

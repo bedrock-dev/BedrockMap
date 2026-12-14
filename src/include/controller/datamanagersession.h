@@ -82,8 +82,8 @@ class DataManagerSession final : public WorkspaceSession {
     Q_INVOKABLE void setHexBytesPerRow(int bytes) { hex_model_.setBytesPerRow(bytes); }
 
     Q_INVOKABLE void open() override;
+    QFuture<void> prepareClose() override;
     Q_INVOKABLE void close() override;
-    [[nodiscard]] bool commit() override { return true; }
 
    signals:
     void loadingChanged();

@@ -309,6 +309,14 @@ ChunkEditorController::~ChunkEditorController() {
     if (watcher_.isRunning()) watcher_.waitForFinished();
 }
 
+QFuture<void> ChunkEditorController::prepareClose() {
+    loader_ = nullptr;
+    pending_open_ = {};
+    ++request_generation_;
+    disconnect(&watcher_, nullptr, this, nullptr);
+    return watcher_.future();
+}
+
 void ChunkEditorController::setLoader(AsyncLevelLoader* loader) {
     if (loader_ == loader) return;
     if (watcher_.isRunning()) watcher_.waitForFinished();
@@ -654,7 +662,6 @@ bool ChunkEditorController::saveToCache() {
     block_entities_document_.markPersisted();
     pending_ticks_document_.markPersisted();
     emit dirtyChanged();
-    emit chunkSavedToCache(chunk_x_, chunk_z_, dimension_);
     LOG_F(INFO, "Chunk cache save finished: chunk=(%d, %d), dimension=%d, success=1", chunk_x_, chunk_z_, dimension_);
     return true;
 }

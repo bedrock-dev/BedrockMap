@@ -56,13 +56,14 @@ struct TerrainViewportRequest {
     int dimension{0};
     int layer{0};
 
-    [[nodiscard]] bool operator==(const TerrainViewportRequest& other) const {
-        return regions == other.regions && dimension == other.dimension && layer == other.layer;
-    }
-    [[nodiscard]] bool operator!=(const TerrainViewportRequest& other) const { return !(*this == other); }
+    int blocksPerTexel{1};
+    bool overview{false};
+
+    [[nodiscard]] bool operator==(const TerrainViewportRequest&) const = default;
 
     [[nodiscard]] bool canReuseWith(const TerrainViewportRequest& next) const {
-        return dimension == next.dimension && layer == next.layer && regions.isValid() && regions.intersects(next.regions);
+        return dimension == next.dimension && layer == next.layer && blocksPerTexel == next.blocksPerTexel && overview == next.overview &&
+               regions.isValid() && regions.intersects(next.regions);
     }
 };
 

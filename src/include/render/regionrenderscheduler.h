@@ -15,7 +15,6 @@
 #include "loader/chunkregion.h"
 
 class AsyncLevelLoader;
-class ResourceManager;
 
 /// Owns region render tasks and schedules pending work according to the most
 /// recently reported viewport. This object is UI-thread owned; task completion
@@ -24,7 +23,7 @@ class RegionRenderScheduler : public QObject {
     Q_OBJECT
 
    public:
-    explicit RegionRenderScheduler(AsyncLevelLoader* loader, ResourceManager* resources, QObject* parent = nullptr);
+    explicit RegionRenderScheduler(AsyncLevelLoader* loader, QObject* parent = nullptr);
 
     void setViewport(const region_pos& minRegion, const region_pos& maxRegion);
     void request(const region_pos& pos, const MapFilter& filter, const TerrainTileRequest& tile_request = {});
@@ -80,7 +79,6 @@ class RegionRenderScheduler : public QObject {
     void onTaskFinished(RegionRenderResult result);
 
     AsyncLevelLoader* loader_;
-    ResourceManager* resources_;
     QThreadPool pool_;
     std::unordered_map<region_pos, PendingTask> pending_;
     std::priority_queue<QueueEntry, std::vector<QueueEntry>, QueueCompare> queue_;

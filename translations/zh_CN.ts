@@ -1262,28 +1262,8 @@
         <translation>导入区块</translation>
     </message>
     <message>
-        <source>Exporting selected chunks…</source>
-        <translation>正在导出所选区块……</translation>
-    </message>
-    <message>
         <source>Save screenshot</source>
         <translation type="unfinished">保存截图</translation>
-    </message>
-    <message>
-        <source>Deleting selected chunks…</source>
-        <translation>正在删除所选区块……</translation>
-    </message>
-    <message>
-        <source>Deleting chunks outside the selection…</source>
-        <translation>正在删除选区外的区块…</translation>
-    </message>
-    <message>
-        <source>Clearing selected chunks…</source>
-        <translation>正在清空所选区块……</translation>
-    </message>
-    <message>
-        <source>Copying selected chunks…</source>
-        <translation>正在复制所选区块……</translation>
     </message>
     <message>
         <source>Map operation completed</source>
@@ -1294,20 +1274,12 @@
         <translation>地图操作失败</translation>
     </message>
     <message>
-        <source>Importing chunks…</source>
-        <translation>正在导入区块……</translation>
-    </message>
-    <message>
         <source>Save failed</source>
         <translation>保存失败</translation>
     </message>
     <message>
         <source>Save successful</source>
         <translation>保存成功</translation>
-    </message>
-    <message>
-        <source>Applying biome…</source>
-        <translation>正在应用生物群系……</translation>
     </message>
     <message>
         <source>Loading region…</source>
@@ -1396,16 +1368,52 @@
 <context>
     <name>MapController</name>
     <message>
+        <source>Deleting selected chunks…</source>
+        <translation>正在删除所选区块……</translation>
+    </message>
+    <message>
+        <source>Some selected chunks could not be deleted.</source>
+        <translation>部分选中的区块无法删除。</translation>
+    </message>
+    <message>
+        <source>Deleting chunks outside the selection…</source>
+        <translation>正在删除选区外的区块…</translation>
+    </message>
+    <message>
         <source>Some chunks outside the selection could not be deleted.</source>
         <translation>部分选区外的区块无法删除。</translation>
+    </message>
+    <message>
+        <source>Clearing selected chunks…</source>
+        <translation>正在清空所选区块……</translation>
+    </message>
+    <message>
+        <source>Some selected chunks could not be cleared.</source>
+        <translation>部分选中的区块无法清空。</translation>
+    </message>
+    <message>
+        <source>Applying biome…</source>
+        <translation>正在应用生物群系……</translation>
+    </message>
+    <message>
+        <source>Biome applied to %1 chunks. Failed to update %2 chunks.</source>
+        <translation>已为 %1 个区块设置生物群系，另有 %2 个区块更新失败。</translation>
     </message>
     <message>
         <source>The clipboard is not available.</source>
         <translation>剪贴板不可用。</translation>
     </message>
     <message>
+        <source>Copying selected chunks…</source>
+        <translation>正在复制所选区块……</translation>
+    </message>
+    <message>
         <source>No chunks were found in the selection.</source>
         <translation>选区内没有可复制的区块。</translation>
+    </message>
+    <message>
+        <source>Exporting selected chunks…</source>
+        <translation>正在导出所选区块……</translation>
     </message>
     <message>
         <source>The clipboard does not contain any copied chunks.</source>
@@ -1414,6 +1422,10 @@
     <message>
         <source>Clipboard</source>
         <translation>剪贴板</translation>
+    </message>
+    <message>
+        <source>Importing chunks…</source>
+        <translation>正在导入区块……</translation>
     </message>
     <message>
         <source>Some imported chunks could not be written.</source>
@@ -2278,10 +2290,6 @@
 <context>
     <name>SessionCloseFlow</name>
     <message>
-        <source>Save failed</source>
-        <translation>保存失败</translation>
-    </message>
-    <message>
         <source>Save NBT file</source>
         <translation>保存 NBT 文件</translation>
     </message>
@@ -2324,6 +2332,14 @@
 </context>
 <context>
     <name>SessionController</name>
+    <message>
+        <source>The world is still closing. Try again shortly.</source>
+        <translation>世界仍在关闭中，请稍后重试。</translation>
+    </message>
+    <message>
+        <source>Close the other tab for this world first.</source>
+        <translation>请先关闭已打开该世界的其他标签页。</translation>
+    </message>
     <message>
         <source>World path is not available.</source>
         <translation>世界路径不可用。</translation>
@@ -3850,6 +3866,10 @@ Continue?</source>
     <message>
         <source>The world database is not open.</source>
         <translation type="unfinished">世界数据库未打开。</translation>
+    </message>
+    <message>
+        <source>Saving…</source>
+        <translation>正在保存……</translation>
     </message>
     <message>
         <source>Wait for the current map operation to finish before saving.</source>

@@ -28,6 +28,13 @@ class QQmlEngine;
 class QJSEngine;
 
 // Keep QML exports in the GUI target; the core has no Qt Qml dependency.
+struct WorkspaceSessionQml {
+    Q_GADGET
+    QML_FOREIGN(WorkspaceSession)
+    QML_NAMED_ELEMENT(WorkspaceSession)
+    QML_UNCREATABLE("Sessions are owned by SessionController")
+};
+
 struct NbtDocumentControllerQml {
     Q_GADGET
     QML_FOREIGN(NbtDocumentController)

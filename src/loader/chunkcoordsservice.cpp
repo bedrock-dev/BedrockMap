@@ -40,10 +40,14 @@ void ChunkCoordsService::start(bl::bedrock_level& level, bool overview) {
     }));
 }
 
-void ChunkCoordsService::close() {
+void ChunkCoordsService::stopPreload() {
     stop_.store(true, std::memory_order_release);
     preload_pool_.clear();
     preload_pool_.waitForDone();
+}
+
+void ChunkCoordsService::close() {
+    stopPreload();
     ready_.store(false, std::memory_order_release);
     overview_enabled_.store(false, std::memory_order_release);
     index_.clear();

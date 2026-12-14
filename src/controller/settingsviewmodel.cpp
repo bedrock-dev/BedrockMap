@@ -32,12 +32,12 @@ namespace {
         if (local.isEmpty() || local.contains(u'\n') || local.contains(u'\r') || !QDir::isAbsolutePath(local))
             return {{}, SettingsViewModel::tr("Enter an absolute folder path.")};
 
-        const QString normalized = io::DocumentIo::canonicalLocalPath(local);
+        const QString normalized = io::canonicalLocalPath(local);
         const auto built_in = makeWorldSources({}, scanLeviPath);
         if (std::ranges::any_of(built_in, [&normalized](const WorldSource& source) { return source.path == normalized; }))
             return {{}, SettingsViewModel::tr("This folder is already a built-in scan source.")};
 
-        const auto status = io::DocumentIo::stat(QUrl::fromLocalFile(normalized));
+        const auto status = io::fileSystem().stat(QUrl::fromLocalFile(normalized));
         if (status.ok() && status.info.exists && !status.info.isDirectory && !status.info.isLink)
             return {{}, SettingsViewModel::tr("This path points to a file. Choose a folder.")};
         return {normalized, {}};
@@ -85,7 +85,7 @@ void SettingsViewModel::reset() {
 }
 
 QString SettingsViewModel::importBackgroundImage(const QUrl& source) {
-    const io::ReadResult result = io::DocumentIo::readAll(source, kMaximumBackgroundImageBytes);
+    const io::ReadResult result = io::fileSystem().readAll(source, kMaximumBackgroundImageBytes);
     if (!result.ok()) return tr("Could not import the background image: %1").arg(result.error);
 
     const QUrl destination = backgroundImageLocation();
@@ -103,8 +103,8 @@ QString SettingsViewModel::clearBackgroundImage() {
         emit settingsChanged();
     }
     const QUrl location = backgroundImageLocation();
-    const io::StatResult stat = io::DocumentIo::stat(location);
-    return stat.info.exists ? io::DocumentIo::remove(location) : QString{};
+    const io::StatResult stat = io::fileSystem().stat(location);
+    return stat.info.exists ? io::fileSystem().remove(location) : QString{};
 }
 
 QString SettingsViewModel::externalStorageDirectory() const { return platform::externalStorageDirectory(); }
@@ -323,7 +323,7 @@ QString SettingsViewModel::saveCustomWorldPath(const QString& existingPath, cons
     if (!existingPath.isEmpty() && index < 0) return tr("This folder is no longer in the list.");
     if (index >= 0 && paths.at(index) == normalized) return {};
     for (qsizetype i = 0; i < paths.size(); ++i) {
-        if (i != index && io::DocumentIo::canonicalLocalPath(paths.at(i)) == normalized)
+        if (i != index && io::canonicalLocalPath(paths.at(i)) == normalized)
             return reportDuplicate ? tr("This folder is already in the list.") : QString{};
     }
     if (index < 0)
@@ -334,9 +334,9 @@ QString SettingsViewModel::saveCustomWorldPath(const QString& existingPath, cons
 }
 
 QString SettingsViewModel::removeCustomWorldPath(const QString& path) {
-    const QString normalized = io::DocumentIo::canonicalLocalPath(path);
+    const QString normalized = io::canonicalLocalPath(path);
     QStringList paths = values_.customWorldPaths;
-    if (paths.removeIf([&](const QString& existing) { return io::DocumentIo::canonicalLocalPath(existing) == normalized; }) == 0) return {};
+    if (paths.removeIf([&](const QString& existing) { return io::canonicalLocalPath(existing) == normalized; }) == 0) return {};
     return applyCustomWorldPaths(std::move(paths));
 }
 

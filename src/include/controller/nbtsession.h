@@ -15,7 +15,8 @@ class NbtSession final : public WorkspaceSession {
     explicit NbtSession(QString path, QString title, BinaryClipboard* clipboard, QObject* parent = nullptr);
 
     [[nodiscard]] NbtDocumentController* document() const { return document_; }
-    [[nodiscard]] bool commit() override;
+    QString suggestedSaveFileName() const override { return document_->suggestedSaveFileName(); }
+    SaveResult requestSave(const QUrl& destination = {}) override;
     [[nodiscard]] bool titleBarSaveVisible() const override;
     [[nodiscard]] bool titleBarSaveEnabled() const override;
 

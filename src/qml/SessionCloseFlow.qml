@@ -8,94 +8,58 @@ import "controls"
 // and the window close sequence that prompts for every dirty session in turn.
 Item {
     id: root
-    // Session and intent waiting for the save confirmation dialog.
     property var pendingSaveSession: null
-    property string pendingSaveIntent: "manual"
-    // Session shown in the unsaved-changes prompt.
     property var closingSession: null
-    // Session waiting for the Save As dialog. It closes after saving when it is
-    // also closingSession.
     property var saveAsSession: null
-    property string saveAsIntent: "manual"
-    // Prevents a normal asynchronous save from completing an unrelated close.
     property bool closeSaveInProgress: false
-    // Set while closing the window walks through the dirty sessions.
     property bool closingWindow: false
     signal windowCloseReady
 
-    function intentRequiresClose(intent) {
-        return intent === "closeSession" || intent === "closeWindow"
-    }
-
-    function save(session, intent) {
-        if (!session)
-            return false
-        if (session.saving || saveConfirmation.opened)
-            return false
+    function save(session) {
+        if (!session || !session.titleBarSaveEnabled || pendingSaveSession || saveConfirmation.opened || saveAsSession)
+            return
         if (!session.dirty) {
             App.notifications.info(qsTr("There are no changes to save."))
-            return false
+            return
         }
         pendingSaveSession = session
-        pendingSaveIntent = intent || "manual"
         saveConfirmation.open()
-        return true
-    }
-
-    function cancelPendingSave() {
-        pendingSaveSession = null
-        pendingSaveIntent = "manual"
-        saveConfirmation.close()
     }
 
     function confirmPendingSave() {
         const session = pendingSaveSession
-        const intent = pendingSaveIntent
         pendingSaveSession = null
-        pendingSaveIntent = "manual"
         saveConfirmation.close()
         if (session)
-            beginSave(session, intent)
+            beginSave(session)
     }
 
-    function beginSave(session, intent) {
-        if (!session || session.saving)
-            return
-        if (session.document && session.document.requiresSaveAs) {
-            openSaveAs(session, intent)
-            return
-        }
-        closeSaveInProgress = intentRequiresClose(intent)
-        if (!session.commit()) {
-            closeSaveInProgress = false
-            AppErrorReporter.report(qsTr("Save failed"), session.document || session)
+    function beginSave(session, destination) {
+        const result = destination === undefined ? session.requestSave() : session.requestSave(destination)
+        if (result === WorkspaceSession.RequiresSaveAs) {
+            saveAsSession = session
+            saveAsDialog.selectedFile = FileDialogSupport.selectedUrl(saveAsDialog, session.suggestedSaveFileName())
+            saveAsDialog.open()
             return
         }
-        // Synchronous saves and no-op commits do not emit saved(), so close the
-        // originating prompt here. Asynchronous world saves remain open until
-        // saved() or saveFailed() arrives.
-        if (intentRequiresClose(intent) && session === closingSession && !session.saving)
+        if (session !== closingSession)
+            return
+        if (result === WorkspaceSession.Started)
+            closeSaveInProgress = true
+        else if (result === WorkspaceSession.Completed && !session.dirty)
             completeSessionClose()
+        else
+            abortClose()
     }
 
-    /// Returns true when the window may close now. Otherwise prompts for each
-    /// dirty session and emits windowCloseReady() once all are resolved.
     function requestWindowClose() {
-        if (closingWindow || saveConfirmation.opened || pendingSaveSession)
+        if (closingWindow || closingSession || saveAsSession || saveConfirmation.opened || pendingSaveSession)
             return false
         if (App.firstDirtySessionIndex() < 0)
             return true
         closingWindow = true
         promptNextDirtySession()
         return false
-    }
-
-    function openSaveAs(session, intent) {
-        saveAsSession = session
-        saveAsIntent = intent || "manual"
-        const filename = session.document.suggestedSaveFileName()
-        saveAsDialog.selectedFile = FileDialogSupport.selectedUrl(saveAsDialog, filename)
-        saveAsDialog.open()
     }
 
     function promptNextDirtySession() {
@@ -135,16 +99,20 @@ Item {
     Connections {
         target: App
         function onSessionCloseRequested(session) {
-            root.closeSaveInProgress = false
+            if (root.closingSession || root.pendingSaveSession || root.saveAsSession)
+                return
             root.closingSession = session
+            root.closeSaveInProgress = session.saving
             closePrompt.open()
         }
     }
     Connections {
-        target: root.closingSession && root.closeSaveInProgress && root.closingSession.saveCompletesAsynchronously
-                ? root.closingSession : null
+        target: root.closeSaveInProgress ? root.closingSession : null
         function onSaved() {
-            root.completeSessionClose()
+            if (root.closingSession && !root.closingSession.dirty)
+                root.completeSessionClose()
+            else
+                root.abortClose()
         }
         function onSaveFailed(message) {
             root.abortClose()
@@ -159,21 +127,15 @@ Item {
         nameFilters: FileDialogSupport.nbtFilters
         onAccepted: {
             const session = root.saveAsSession
-            const intent = root.saveAsIntent
             root.saveAsSession = null
-            root.saveAsIntent = "manual"
-            if (!session || !session.document)
-                return
-            if (!session.document.saveAs(selectedUrl)) {
-                AppErrorReporter.report(qsTr("Save failed"), session.document)
-                return
-            }
-            if (root.intentRequiresClose(intent) && session === root.closingSession)
-                root.completeSessionClose()
+            if (session)
+                root.beginSave(session, selectedUrl)
         }
         onRejected: {
+            const session = root.saveAsSession
             root.saveAsSession = null
-            root.saveAsIntent = "manual"
+            if (session && session === root.closingSession)
+                root.abortClose()
         }
     }
 
@@ -181,10 +143,9 @@ Item {
         id: saveConfirmation
         title: qsTr("Confirm save")
         onClosed: {
-            if (root.pendingSaveSession) {
-                root.pendingSaveSession = null
-                root.pendingSaveIntent = "manual"
-            }
+            if (root.pendingSaveSession && root.pendingSaveSession === root.closingSession)
+                root.abortClose()
+            root.pendingSaveSession = null
         }
         contentItem: Column {
             spacing: Theme.gapMedium
@@ -209,12 +170,12 @@ Item {
                 spacing: Theme.gapMedium
                 AppButton {
                     text: qsTr("Cancel")
-                    onClicked: root.cancelPendingSave()
+                    onClicked: saveConfirmation.close()
                 }
                 AppButton {
                     text: qsTr("Save")
                     primary: true
-                    enabled: !!root.pendingSaveSession && !root.pendingSaveSession.saving
+                    enabled: !!root.pendingSaveSession && root.pendingSaveSession.titleBarSaveEnabled
                     onClicked: root.confirmPendingSave()
                 }
             }
@@ -227,6 +188,7 @@ Item {
         onClosed: {
             // The session is still set when the prompt was dismissed instead of resolved.
             if (root.closingSession) {
+                root.closeSaveInProgress = false
                 root.closingSession = null
                 root.closingWindow = false
                 return
@@ -257,9 +219,10 @@ Item {
                 spacing: Theme.gapMedium
                 AppButton {
                     text: qsTr("Cancel")
-                    onClicked: closePrompt.close()
+                    onClicked: root.abortClose()
                 }
                 AppButton {
+                    enabled: !!root.closingSession && !root.closingSession.saving
                     danger: true
                     text: qsTr("Discard")
                     onClicked: root.completeSessionClose()
@@ -267,8 +230,8 @@ Item {
                 AppButton {
                     primary: true
                     text: root.closingSession && root.closingSession.saving ? qsTr("Saving…") : qsTr("Save")
-                    enabled: !!root.closingSession && !root.closingSession.saving
-                    onClicked: root.save(root.closingSession, root.closingWindow ? "closeWindow" : "closeSession")
+                    enabled: !!root.closingSession && root.closingSession.titleBarSaveEnabled
+                    onClicked: root.save(root.closingSession)
                 }
             }
         }

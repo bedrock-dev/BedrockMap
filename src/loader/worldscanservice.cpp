@@ -12,7 +12,7 @@
 
 #include "base/config.h"
 #include "base/platform.h"
-#include "io/documentio.h"
+#include "io/vfs.h"
 #include "loader/worldsource.h"
 
 namespace {
@@ -34,7 +34,7 @@ namespace {
         for (auto& source : result.sources) {
             std::vector<WorldMetadata> accepted;
             for (auto& info : scanWorldSource(source, &source.scanError)) {
-                const auto path = io::DocumentIo::canonicalLocalPath(QString::fromStdString(info.path));
+                const auto path = io::canonicalLocalPath(QString::fromStdString(info.path));
                 if (path.isEmpty() || seen.contains(path)) continue;
                 seen.insert(path, result.worlds.size());
                 info.path = path.toStdString();
@@ -45,7 +45,7 @@ namespace {
         }
         QSet<QString> recent_seen;
         for (const auto& path : recentPaths) {
-            const QString normalized = io::DocumentIo::canonicalLocalPath(path);
+            const QString normalized = io::canonicalLocalPath(path);
             if (normalized.isEmpty() || recent_seen.contains(normalized)) continue;
             recent_seen.insert(normalized);
             const auto found = seen.constFind(normalized);

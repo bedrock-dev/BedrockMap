@@ -2,6 +2,7 @@
 #define BEDROCKMAP_CHUNKSTORAGE_H
 
 #include <QString>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -39,8 +40,9 @@ class ChunkStorage {
         std::lock_guard<std::mutex> lock(mutex_);
         return cache_.chunkCounts();
     }
-    bl::chunk* getChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy);
+    [[nodiscard]] std::unique_ptr<bl::chunk> readChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy);
     std::optional<bl::raw_chunk> getRawChunk(const bl::chunk_pos& pos);
+    bool containsChunk(const bl::chunk_pos& pos);
     void putMissingChunks(std::span<const bl::chunk_pos> chunks);
     void putRawChunks(std::span<const bl::raw_chunk> chunks);
 

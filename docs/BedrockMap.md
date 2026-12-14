@@ -1,0 +1,26 @@
+# BedrockMap 架构与会话生命周期
+
+## 模块边界
+
+| 构建单元 | 职责与入口 |
+| --- | --- |
+| BedrockMap | [main.cpp](../src/qml/main.cpp) 启动 Qt Quick。[Main.qml](../src/qml/Main.qml) 管理窗口，[SessionHost](../src/qml/SessionHost.qml) 承载会话页面。 |
+| BedrockMapCore | [controller](../src/controller) 协调操作，[model](../src/model) 保存界面状态，[loader](../src/loader) 负责世界访问，[render](../src/render) 准备 CPU 数据。[base](../src/base) 和 [io](../src/io) 提供基础配置及文件访问。头文件位于 [include](../src/include)。 |
+| bedrock-level | [独立 C++ 库](../bedrock-level/src/include/bedrock_level.h) 处理 LevelDB、NBT 和区块格式，无 Qt 依赖。 |
+
+普通文件读写、枚举和元数据查询走 [io::fileSystem()](../src/include/io/vfs.h)，由文件系统选择平台实现。[DocumentIo](../src/include/io/documentio.h) 负责文档标识、另存为策略、格式识别和编码输出。世界数据库通过 LevelDB 环境访问。
+
+## 打开与关闭
+
+[AppController](../src/controller/appcontroller.cpp) 将会话管理交给 [SessionController](../src/controller/sessioncontroller.cpp)。打开期间由 WorkspaceSessionModel 独占会话对象。每个 [WorldSession](../src/controller/worldsession.cpp) 有自己的加载器、地图状态、编辑控制器和地形提供者。
+
+关闭标签页时，先发出 `sessionAboutToClose` 让页面解绑，再由 `takeSession()` 移出模型。控制器接管对象，调用 `prepareClose()` 停止接收新任务，等后台工作及在途保存结束后再释放资源。关闭中的世界路径暂时不能重开。直接调用世界会话的 `close()` 会同步等待任务结束。
+
+## 从编辑到保存
+
+1. 选区操作从 [MapController](../src/controller/mapcontroller.cpp) 发起。单区块编辑由 [ChunkEditorController](../src/controller/chunkeditorcontroller.cpp) 的 `saveToCache()` 提交，体素编辑通过 [WorldVolumeSource](../src/controller/worldvolumesource.cpp) 写回。此时改动仍在内存中。
+2. [ChunkEditService](../src/loader/chunkeditservice.cpp) 更新区块缓存、坐标索引和概览，返回成功、失败及受影响区域。[AsyncLevelLoader](../src/loader/asynclevelloader.cpp) 的 `publishEdit()` 统一处理失效和通知。界面通过 `chunksChanged → mapDataChanged` 刷新[受影响的地形](qmlWorldRendering.md)。
+3. [SessionCloseFlow](../src/qml/SessionCloseFlow.qml) 通过 [WorkspaceSession](../src/include/controller/workspacesession.h) 的 `requestSave()` 区分已完成、异步启动、需要另存为和失败。异步保存启动后要等待成功信号，失败时保留会话。
+4. 世界保存先用 `saveBlockReason()` 检查数据库、编辑任务和区块编辑器暂存状态。界面线程收集[全局数据](../src/controller/globaldatacontroller.cpp)变更及 level.dat 快照，后台将区块与全局数据库变更合入一个 WriteBatch。level.dat 单独写入，两者没有跨文件事务保证。
+
+读取已解码区块用 `readChunk()`，缓存与数据库路径都返回 `std::unique_ptr`，空指针表示未读到区块。导出原始数据用 `getRawChunk()`，可读取暂存变更。独立库对应的所有权接口为 `read_chunk()`。旧接口 `get_chunk()` 返回的对象仍由调用方释放。

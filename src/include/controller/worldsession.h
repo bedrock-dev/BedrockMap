@@ -59,7 +59,7 @@ class WorldSession final : public WorkspaceSession {
     bool indexLoading() const { return index_loading_; }
     bool failed() const { return state_ == State::Failed; }
     bool ready() const { return state_ == State::Succeeded && !index_loading_; }
-    bool canSave() const { return ready() && !saving() && !voxel_view_.busy() && !voxel_view_.importPreviewActive(); }
+    bool canSave() const { return saveBlockReason().isEmpty(); }
     qulonglong scannedKeys() const { return scanned_keys_; }
     qulonglong indexedChunks() const { return indexed_chunks_; }
     OpenError openError() const { return open_error_; }
@@ -73,11 +73,11 @@ class WorldSession final : public WorkspaceSession {
     [[nodiscard]] bool titleBarNavigationVisible() const override { return true; }
     [[nodiscard]] QVariantList titleBarNavigationSections() const override { return global_data_.sections(); }
     [[nodiscard]] int titleBarNavigationIndex() const override { return workspace_section_; }
-    [[nodiscard]] bool saveCompletesAsynchronously() const override { return true; }
 
     void open() override;
+    QFuture<void> prepareClose() override;
     void close() override;
-    [[nodiscard]] bool commit() override;
+    SaveResult requestSave(const QUrl& destination = {}) override;
     void ensureTerrainData();
     void setActive(bool active) override;
     void setWorkspaceSection(int section);
@@ -99,6 +99,8 @@ class WorldSession final : public WorkspaceSession {
 
    private:
     enum class State { Idle, Running, Succeeded, Failed, Cancelled };
+    QString saveBlockReason() const;
+    void refreshCapabilities();
     void setState(State state);
     void setProgress(int progress);
     void setIndexLoading(bool loading);
@@ -132,6 +134,8 @@ class WorldSession final : public WorkspaceSession {
     int workspace_section_{0};
     QString workspace_route_{QStringLiteral("root")};
     bool closing_{false};
+    bool closed_{false};
+    QFuture<void> draining_;
 };
 
 #endif

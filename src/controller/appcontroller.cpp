@@ -104,15 +104,13 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
     connect(&sessions_, &SessionController::sessionAboutToClose, this,
             [this](WorkspaceSession* session) { emit sessionAboutToClose(session); });
     connect(&sessions_, &SessionController::sessionAdded, this, [this](WorkspaceSession* session, int) {
-        if (auto* nbt = qobject_cast<NbtSession*>(session)) {
-            connect(nbt->document(), &NbtDocumentController::saved, this, [this] { notifications_.info(tr("Save successful")); });
-        } else if (auto* world = qobject_cast<WorldSession*>(session)) {
+        connect(session, &WorkspaceSession::saved, this, [this] { notifications_.info(tr("Save successful")); });
+        connect(session, &WorkspaceSession::saveFailed, this, [this, session](const QString& message) {
+            notifications_.error(message.isEmpty() ? tr("Save failed") : message, session->path());
+        });
+        if (auto* world = qobject_cast<WorldSession*>(session)) {
             connect(world, &WorldSession::indexFailed, this, [this, world](const QString& error) {
                 notifications_.error(tr("Could not build the chunk coordinate index. Opening the world without it."), world->path(), error);
-            });
-            connect(world, &WorldSession::saved, this, [this] { notifications_.info(tr("Save successful")); });
-            connect(world, &WorldSession::saveFailed, this, [this, world](const QString& message) {
-                notifications_.error(message.isEmpty() ? tr("Save failed") : message, world->path());
             });
         }
     });
@@ -233,7 +231,7 @@ void AppController::selectWorkspace(int index) {
 }
 bool AppController::isWorldFolder(const QUrl& url) const {
     if (!url.isLocalFile()) return false;
-    const QString target = io::DocumentIo::canonicalLocalPath(url.toLocalFile());
+    const QString target = io::canonicalLocalPath(url.toLocalFile());
     // A synchronous local check for desktop drag-and-drop. Opening the database,
     // including privileged Android access, runs on the session's open worker.
     return !target.isEmpty() && LevelOperator::isCompleteWorld(target);
@@ -246,7 +244,7 @@ void AppController::openWorldFolder(const QUrl& url) {
     if (platform::isContentUri(url)) {
         // The picker grant always allows reading the tree through SAF, so a
         // folder that cannot be opened in place can still be copied.
-        const QString resolved = io::DocumentIo::resolveNativeDirectory(url);
+        const QString resolved = io::fileSystem().resolveNativeDirectory(url);
         if (resolved.isEmpty()) {
             emit worldCopyRequested(url);
             return;
@@ -274,7 +272,7 @@ void AppController::openWorldFolder(const QUrl& url) {
 
 void AppController::openWorld(const QString& path, const QString& title) {
     if (!checkWorldFileOperationIdle()) return;
-    const QString target = io::DocumentIo::canonicalLocalPath(path);
+    const QString target = io::canonicalLocalPath(path);
     if (target.isEmpty()) {
         openWorldSession(path, title);
         return;
@@ -325,6 +323,7 @@ bool AppController::checkWorldFileOperationIdle() {
 }
 
 bool AppController::hasOpenSessionInWorld(const QString& path) {
+    if (sessions_.isClosingWorld(path)) return true;
 #ifdef Q_OS_WIN
     constexpr auto caseSensitivity = Qt::CaseInsensitive;
 #else
@@ -332,7 +331,7 @@ bool AppController::hasOpenSessionInWorld(const QString& path) {
 #endif
     for (int i = 0; i < sessions_.sessions()->count(); ++i) {
         const auto* session = sessions_.sessions()->at(i);
-        const QString openPath = io::DocumentIo::canonicalLocalPath(session->path());
+        const QString openPath = io::canonicalLocalPath(session->path());
         if (openPath.compare(path, caseSensitivity) == 0 || openPath.startsWith(path + QLatin1Char('/'), caseSensitivity)) return true;
     }
     return false;
@@ -340,7 +339,7 @@ bool AppController::hasOpenSessionInWorld(const QString& path) {
 
 void AppController::deleteWorld(const QString& path) {
     if (!checkWorldFileOperationIdle()) return;
-    const QString target = io::DocumentIo::canonicalLocalPath(path);
+    const QString target = io::canonicalLocalPath(path);
     if (!LevelOperator::isInternalWorld(target)) {
         notifications_.error(tr("Only worlds in the app's internal storage can be deleted."));
         return;
@@ -367,14 +366,14 @@ void AppController::deleteWorld(const QString& path) {
 
 void AppController::exportWorld(const QString& path, const QUrl& destination) {
     if (!checkWorldFileOperationIdle()) return;
-    const QString source = io::DocumentIo::canonicalLocalPath(path);
+    const QString source = io::canonicalLocalPath(path);
     if (source.isEmpty() || destination.isEmpty()) {
         notifications_.error(tr("Export failed"));
         return;
     }
     QUrl target = destination;
     if (target.isLocalFile()) {
-        QString targetPath = io::DocumentIo::canonicalLocalPath(target.toLocalFile());
+        QString targetPath = io::canonicalLocalPath(target.toLocalFile());
         if (targetPath.isEmpty()) {
             notifications_.error(tr("Export failed"));
             return;
@@ -388,18 +387,18 @@ void AppController::exportWorld(const QString& path, const QUrl& destination) {
 QString AppController::exportFolderState(const QUrl& destination) const {
     QUrl localDestination = destination;
     if (platform::isContentUri(destination)) {
-        const QString path = io::DocumentIo::resolveNativeDirectory(destination);
+        const QString path = io::fileSystem().resolveNativeDirectory(destination);
         if (path.isEmpty()) return QStringLiteral("unavailable");
         localDestination = QUrl::fromLocalFile(path);
     }
-    const auto entries = io::DocumentIo::list(localDestination);
+    const auto entries = io::fileSystem().list(localDestination);
     if (!entries.ok()) return QStringLiteral("unavailable");
     return entries.names.isEmpty() ? QStringLiteral("empty") : QStringLiteral("nonempty");
 }
 
 void AppController::exportWorldFolder(const QString& path, const QUrl& destination) {
     if (!checkWorldFileOperationIdle()) return;
-    const QString source = io::DocumentIo::canonicalLocalPath(path);
+    const QString source = io::canonicalLocalPath(path);
     if (source.isEmpty() || destination.isEmpty()) {
         notifications_.error(tr("Export failed"), {}, tr("No export destination was provided."));
         return;
@@ -409,7 +408,7 @@ void AppController::exportWorldFolder(const QString& path, const QUrl& destinati
 
 void AppController::exportAndOpenWorld(const QString& path, const QString& title) {
     if (!checkWorldFileOperationIdle()) return;
-    const QString source = io::DocumentIo::canonicalLocalPath(path);
+    const QString source = io::canonicalLocalPath(path);
     if (source.isEmpty()) {
         notifications_.error(tr("Export failed"));
         return;
@@ -417,18 +416,18 @@ void AppController::exportAndOpenWorld(const QString& path, const QString& title
 
     const QString export_root = QDir(app_paths::cacheDirectory()).filePath(QStringLiteral("world_exports"));
     const QUrl export_root_url = QUrl::fromLocalFile(export_root);
-    if (const QString error = io::DocumentIo::makeDirectory(export_root_url); !error.isEmpty()) {
+    if (const QString error = io::fileSystem().makeDirectory(export_root_url); !error.isEmpty()) {
         notifications_.error(tr("Export failed"), {}, tr("Could not create the temporary export directory."));
         return;
     }
     const qint64 expires_before = QDateTime::currentDateTime().addDays(-1).toSecsSinceEpoch();
-    const auto cached_exports = io::DocumentIo::list(export_root_url);
+    const auto cached_exports = io::fileSystem().list(export_root_url);
     if (cached_exports.ok()) {
         for (const QString& name : cached_exports.names) {
             if (!name.endsWith(QStringLiteral(".mcworld"), Qt::CaseInsensitive)) continue;
             const QUrl file_url = QUrl::fromLocalFile(QDir(export_root).filePath(name));
-            const auto info = io::DocumentIo::stat(file_url);
-            if (info.ok() && info.info.exists && info.info.modified < expires_before) static_cast<void>(io::DocumentIo::remove(file_url));
+            const auto info = io::fileSystem().stat(file_url);
+            if (info.ok() && info.info.exists && info.info.modified < expires_before) static_cast<void>(io::fileSystem().remove(file_url));
         }
     }
 
@@ -471,7 +470,7 @@ void AppController::startWorldExport(const QString& source, const QUrl& target, 
 }
 
 void AppController::openFile(const QUrl& url) {
-    const QString fileName = io::DocumentIo::displayName(url);
+    const QString fileName = io::fileSystem().displayName(url);
     const QString suffix = QFileInfo(fileName).suffix();
     if (suffix.compare(QStringLiteral("mcworld"), Qt::CaseInsensitive) == 0)
         openMcworldFile(url);
@@ -486,7 +485,7 @@ void AppController::openFile(const QUrl& url) {
 void AppController::importWorldToInternal(const QUrl& url, bool archive) {
     if (!checkWorldFileOperationIdle()) return;
 
-    const QString import_name = io::DocumentIo::displayName(url);
+    const QString import_name = io::fileSystem().displayName(url);
     if (url.isEmpty()) {
         notifications_.error(tr("Import failed"), {}, tr("No source file was provided."));
         return;

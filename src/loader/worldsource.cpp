@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "base/platform.h"
-#include "io/documentio.h"
+#include "io/vfs.h"
 #include "level_dat.h"
 #include "loader/leveldbxor.h"
 #include "loader/leveloperator.h"
@@ -21,7 +21,7 @@ namespace {
     QUrl fileUrl(const QString& path) { return QUrl::fromLocalFile(path); }
 
     QByteArray readAll(const QString& path) {
-        const auto read = io::DocumentIo::readAll(fileUrl(path));
+        const auto read = io::fileSystem().readAll(fileUrl(path));
         return read.ok() ? read.data : QByteArray{};
     }
 
@@ -29,13 +29,13 @@ namespace {
     /// junctions, so a link counts when its target can be listed.
     QStringList childDirectories(const QString& path) {
         QStringList result;
-        const auto children = io::DocumentIo::list(fileUrl(path));
+        const auto children = io::fileSystem().list(fileUrl(path));
         if (!children.ok()) return result;
         for (const auto& name : children.names) {
             const QString entry = QDir(path).filePath(name);
-            const auto status = io::DocumentIo::stat(fileUrl(entry));
+            const auto status = io::fileSystem().stat(fileUrl(entry));
             if (!status.ok()) continue;
-            if (status.info.isDirectory || (status.info.isLink && io::DocumentIo::list(fileUrl(entry)).ok())) result.push_back(entry);
+            if (status.info.isDirectory || (status.info.isLink && io::fileSystem().list(fileUrl(entry)).ok())) result.push_back(entry);
         }
         return result;
     }
@@ -59,7 +59,7 @@ namespace {
         if (!thumbnail.isEmpty()) {
             info.thumbnailDataUrl = "data:image/jpeg;base64," + thumbnail.toBase64().toStdString();
         }
-        if (const auto tree = io::DocumentIo::treeStats(fileUrl(path)); tree.ok()) {
+        if (const auto tree = io::fileSystem().treeStats(fileUrl(path)); tree.ok()) {
             info.sizeBytes = static_cast<std::int64_t>(tree.stats.size);
             info.lastModified = tree.stats.modified;
         }
@@ -96,7 +96,7 @@ namespace {
         if (!scanLeviPath) return;
         QStringList leviRoots;
         const auto appendConfiguredRoot = [&](const QString& configPath) {
-            const auto config = io::DocumentIo::readAll(fileUrl(configPath), 1 << 20);
+            const auto config = io::fileSystem().readAll(fileUrl(configPath), 1 << 20);
             if (!config.ok()) return;
             const auto doc = QJsonDocument::fromJson(config.data);
             const QString root = doc.object().value(QStringLiteral("base_root")).toString();
@@ -152,7 +152,7 @@ std::vector<WorldSource> makeWorldSources(const QStringList& customPaths, bool s
     QHash<QString, std::size_t> source_indices;
     for (auto& source : candidates) {
         const QString custom_path = source.kind == WorldSourceKind::Other ? source.path : QString{};
-        source.path = io::DocumentIo::canonicalLocalPath(source.path);
+        source.path = io::canonicalLocalPath(source.path);
         if (source.path.isEmpty()) continue;
         const auto existing = source_indices.constFind(source.path);
         if (existing != source_indices.cend()) {
@@ -167,7 +167,7 @@ std::vector<WorldSource> makeWorldSources(const QStringList& customPaths, bool s
 }
 
 WorldMetadata readWorldMetadata(const QString& path) {
-    const auto normalized = io::DocumentIo::canonicalLocalPath(path);
+    const auto normalized = io::canonicalLocalPath(path);
     if (normalized.isEmpty()) return {};
     return readMetadata(normalized);
 }
@@ -176,7 +176,7 @@ std::vector<WorldMetadata> scanWorldSource(const WorldSource& source, QString* e
     if (error) error->clear();
     std::vector<WorldMetadata> result;
     if (source.path.isEmpty()) return result;
-    const auto children = io::DocumentIo::list(fileUrl(source.path));
+    const auto children = io::fileSystem().list(fileUrl(source.path));
     if (!children.ok()) {
         if (error) *error = children.error;
         qInfo().noquote() << "[WorldScan] Source unavailable: path=" << source.path << "error=" << children.error;
@@ -184,7 +184,7 @@ std::vector<WorldMetadata> scanWorldSource(const WorldSource& source, QString* e
     }
     for (const auto& name : children.names) {
         const QString path = QDir(source.path).filePath(name);
-        const auto status = io::DocumentIo::stat(fileUrl(path));
+        const auto status = io::fileSystem().stat(fileUrl(path));
         if (!status.ok() || !status.info.isDirectory || status.info.isLink) continue;
         auto world = readMetadata(path);
         if (!world.isValid) continue;

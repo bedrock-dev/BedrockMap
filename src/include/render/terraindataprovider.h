@@ -26,6 +26,7 @@
 #include "render/terraintiles.h"
 
 class AsyncLevelLoader;
+class ResourceManager;
 
 /// CPU-only worker used by the QML tile stream. It deliberately lives with the
 /// stream instead of forming another public rendering layer.
@@ -108,8 +109,9 @@ class TerrainDataProvider final : public QObject {
     Q_PROPERTY(double memoryUsageMiB READ memoryUsageMiB NOTIFY metricsChanged)
 
    public:
-    explicit TerrainDataProvider(QObject* parent);
+    TerrainDataProvider(const ResourceManager& resources, QObject* parent);
     ~TerrainDataProvider() override;
+    void waitForBackgroundTasks();
     [[nodiscard]] bool overviewEnabled() const;
     void setTimings(const std::shared_ptr<RenderTimings>& timings);
     void setLoader(AsyncLevelLoader* loader);
@@ -122,26 +124,18 @@ class TerrainDataProvider final : public QObject {
     /// Inclusive chunk-space bounds for the current dimension, or an invalid QRect.
     [[nodiscard]] QRect chunkCoordsBounds(int dimension) const;
 
-    /// Visible region window in chunk coordinates plus the layer to sample.
-    /// Forwarded to the loader so the scheduler prioritises visible bakes.
-    void setViewport(const TerrainViewportRequest& request);
-    /// Switch between detailed LOD delivery and aggregated overview delivery, and
-    /// set the detailed atlas level. Changing either re-delivers every region.
-    void setOverviewMode(bool overview_only, int detail_level);
+    void setViewport(TerrainViewportRequest request);
     /// Resend every tile of the current window, e.g. after the renderer
     /// recreated its tile arrays. Snapshot caches are kept.
     void redeliver();
     /// Drop all cached tiles and refill the current window after source data
     /// has been regenerated, such as after changing the map filter.
     void reload();
-    /// Layer to sample (MapRenderOptions::Terrain / Biome). Changing it re-delivers,
-    /// because the biome layer uses a different bake.
-    void setLayer(int layer);
     /// Warm snapshots for the next one or two coarser LODs. Cache-only tasks do
     /// not alter delivery/catch-up state, but become immediately deliverable if
     /// the viewport switches to that level while they are running.
     void prefetchCoarserLevels(int max_levels = 2);
-    [[nodiscard]] int blocksPerTexel() const { return blocks_per_texel_; }
+    [[nodiscard]] int blocksPerTexel() const { return viewportRequest_.blocksPerTexel; }
     /// Actors and consolidated actor markers inside a chunk-space window. The
     /// caller owns drawing; this only snapshots the already-cached region data.
     [[nodiscard]] QVector<ActorSprite> actorSprites(const ChunkArea& area, int render_style, int max_sprites = 20000);
@@ -187,6 +181,7 @@ class TerrainDataProvider final : public QObject {
     void chunkCoordsBoundsChanged();
 
    private:
+    const ResourceManager& resources_;
     void buildOverview();
     QThreadPool overview_pool_;
     QFutureWatcher<QImage> overview_watcher_;
@@ -256,11 +251,9 @@ class TerrainDataProvider final : public QObject {
     QThreadPool tile_pool_;
     QCache<TerrainTileKey, CachedTile> snapshot_cache_{32 * 1024 * 1024};
     bool active_{false};
-    bool overview_only_{false};
     quint64 view_generation_{0};
     quint64 world_generation_{0};
     TerrainViewportRequest viewportRequest_;
-    int blocks_per_texel_{1};
     std::unordered_map<TerrainTileKey, DeliveredInfo, TerrainTileKeyHash> delivered_;
     std::unordered_set<TerrainTileKey, TerrainTileKeyHash> pending_bakes_;
     std::unordered_set<TerrainTileKey, TerrainTileKeyHash> in_flight_;

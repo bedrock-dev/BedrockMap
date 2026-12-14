@@ -16,6 +16,7 @@
 
 #include "actor.h"
 #include "loader/asynclevelloader.h"
+#include "loader/chunkoperator.h"
 #include "loguru/loguru.hpp"
 #include "mcstructure.h"
 #include "palette.h"
@@ -23,20 +24,6 @@
 namespace {
 
     using LoadedChunks = std::map<std::pair<int, int>, std::unique_ptr<bl::chunk>>;
-
-    void forEachChunkInRegion(const QRegion& chunkRegion, int dim, const std::function<void(const bl::chunk_pos&)>& fn) {
-        for (const auto& r : chunkRegion) {
-            int x1 = r.x();
-            int z1 = r.y();
-            int x2 = r.x() + r.width() - 1;
-            int z2 = r.y() + r.height() - 1;
-            for (int x = x1; x <= x2; x++) {
-                for (int z = z1; z <= z2; z++) {
-                    fn(bl::chunk_pos(x, z, dim));
-                }
-            }
-        }
-    }
 
     std::string_view blockName(const bl::nbt::compound_tag* block) {
         if (!block) return bl::UNKNOWN_BLOCK_NAME;
@@ -61,10 +48,10 @@ namespace {
 
     LoadedChunks loadChunks(const QRegion& chunkRegion, AsyncLevelLoader& loader, int dim) {
         LoadedChunks chunks;
-        forEachChunkInRegion(chunkRegion, dim, [&](const bl::chunk_pos& position) {
-            auto* chunk = loader.getChunk(position, bl::chunk_load_policy::All);
+        ChunkOperator::forEachChunkInRegion(chunkRegion, dim, [&](const bl::chunk_pos& position) {
+            auto chunk = loader.readChunk(position, bl::chunk_load_policy::All);
             if (!chunk) return;
-            chunks[{position.x, position.z}] = std::unique_ptr<bl::chunk>(chunk);
+            chunks[{position.x, position.z}] = std::move(chunk);
         });
         return chunks;
     }
@@ -117,9 +104,7 @@ namespace {
         }
 
         if (staged.empty()) return false;
-        if (!loader.putRawChunks(staged)) return false;
-        loader.invalidateRegionTiles(chunkRegion, dim);
-        return true;
+        return static_cast<bool>(loader.putRawChunks(staged));
     }
 
 }  // namespace
@@ -348,7 +333,6 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
     }
     report(100);
 
-    loader.invalidateRegionTiles(result.region, dim);
     LOG_F(INFO, "BlockVolumeOperator: imported mcstructure (%d x %d x %d) at (%d, %d, %d) into %llu chunks", size.x, size.y, size.z,
           position.x, position.y, position.z, static_cast<unsigned long long>(edited.size()));
     result.success = true;

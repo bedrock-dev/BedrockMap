@@ -11,6 +11,7 @@
 #include <tuple>
 
 #include "base/platform.h"
+#include "base/resourcemanager.h"
 #include "loader/asynclevelloader.h"
 #include "render/terraintiles.h"
 
@@ -62,7 +63,7 @@ void TerrainTileTask::run() {
         buildAndEmit(blocks_per_texel);
 }
 
-TerrainDataProvider::TerrainDataProvider(QObject* parent) : QObject(parent) {
+TerrainDataProvider::TerrainDataProvider(const ResourceManager& resources, QObject* parent) : QObject(parent), resources_(resources) {
     overview_pool_.setMaxThreadCount(1);
     const int cache_megabytes = std::clamp(setting::current().gpuTileSnapshotCacheSizeMB, 8, 512);
     snapshot_cache_.setMaxCost(static_cast<qsizetype>(cache_megabytes) * 1024 * 1024);
@@ -70,13 +71,13 @@ TerrainDataProvider::TerrainDataProvider(QObject* parent) : QObject(parent) {
         if (overview_watcher_.isRunning()) return;
         const QRect chunks(viewportRequest_.regions.x() * constant::RW, viewportRequest_.regions.y() * constant::RW,
                            viewportRequest_.regions.width() * constant::RW, viewportRequest_.regions.height() * constant::RW);
-        if (active_ && overview_only_ && overviewEnabled() && overview_world_ == world_generation_ &&
+        if (active_ && viewportRequest_.overview && overviewEnabled() && overview_world_ == world_generation_ &&
             overview_dimension_ == viewportRequest_.dimension && overview_window_.contains(chunks) &&
             overview_revision_ == loader_->chunkCoords().overviewRevision()) {
             overview_delivered_ = true;
             emit overviewReady(overview_watcher_.result(), overview_window_, overview_dimension_);
         }
-        if (overview_only_) schedulePoll();
+        if (viewportRequest_.overview) schedulePoll();
     });
     poll_timer_.setSingleShot(true);
     poll_timer_.setInterval(poll_interval_ms);
@@ -88,7 +89,9 @@ TerrainDataProvider::TerrainDataProvider(QObject* parent) : QObject(parent) {
     tile_pool_.setMaxThreadCount(std::clamp(QThread::idealThreadCount() / 4, 1, 3));
 }
 
-TerrainDataProvider::~TerrainDataProvider() {
+TerrainDataProvider::~TerrainDataProvider() { waitForBackgroundTasks(); }
+
+void TerrainDataProvider::waitForBackgroundTasks() {
     overview_pool_.waitForDone();
     tile_pool_.waitForDone();
 }
@@ -186,7 +189,7 @@ void TerrainDataProvider::setLoader(AsyncLevelLoader* loader) {
         return;
     }
     loader_->setTimings(timings_);
-    loader_->setRenderActive(active_);
+    loader_->setRenderActive(active_ && !viewportRequest_.overview);
     syncLoaderTileRequest();
     connect(loader_, &AsyncLevelLoader::regionTileReady, this, &TerrainDataProvider::onRegionReady, Qt::QueuedConnection);
     connect(loader_, &AsyncLevelLoader::regionSnapshotReady, this, &TerrainDataProvider::onRegionSnapshot, Qt::QueuedConnection);
@@ -196,7 +199,7 @@ void TerrainDataProvider::setLoader(AsyncLevelLoader* loader) {
     connect(
         loader_, &AsyncLevelLoader::chunkCoordsPreloadFinished, this,
         [this] {
-            if (overview_only_) {
+            if (viewportRequest_.overview) {
                 // Groups drawn before the index completed may have used an
                 // empty placeholder representative. Rebuild them now that a
                 // non-empty region can be selected for every group.
@@ -236,7 +239,7 @@ void TerrainDataProvider::setActive(bool active) {
         return;
     }
     if (!loader_) return;
-    loader_->setRenderActive(!overview_only_);
+    loader_->setRenderActive(!viewportRequest_.overview);
     syncLoaderTileRequest();
     resetDelivery();
     requestCatchUp();
@@ -264,7 +267,9 @@ void TerrainDataProvider::resetDelivery() {
     resetScan();
 }
 
-void TerrainDataProvider::setViewport(const TerrainViewportRequest& request) {
+void TerrainDataProvider::setViewport(TerrainViewportRequest request) {
+    request.overview = request.overview && overviewEnabled();
+    request.blocksPerTexel = request.overview ? terrain_render_config::overview_blocks_per_texel : std::max(1, request.blocksPerTexel);
     const TerrainViewportRequest old = viewportRequest_;
     if (old == request) {
         if (catch_up_) schedulePoll();
@@ -273,15 +278,23 @@ void TerrainDataProvider::setViewport(const TerrainViewportRequest& request) {
     viewportRequest_ = request;
     window_regions_ =
         static_cast<int>(std::min<qint64>(std::numeric_limits<int>::max(), qint64(request.regions.width()) * request.regions.height()));
-    if (overview_only_) {
-        resetScan();
+    if (old.overview != request.overview) {
+        overview_delivered_ = false;
+        if (loader_ && active_) loader_->setRenderActive(!request.overview);
+    }
+    if (request.overview) {
+        if (!old.overview) {
+            resetDelivery();
+            syncLoaderTileRequest();
+        } else {
+            resetScan();
+        }
         schedulePoll();
         return;
     }
 
     if (!old.canReuseWith(request)) {
         resetDelivery();
-        requestCatchUp();
         rebuildFullScan();
     } else {
         // Keep the unresolved overlap and append only regions introduced by
@@ -296,7 +309,7 @@ void TerrainDataProvider::setViewport(const TerrainViewportRequest& request) {
         std::unordered_set<TerrainTileKey, TerrainTileKeyHash> retained_bakes;
         for (const auto& key : pending_bakes_) {
             const region_pos pos{key.regionX, key.regionZ, key.dimension};
-            if (regionInWindow(pos) && key.blocksPerTexel == blocks_per_texel_ && key.layer == viewportRequest_.layer) {
+            if (regionInWindow(pos) && key.blocksPerTexel == viewportRequest_.blocksPerTexel && key.layer == viewportRequest_.layer) {
                 retained_bakes.insert(key);
             }
         }
@@ -317,7 +330,7 @@ void TerrainDataProvider::setViewport(const TerrainViewportRequest& request) {
 
         for (auto it = delivered_.begin(); it != delivered_.end();) {
             const auto& key = it->first;
-            const bool keep = key.dimension == viewportRequest_.dimension && key.blocksPerTexel == blocks_per_texel_ &&
+            const bool keep = key.dimension == viewportRequest_.dimension && key.blocksPerTexel == viewportRequest_.blocksPerTexel &&
                               key.layer == viewportRequest_.layer && regionInWindow({key.regionX, key.regionZ, key.dimension});
             it = keep ? std::next(it) : delivered_.erase(it);
         }
@@ -333,23 +346,6 @@ void TerrainDataProvider::setViewport(const TerrainViewportRequest& request) {
         loader_->setRenderViewport({request.regions.left() * constant::RW, request.regions.top() * constant::RW, request.dimension},
                                    {request.regions.right() * constant::RW, request.regions.bottom() * constant::RW, request.dimension});
     }
-    schedulePoll();
-}
-
-void TerrainDataProvider::setOverviewMode(bool overview_only, int detail_level) {
-    overview_only = overview_only && overviewEnabled();
-    const int targetLevel = overview_only ? terrain_render_config::overview_blocks_per_texel : std::max(1, detail_level);
-    if (overview_only_ == overview_only && blocks_per_texel_ == targetLevel) return;
-    overview_only_ = overview_only;
-    overview_delivered_ = false;
-    blocks_per_texel_ = targetLevel;
-    resetDelivery();
-    requestCatchUp();
-    rebuildFullScan();
-    syncLoaderTileRequest();
-    if (loader_ && active_) loader_->setRenderActive(!overview_only_);
-    // The caller publishes the matching viewport right after this; polling now
-    // would scan the previous window at the new level.
     schedulePoll();
 }
 
@@ -377,18 +373,9 @@ void TerrainDataProvider::refillWindow() {
     if (active_) poll();
 }
 
-void TerrainDataProvider::setLayer(int layer) {
-    if (viewportRequest_.layer == layer) return;
-    viewportRequest_.layer = layer;
-    resetDelivery();
-    requestCatchUp();
-    rebuildFullScan();
-    syncLoaderTileRequest();
-    refillWindow();
-}
-
 void TerrainDataProvider::prefetchCoarserLevels(int max_levels) {
-    if (overview_only_ || max_levels <= 0 || !active_ || !loader_ || !loader_->isOpen() || !viewportRequest_.regions.isValid()) return;
+    if (viewportRequest_.overview || max_levels <= 0 || !active_ || !loader_ || !loader_->isOpen() || !viewportRequest_.regions.isValid())
+        return;
     if (prefetch_timer_.isActive()) return;
     prefetch_regions_ = viewportRequest_.regions;
     prefetch_region_x_ = prefetch_regions_.left();
@@ -398,7 +385,7 @@ void TerrainDataProvider::prefetchCoarserLevels(int max_levels) {
 }
 
 void TerrainDataProvider::processPrefetchChunk() {
-    if (overview_only_ || !active_ || !loader_ || !loader_->isOpen() || !prefetch_regions_.isValid()) {
+    if (viewportRequest_.overview || !active_ || !loader_ || !loader_->isOpen() || !prefetch_regions_.isValid()) {
         prefetch_timer_.stop();
         return;
     }
@@ -407,9 +394,9 @@ void TerrainDataProvider::processPrefetchChunk() {
     int visits = 0;
     while (prefetch_region_z_ <= prefetch_regions_.bottom() && visits < max_visits_per_chunk) {
         const region_pos pos{prefetch_region_x_ * constant::RW, prefetch_region_z_ * constant::RW, viewportRequest_.dimension};
-        const int lastLevel = std::min(terrain_render_config::max_blocks_per_texel, blocks_per_texel_ << prefetch_levels_);
+        const int lastLevel = std::min(terrain_render_config::max_blocks_per_texel, viewportRequest_.blocksPerTexel << prefetch_levels_);
         int firstMissingLevel = 0;
-        for (int level = blocks_per_texel_ * 2; level <= lastLevel; level *= 2) {
+        for (int level = viewportRequest_.blocksPerTexel * 2; level <= lastLevel; level *= 2) {
             const TerrainTileKey key{pos.x, pos.z, pos.dim, level, layer};
             if (!snapshot_cache_.contains(key) && in_flight_.find(key) == in_flight_.end()) {
                 firstMissingLevel = level;
@@ -448,20 +435,20 @@ QVector<ActorSprite> TerrainDataProvider::actorSprites(const ChunkArea& area, in
     for (int z = region_z0; z <= region_z1; z += constant::RW) {
         for (int x = region_x0; x <= region_x1; x += constant::RW) {
             const region_pos pos{x, z, area.dimension};
-            if (render_style == 0) {
-                for (const auto& [icon, positions] : loader_->getActorList(pos)) {
-                    if (!icon) continue;
-                    for (const auto& actor : positions) {
-                        result.append(ActorSprite{icon, actor.x, actor.z, 1.0f});
-                        if (result.size() >= max_sprites) return result;
-                    }
-                }
-            } else {
-                for (const auto& [chunk, icons] : loader_->getActorCountList(pos)) {
-                    Q_UNUSED(chunk);
-                    for (const auto& [icon, info] : icons) {
-                        if (!icon || info.count <= 0) continue;
-                        result.append(ActorSprite{icon, info.pos.x, info.pos.z, static_cast<float>(std::log2(info.count + 1))});
+            const ChunkRegion* region = nullptr;
+            if (loader_->regionState(pos, &region) != AsyncLevelLoader::RegionState::Ready) continue;
+            for (const auto& [chunk, types] : region->actors_) {
+                for (const auto& [type, positions] : types) {
+                    const auto* icon = resources_.actorImage(type);
+                    if (!icon || positions.empty()) continue;
+                    if (render_style == 0) {
+                        for (const auto& actor : positions) {
+                            result.append(ActorSprite{icon, actor.x, actor.z, 1.0f});
+                            if (result.size() >= max_sprites) return result;
+                        }
+                    } else {
+                        const auto& actor = positions.back();
+                        result.append(ActorSprite{icon, actor.x, actor.z, static_cast<float>(std::log2(positions.size() + 1))});
                         if (result.size() >= max_sprites) return result;
                     }
                 }
@@ -473,7 +460,7 @@ QVector<ActorSprite> TerrainDataProvider::actorSprites(const ChunkArea& area, in
 
 QVector<OverlayRect> TerrainDataProvider::hsaRects(const ChunkArea& area) {
     QVector<OverlayRect> result;
-    if (overview_only_) return result;
+    if (viewportRequest_.overview) return result;
     if (!active_ || !loader_ || !loader_->isOpen() || !area.valid()) return result;
     const auto colorFor = [](bl::HSAType type) -> QColor {
         switch (type) {
@@ -567,7 +554,7 @@ bool TerrainDataProvider::regionInWindow(const region_pos& pos) const {
 }
 
 TerrainTileKey TerrainDataProvider::currentKey(const region_pos& pos) const {
-    return TerrainTileKey{pos.x, pos.z, pos.dim, blocks_per_texel_, viewportRequest_.layer};
+    return TerrainTileKey{pos.x, pos.z, pos.dim, viewportRequest_.blocksPerTexel, viewportRequest_.layer};
 }
 
 void TerrainDataProvider::appendScanRange(int minRegionX, int minRegionZ, int maxRegionX, int maxRegionZ) {
@@ -610,7 +597,7 @@ void TerrainDataProvider::rebuildFullScan() {
     scan_ranges_.clear();
     scan_empty_ = 0;
     scan_complete_ = false;
-    if (overview_only_) return;
+    if (viewportRequest_.overview) return;
     if (!viewportRequest_.regions.isValid()) {
         window_regions_ = 0;
         return;
@@ -628,7 +615,7 @@ void TerrainDataProvider::rebuildPendingScan() {
     scan_empty_ = 0;
     scan_complete_ = false;
     for (const auto& key : pending_bakes_) {
-        if (key.blocksPerTexel == blocks_per_texel_ && key.layer == viewportRequest_.layer) {
+        if (key.blocksPerTexel == viewportRequest_.blocksPerTexel && key.layer == viewportRequest_.layer) {
             scan_queue_.push_back(region_pos{key.regionX, key.regionZ, key.dimension});
         }
     }
@@ -637,7 +624,8 @@ void TerrainDataProvider::rebuildPendingScan() {
 
 void TerrainDataProvider::syncLoaderTileRequest() {
     if (loader_) {
-        loader_->setPendingTileRequest(TerrainTileRequest{blocks_per_texel_, viewportRequest_.layer, active_ && !overview_only_});
+        loader_->setPendingTileRequest(
+            TerrainTileRequest{viewportRequest_.blocksPerTexel, viewportRequest_.layer, active_ && !viewportRequest_.overview});
     }
 }
 
@@ -691,14 +679,15 @@ bool TerrainDataProvider::enqueueTile(const region_pos& pos) {
     }
 
     in_flight_.insert(key);
-    auto* task = new TerrainTileTask(std::move(lease), pos, blocks_per_texel_, viewportRequest_.layer, view_generation_, false);
+    auto* task =
+        new TerrainTileTask(std::move(lease), pos, viewportRequest_.blocksPerTexel, viewportRequest_.layer, view_generation_, false);
     connect(task, &TerrainTileTask::finished, this, &TerrainDataProvider::onTileFinished, Qt::QueuedConnection);
     tile_pool_.start(task);
     return true;
 }
 
 void TerrainDataProvider::onRegionReady(const region_pos& pos) {
-    if (overview_only_ || !active_ || !regionInWindow(pos)) return;
+    if (viewportRequest_.overview || !active_ || !regionInWindow(pos)) return;
     const auto key = currentKey(pos);
     pending_bakes_.erase(key);
     if (enqueueTile(pos)) {
@@ -714,7 +703,7 @@ void TerrainDataProvider::onRegionSnapshot(const region_pos& pos, int blocksPerT
     const TerrainTileKey key{pos.x, pos.z, pos.dim, blocksPerTexel, layer};
     const quint64 sourceRevision = lease->revision;
     storeSnapshot(key, sourceRevision, color, surface, hasChunks);
-    if (!active_ || blocksPerTexel != blocks_per_texel_ || layer != viewportRequest_.layer || !regionInWindow(pos)) return;
+    if (!active_ || blocksPerTexel != viewportRequest_.blocksPerTexel || layer != viewportRequest_.layer || !regionInWindow(pos)) return;
     deliverSnapshot(key, sourceRevision, color, surface, hasChunks);
     maybeCompleteCatchUp();
 }
@@ -739,13 +728,14 @@ void TerrainDataProvider::onTileFinished(quint64 generation, int regionX, int re
     }
     if (cacheOnly) {
         const region_pos pos{regionX, regionZ, dimension};
-        if (blocksPerTexel == blocks_per_texel_ && layer == viewportRequest_.layer && regionInWindow(pos)) {
+        if (blocksPerTexel == viewportRequest_.blocksPerTexel && layer == viewportRequest_.layer && regionInWindow(pos)) {
             if (enqueueTile(pos)) emit metricsChanged();
         }
         maybeCompleteCatchUp();
         return;
     }
-    if (blocksPerTexel != blocks_per_texel_ || layer != viewportRequest_.layer || !regionInWindow({regionX, regionZ, dimension})) {
+    if (blocksPerTexel != viewportRequest_.blocksPerTexel || layer != viewportRequest_.layer ||
+        !regionInWindow({regionX, regionZ, dimension})) {
         maybeCompleteCatchUp();
         return;
     }
@@ -760,7 +750,7 @@ void TerrainDataProvider::onTileFinished(quint64 generation, int regionX, int re
 void TerrainDataProvider::maybeCompleteCatchUp() {
     if (!catch_up_ || !scan_complete_ || !pending_bakes_.empty() || hasRelevantInFlight()) return;
     catch_up_ = false;
-    emit windowRefilled(blocks_per_texel_, catch_up_generation_, viewportRequest_.regions, viewportRequest_.dimension,
+    emit windowRefilled(viewportRequest_.blocksPerTexel, catch_up_generation_, viewportRequest_.regions, viewportRequest_.dimension,
                         viewportRequest_.layer);
 }
 
@@ -771,8 +761,8 @@ bool TerrainDataProvider::hasRelevantInFlight() const {
     // the renderer on its old LOD for several seconds after the camera had already
     // moved back in.
     for (const auto& key : in_flight_) {
-        if (key.dimension == viewportRequest_.dimension && key.blocksPerTexel == blocks_per_texel_ && key.layer == viewportRequest_.layer &&
-            regionInWindow({key.regionX, key.regionZ, key.dimension}))
+        if (key.dimension == viewportRequest_.dimension && key.blocksPerTexel == viewportRequest_.blocksPerTexel &&
+            key.layer == viewportRequest_.layer && regionInWindow({key.regionX, key.regionZ, key.dimension}))
             return true;
     }
     return false;
@@ -810,7 +800,7 @@ void TerrainDataProvider::processRegion(const region_pos& pos, int& submitted) {
 void TerrainDataProvider::poll() {
     poll_timer_.stop();
     if (!active_ || !loader_ || !loader_->isOpen() || !viewportRequest_.regions.isValid()) return;
-    if (overview_only_) {
+    if (viewportRequest_.overview) {
         buildOverview();
         if (!loader_->chunkCoordsReady()) schedulePoll(50);
         return;

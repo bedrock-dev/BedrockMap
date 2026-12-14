@@ -16,7 +16,6 @@
 #include "data_3d.h"
 #include "loader/mapfilter.h"
 class AsyncLevelLoader;
-class ResourceManager;
 
 namespace bl {
 
@@ -47,11 +46,6 @@ struct BlockTipsInfo {
 
 struct ChunkRegion {
     ~ChunkRegion();
-    struct ActorCount {
-        bl::vec3 pos{0, 0, 0};
-        int count{0};
-    };
-
     std::array<std::array<BlockTipsInfo, constant::RW << 4>, constant::RW << 4> tips_info_{};
     std::bitset<constant::RW * constant::RW> chunk_bit_map_;
     bool valid{false};
@@ -59,8 +53,7 @@ struct ChunkRegion {
     /// instead of the heap address so recycled allocator addresses cannot make a
     /// stale tile cache entry look current.
     quint64 revision{0};
-    std::unordered_map<const QImage*, std::vector<bl::vec3>> actors_;             // for render mode 0
-    std::map<bl::chunk_pos, std::map<const QImage*, ActorCount>> actors_counts_;  // for render mode 1
+    std::map<bl::chunk_pos, std::map<QString, std::vector<bl::vec3>>> actors_;
     std::vector<bl::hardcoded_spawn_area> HSAs_;
 
     // Resolve a block name to an id. Known blocks get a global id >= 0 (from the bedrock-level
@@ -120,9 +113,8 @@ class LoadRegionTask : public QObject, public QRunnable {
     Q_OBJECT
 
    public:
-    LoadRegionTask(AsyncLevelLoader* loader, ResourceManager* resources, const bl::chunk_pos& pos, MapFilter filter,
-                   TerrainTileRequest tile_request)
-        : QRunnable(), loader_(loader), resources_(resources), pos_(pos), filter_(std::move(filter)), tile_request_(tile_request) {}
+    LoadRegionTask(AsyncLevelLoader* loader, const bl::chunk_pos& pos, MapFilter filter, TerrainTileRequest tile_request)
+        : QRunnable(), loader_(loader), pos_(pos), filter_(std::move(filter)), tile_request_(tile_request) {}
     void run() override;
 
    public:
@@ -132,7 +124,6 @@ class LoadRegionTask : public QObject, public QRunnable {
 
    private:
     AsyncLevelLoader* loader_;
-    ResourceManager* resources_;
     region_pos pos_;
     MapFilter filter_;
     TerrainTileRequest tile_request_;

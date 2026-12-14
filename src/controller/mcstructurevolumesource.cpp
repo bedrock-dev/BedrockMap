@@ -12,7 +12,7 @@
 
 #include "actor.h"
 #include "chunk_data_position.h"
-#include "io/documentio.h"
+#include "io/vfs.h"
 #include "loader/blockvolumeoperator.h"
 #include "mcstructure.h"
 #include "nbt.h"
@@ -97,7 +97,7 @@ namespace {
         }
         if (const auto* raw = std::get_if<QByteArray>(&request)) return parseBytes(*raw, error);
         if (const auto* url = std::get_if<QUrl>(&request)) {
-            const auto read = io::DocumentIo::readAll(*url);
+            const auto read = io::fileSystem().readAll(*url);
             if (!read.ok()) {
                 error = QCoreApplication::translate("BlockVolumeController", "Could not read the structure: %1").arg(read.error);
                 return {};

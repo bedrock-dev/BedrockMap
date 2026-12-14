@@ -1,91 +1,65 @@
 #include "loader/chunkeditservice.h"
 
 #include <QCoreApplication>
+#include <set>
 #include <vector>
 
 #include "loguru/loguru.hpp"
-#include "render/regioncachemanager.h"
 
-ChunkEditService::ChunkEditService(ChunkStorage& storage, RegionCacheManager& cacheManager, ChunkCoordsService& coordsService,
-                                   const std::atomic_bool& loaded, const bool& preloadAllChunkCoords)
-    : storage_(storage),
-      cache_manager_(cacheManager),
-      coords_service_(coordsService),
-      loaded_(loaded),
-      preload_all_chunk_coords_(preloadAllChunkCoords) {}
+ChunkEditService::ChunkEditService(ChunkStorage& storage, ChunkCoordsService& coordsService, const std::atomic_bool& loaded,
+                                   const bool& preloadAllChunkCoords)
+    : storage_(storage), coords_service_(coordsService), loaded_(loaded), preload_all_chunk_coords_(preloadAllChunkCoords) {}
 
-void ChunkEditService::markChanged(std::span<const std::pair<bl::chunk_pos, bool>> updates) {
-    if (!preload_all_chunk_coords_) return;
-    coords_service_.updateChunks(updates);
+ChunkEditResult ChunkEditService::markChanged(std::span<const std::pair<bl::chunk_pos, bool>> updates) {
+    if (preload_all_chunk_coords_) coords_service_.updateChunks(updates);
+    std::set<region_pos> regions;
+    for (const auto& update : updates) regions.insert(constant::c2r(update.first));
+    return {updates.size(), 0, {regions.begin(), regions.end()}};
 }
-
-bl::chunk* ChunkEditService::getChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy) {
-    if (!loaded_.load(std::memory_order_acquire)) return nullptr;
-    return storage_.getChunk(pos, policy);
-}
-
-std::optional<bl::raw_chunk> ChunkEditService::getRawChunk(const bl::chunk_pos& pos) {
-    if (!loaded_.load(std::memory_order_acquire)) return std::nullopt;
-    return storage_.getRawChunk(pos);
-}
-
-void ChunkEditService::clearChunkCache(const bl::chunk_pos& pos) { cache_manager_.removeRegion(constant::c2r(pos)); }
 
 bool ChunkEditService::canEdit() const { return loaded_.load(std::memory_order_acquire); }
 
 ChunkEditResult ChunkEditService::deleteChunks(std::span<const bl::chunk_pos> chunks) {
-    ChunkEditResult result;
-    if (!canEdit()) {
-        result.success = false;
-        return result;
-    }
+    if (!canEdit()) return {0, chunks.size(), {}};
     std::vector<bl::chunk_pos> pending;
     const bool index_ready = preload_all_chunk_coords_ && coords_service_.ready();
     if (index_ready) {
         pending = coords_service_.index().presentChunks(chunks);
     } else {
-        pending.assign(chunks.begin(), chunks.end());
+        pending.reserve(chunks.size());
+        for (const auto& pos : chunks) {
+            if (storage_.containsChunk(pos)) pending.push_back(pos);
+        }
     }
-    if (pending.empty()) return result;
+    if (pending.empty()) return {};
 
     storage_.putMissingChunks(pending);
     std::vector<std::pair<bl::chunk_pos, bool>> updates;
     updates.reserve(pending.size());
     for (const auto& pos : pending) updates.emplace_back(pos, false);
-    markChanged(updates);
-    result.changed = pending.size();
-    return result;
+    return markChanged(updates);
 }
 
 ChunkEditResult ChunkEditService::putRawChunks(std::span<const bl::raw_chunk> chunks) {
-    ChunkEditResult result;
-    if (!canEdit()) {
-        result.success = false;
-        return result;
-    }
-    if (chunks.empty()) return result;
+    if (!canEdit()) return {0, chunks.size(), {}};
+    if (chunks.empty()) return {};
 
     storage_.putRawChunks(chunks);
     std::vector<std::pair<bl::chunk_pos, bool>> updates;
     updates.reserve(chunks.size());
     for (const auto& raw : chunks) updates.emplace_back(raw.pos(), true);
-    markChanged(updates);
+    auto result = markChanged(updates);
     coords_service_.updateOverviews(chunks);
-    result.changed = chunks.size();
     return result;
 }
 
 ChunkEditResult ChunkEditService::createVoidChunks(std::span<const bl::chunk_pos> chunks) {
-    ChunkEditResult result;
-    if (!canEdit()) {
-        result.success = false;
-        return result;
-    }
+    if (!canEdit()) return {0, chunks.size(), {}};
 
     std::vector<bl::raw_chunk> staged;
     staged.reserve(chunks.size());
     for (const auto& pos : chunks) {
-        auto raw = getRawChunk(pos);
+        auto raw = storage_.getRawChunk(pos);
         if (raw.has_value()) {
             raw->clear_terrain();
             staged.push_back(std::move(raw.value()));
@@ -93,44 +67,23 @@ ChunkEditResult ChunkEditService::createVoidChunks(std::span<const bl::chunk_pos
             staged.push_back(makeVoidRawChunk(pos));
         }
     }
-    if (staged.empty()) return result;
-
-    storage_.putRawChunks(staged);
-    std::vector<std::pair<bl::chunk_pos, bool>> updates;
-    updates.reserve(staged.size());
-    for (const auto& raw : staged) updates.emplace_back(raw.pos(), true);
-    markChanged(updates);
-    coords_service_.updateOverviews(staged);
-    result.changed = staged.size();
-    return result;
+    return putRawChunks(staged);
 }
 
 ChunkEditResult ChunkEditService::setChunkBiomes(std::span<const bl::chunk_pos> chunks, bl::biome biome) {
-    ChunkEditResult result;
-    if (!canEdit()) {
-        result.success = false;
-        return result;
-    }
+    if (!canEdit()) return {0, chunks.size(), {}};
 
     std::vector<bl::raw_chunk> staged;
     staged.reserve(chunks.size());
     for (const auto& pos : chunks) {
-        auto raw = getRawChunk(pos);
+        auto raw = storage_.getRawChunk(pos);
         if (!raw.has_value() || !bl::set_raw_chunk_biome(raw.value(), biome)) {
-            result.success = false;
             continue;
         }
         staged.push_back(std::move(raw.value()));
     }
-    if (staged.empty()) return result;
-
-    storage_.putRawChunks(staged);
-    std::vector<std::pair<bl::chunk_pos, bool>> updates;
-    updates.reserve(staged.size());
-    for (const auto& raw : staged) updates.emplace_back(raw.pos(), true);
-    markChanged(updates);
-    coords_service_.updateOverviews(staged);
-    result.changed = staged.size();
+    auto result = putRawChunks(staged);
+    result.failed += chunks.size() - staged.size();
     return result;
 }
 

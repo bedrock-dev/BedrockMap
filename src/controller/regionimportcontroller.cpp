@@ -8,7 +8,7 @@
 #include <map>
 #include <vector>
 
-#include "io/documentio.h"
+#include "io/vfs.h"
 
 namespace {
     // raw_chunk::move_to uses signed block coordinates and a signed block offset.
@@ -25,10 +25,10 @@ RegionImportController::~RegionImportController() { waitForLoad(); }
 bool RegionImportController::loadFile(const QUrl& url, const QPoint& target, int dimension) {
     if (loading_ || active()) return false;
     if (url.isEmpty()) return false;
-    beginLoad(io::DocumentIo::displayName(url), target, dimension);
+    beginLoad(io::fileSystem().displayName(url), target, dimension);
     watcher_.setFuture(QtConcurrent::run([url] {
         try {
-            const auto read = io::DocumentIo::readAll(url);
+            const auto read = io::fileSystem().readAll(url);
             if (!read.ok()) return LoadResult{{}, {}, RegionImportController::tr("The region file could not be read: %1").arg(read.error)};
             return decodeRegion(read.data);
         } catch (const std::exception& error) {

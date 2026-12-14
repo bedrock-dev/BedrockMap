@@ -8,12 +8,12 @@
 #include "io/documentio.h"
 #include "loguru/loguru.hpp"
 
-bl::chunk* ChunkStorage::getChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy) {
+std::unique_ptr<bl::chunk> ChunkStorage::readChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (cache_.hasChunk(pos)) return cache_.getChunk(pos, policy);
+        if (cache_.hasChunk(pos)) return cache_.readChunk(pos, policy);
     }
-    return level_.get_chunk(pos, policy);
+    return level_.read_chunk(pos, policy);
 }
 
 std::optional<bl::raw_chunk> ChunkStorage::getRawChunk(const bl::chunk_pos& pos) {
@@ -24,6 +24,15 @@ std::optional<bl::raw_chunk> ChunkStorage::getRawChunk(const bl::chunk_pos& pos)
     bl::raw_chunk raw(pos);
     if (raw.read(level_)) return raw;
     return std::nullopt;
+}
+
+bool ChunkStorage::containsChunk(const bl::chunk_pos& pos) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (const auto present = cache_.cachedPresence(pos)) return *present;
+    }
+    // The empty policy reads only the version markers, not the chunk payload.
+    return bl::raw_chunk(pos).read(level_, bl::chunk_load_policy{});
 }
 
 void ChunkStorage::putMissingChunks(std::span<const bl::chunk_pos> chunks) {

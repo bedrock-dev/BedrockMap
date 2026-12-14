@@ -253,7 +253,7 @@ QString GlobalStructureSection::labelForKey(const std::string& key) {
 }
 
 std::string GlobalStructureSection::uniqueKeyForFile(const QUrl& url) const {
-    QString stem = QFileInfo(io::DocumentIo::displayName(url)).completeBaseName().trimmed();
+    QString stem = QFileInfo(io::fileSystem().displayName(url)).completeBaseName().trimmed();
     if (stem.isEmpty()) stem = QStringLiteral("structure");
     const QString prefix = QString::fromLatin1(STRUCTURE_KEY_PREFIX.data(), static_cast<qsizetype>(STRUCTURE_KEY_PREFIX.size()));
     QString candidate = prefix + stem;
@@ -263,7 +263,7 @@ std::string GlobalStructureSection::uniqueKeyForFile(const QUrl& url) const {
 }
 
 bool GlobalStructureSection::readAndValidate(const QUrl& url, QByteArray& raw) {
-    auto read = io::DocumentIo::readAll(url);
+    auto read = io::fileSystem().readAll(url);
     if (!read.ok()) {
         setLastError(read.error);
         return false;

@@ -1,8 +1,10 @@
 #ifndef BEDROCKMAP_WORKSPACESESSION_H
 #define BEDROCKMAP_WORKSPACESESSION_H
 
+#include <QFuture>
 #include <QObject>
 #include <QString>
+#include <QUrl>
 #include <QVariantList>
 
 /// Common lifecycle and presentation contract for every document tab in the
@@ -21,7 +23,6 @@ class WorkspaceSession : public QObject {
     Q_PROPERTY(bool titleBarNavigationVisible READ titleBarNavigationVisible NOTIFY titleBarActionsChanged)
     Q_PROPERTY(QVariantList titleBarNavigationSections READ titleBarNavigationSections NOTIFY titleBarActionsChanged)
     Q_PROPERTY(int titleBarNavigationIndex READ titleBarNavigationIndex WRITE setTitleBarNavigationIndex NOTIFY titleBarActionsChanged)
-    Q_PROPERTY(bool saveCompletesAsynchronously READ saveCompletesAsynchronously CONSTANT)
 
    public:
     explicit WorkspaceSession(QString kind, QString path, QString title, QObject* parent = nullptr);
@@ -38,12 +39,20 @@ class WorkspaceSession : public QObject {
     [[nodiscard]] virtual bool titleBarNavigationVisible() const { return false; }
     [[nodiscard]] virtual QVariantList titleBarNavigationSections() const { return {}; }
     [[nodiscard]] virtual int titleBarNavigationIndex() const { return 0; }
-    [[nodiscard]] virtual bool saveCompletesAsynchronously() const { return false; }
     virtual void setTitleBarNavigationIndex(int) {}
 
     Q_INVOKABLE virtual void open() {}
+    // Tab removal detaches the view first and keeps this object alive until the work finishes.
+    virtual QFuture<void> prepareClose() { return {}; }
     Q_INVOKABLE virtual void close() {}
-    Q_INVOKABLE [[nodiscard]] virtual bool commit() = 0;
+    enum class SaveResult { Completed, Started, RequiresSaveAs, Failed };
+    Q_ENUM(SaveResult)
+    Q_INVOKABLE virtual SaveResult requestSave(const QUrl& = QUrl()) { return SaveResult::Failed; }
+    Q_INVOKABLE virtual QString suggestedSaveFileName() const { return {}; }
+    [[nodiscard]] bool commit() {
+        const auto result = requestSave();
+        return result == SaveResult::Completed || result == SaveResult::Started;
+    }
     virtual void setActive(bool active);
     void setTitle(const QString& title);
 

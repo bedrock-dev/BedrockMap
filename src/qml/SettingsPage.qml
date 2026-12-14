@@ -9,7 +9,7 @@ import "controls"
 
 Item {
     id: page
-    property int category: 0
+    property var currentCategory: interfaceCategory
     readonly property bool compact: Theme.compact
     readonly property var openSourceCredits: [
         {
@@ -61,8 +61,8 @@ Item {
             licenseUrl: "https://github.com/nothings/stb/blob/master/LICENSE"
         }
     ]
-    readonly property var categoryNames: [qsTr("Interface"), qsTr("Map"), qsTr("Cache"), qsTr("Rendering"), qsTr("Misc"),
-        qsTranslate("AboutDialog", "aboutDialog.title.about")]
+    readonly property var categories: [interfaceCategory, mapCategory, cacheCategory, renderingCategory, miscCategory,
+        aboutCategory]
     readonly property var initialMapPositionValues: ["origin", "world_spawn", "player"]
     readonly property var initialMapPositionNames: [qsTr("World origin"), qsTr("World spawn"), qsTr("Local player")]
     readonly property var zoomScaleLevels: [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]
@@ -122,9 +122,9 @@ Item {
             Layout.topMargin: Theme.gapMedium
             Layout.bottomMargin: Theme.gapSmall
             Layout.preferredHeight: Theme.touch ? Theme.segmentedHeight : 36
-            options: page.categoryNames
-            currentIndex: page.category
-            onActivated: index => page.category = index
+            options: page.categories.map(section => section.title)
+            currentIndex: page.categories.indexOf(page.currentCategory)
+            onActivated: index => page.currentCategory = page.categories[index]
         }
 
         ScrollView {
@@ -146,7 +146,7 @@ Item {
                     spacing: Theme.gapMedium
                     Label {
                         Layout.fillWidth: true
-                        text: page.categoryNames[page.category]
+                        text: page.currentCategory.title
                         color: Theme.text
                         font.pixelSize: Theme.fontExtraLarge
                     }
@@ -157,7 +157,8 @@ Item {
                     }
                 }
                 SettingsCategory {
-                    category: 0
+                    id: interfaceCategory
+                    title: qsTr("Interface")
                     SettingGroup {
                         title: qsTr("Appearance")
                         SettingComboRow {
@@ -354,7 +355,8 @@ Item {
                     }
                 }
                 SettingsCategory {
-                    category: 1
+                    id: mapCategory
+                    title: qsTr("Map")
                     SettingGroup {
                         title: qsTr("Initial view")
                         SettingComboRow {
@@ -450,7 +452,8 @@ Item {
                     }
                 }
                 SettingsCategory {
-                    category: 2
+                    id: cacheCategory
+                    title: qsTr("Cache")
                     SettingGroup {
                         title: qsTr("Caches")
                         SettingSpinRow {
@@ -474,7 +477,8 @@ Item {
                     }
                 }
                 SettingsCategory {
-                    category: 4
+                    id: miscCategory
+                    title: qsTr("Misc")
                     SettingGroup {
                         title: qsTr("World data")
                         SettingSwitchRow {
@@ -522,7 +526,8 @@ Item {
                     }
                 }
                 SettingsCategory {
-                    category: 3
+                    id: renderingCategory
+                    title: qsTr("Rendering")
                     SettingGroup {
                         title: qsTr("Backend")
                         SettingComboRow {
@@ -634,7 +639,8 @@ Item {
                     }
                 }
                 SettingsCategory {
-                    category: 5
+                    id: aboutCategory
+                    title: qsTranslate("AboutDialog", "aboutDialog.title.about")
                     SettingGroup {
                         title: qsTr("Application information")
                         RowLayout {
@@ -815,8 +821,9 @@ Item {
         }
     }
     component SettingsCategory: ColumnLayout {
-        property int category
-        visible: category === page.category
+        id: categoryPanel
+        required property string title
+        visible: page.currentCategory === categoryPanel
         Layout.fillWidth: true
         spacing: Theme.gapMedium
     }

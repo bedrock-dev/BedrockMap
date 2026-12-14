@@ -49,7 +49,21 @@ struct NbtStoragePolicy {
     NbtImportedRootInitializer importedRootInitializer;
 };
 
+struct NbtDocumentRecord {
+    std::shared_ptr<bl::nbt::compound_tag> root;
+    QString label;
+    QString icon;
+    QString raw_key;
+    quint64 id{0};
+    quint64 revision{0};
+    bool modified{false};
+    bool persisted{true};
+};
+
 struct NbtLevelDbPlan {
+    static NbtLevelDbPlan prepare(const std::vector<NbtDocumentRecord>& items, const QStringList& originalKeys,
+                                  const NbtKeyResolver& resolveKey, bool dirty);
+
     struct Record {
         quint64 id;
         quint64 revision;
@@ -158,16 +172,8 @@ class NbtDocumentController : public QObject {
     void lastErrorChanged();
 
    private:
-    struct Item {
-        std::shared_ptr<bl::nbt::compound_tag> root;
-        QString label;
-        QString icon;
-        QString raw_key;
-        quint64 id{0};
-        quint64 revision{0};
-        bool modified{false};
-        bool persisted{true};
-    };
+    bool readRoots(const QUrl& url, NbtRootList& roots);
+    bool replaceSingleRoot(std::unique_ptr<bl::nbt::compound_tag> root, const QString& fileName);
 
     void replaceItems(std::vector<std::unique_ptr<bl::nbt::compound_tag>> roots, const QStringList& rawKeys, Mode mode, const QUrl& url,
                       const QString& title = {}, const NbtItemPresenter& presenter = {});
@@ -181,7 +187,7 @@ class NbtDocumentController : public QObject {
     void markDirty();
 
     NbtTreeModel* tree_model_{nullptr};
-    std::vector<Item> items_;
+    std::vector<NbtDocumentRecord> items_;
     NbtStoragePolicy storage_;
     QStringList original_raw_keys_;
     quint64 next_item_id_{0};

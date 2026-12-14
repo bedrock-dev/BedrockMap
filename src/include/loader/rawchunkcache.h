@@ -1,6 +1,7 @@
 #ifndef BEDROCKMAP_RAWCHUNKCACHE_H
 #define BEDROCKMAP_RAWCHUNKCACHE_H
 
+#include <memory>
 #include <optional>
 #include <unordered_map>
 
@@ -21,11 +22,19 @@ class RawChunkCache {
 
     void putChunk(const bl::chunk_pos& pos, const bl::raw_chunk& chunk);
 
-    bl::chunk* getChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy = bl::chunk_load_policy::All) const;
+    [[nodiscard]] std::unique_ptr<bl::chunk> readChunk(const bl::chunk_pos& pos,
+                                                       bl::chunk_load_policy policy = bl::chunk_load_policy::All) const;
 
     std::optional<bl::raw_chunk> getRawChunk(const bl::chunk_pos& pos) const;
 
     bool hasChunk(const bl::chunk_pos& pos) const;
+
+    // A cache miss differs from an explicitly deleted chunk.
+    std::optional<bool> cachedPresence(const bl::chunk_pos& pos) const {
+        const auto it = cache_.find(pos);
+        if (it == cache_.end()) return std::nullopt;
+        return !it->second.shouldDelete && it->second.chunk.has_value();
+    }
 
     // Put an explicit missing marker without retaining the chunk payload.
     void putMissing(const bl::chunk_pos& pos);
