@@ -94,19 +94,6 @@ Item {
         return "<a href=\"" + credit.licenseUrl + "\">" + credit.license + "</a>"
     }
 
-    function addWorldPath(path) {
-        const error = App.settings.addCustomWorldPath(path)
-        if (error.length > 0)
-            App.notifications.error(error)
-        return error.length === 0
-    }
-
-    FolderDialog {
-        id: worldFolderDialog
-        title: qsTr("Add world folder")
-        onAccepted: page.addWorldPath(String(selectedFolder))
-    }
-
     FileUrlDialog {
         id: backgroundImageDialog
         title: qsTr("Choose background image")
@@ -488,75 +475,6 @@ Item {
                 }
                 SettingsCategory {
                     category: 4
-                    SettingGroup {
-                        title: qsTr("World sources")
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.gapSmall
-                            AppButton {
-                                compact: true
-                                text: qsTr("Add folder")
-                                visible: !Theme.touch
-                                onClicked: worldFolderDialog.open()
-                            }
-                            // Android pickers return content URIs and cannot select
-                            // Android/data, so touch platforms take a typed path.
-                            AppTextField {
-                                id: worldPathField
-                                Layout.fillWidth: true
-                                visible: Theme.touch
-                                text: App.settings.externalStorageDirectory + "/"
-                                placeholderText: qsTr("Absolute path to a folder containing worlds")
-                                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
-                                                  | Qt.ImhUrlCharactersOnly
-                            }
-                            AppButton {
-                                compact: true
-                                text: qsTr("Add")
-                                visible: Theme.touch
-                                onClicked: {
-                                    if (page.addWorldPath(worldPathField.text))
-                                    worldPathField.text = App.settings.externalStorageDirectory + "/"
-                                }
-                            }
-                            Item {
-                                Layout.fillWidth: true
-                                visible: !Theme.touch
-                            }
-                        }
-                        Repeater {
-                            model: App.worlds.sources
-                            delegate: RowLayout {
-                                id: sourceRow
-                                required property var modelData
-                                Layout.fillWidth: true
-                                spacing: Theme.gapSmall
-                                Text {
-                                    text: qsTranslate("WorldSource", sourceRow.modelData.label)
-                                    color: Theme.text
-                                    font.pixelSize: Theme.fontSmall
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: sourceRow.modelData.path
-                                    color: Theme.muted
-                                    font.pixelSize: Theme.fontSmall
-                                    elide: Text.ElideMiddle
-                                }
-                                AppIconButton {
-                                    visible: sourceRow.modelData.removable
-                                    iconName: "close"
-                                    label: qsTr("Remove world folder")
-                                    buttonSize: Theme.iconButtonSmallSize
-                                    onClicked: {
-                                        const error = App.settings.removeCustomWorldPath(sourceRow.modelData.path)
-                                        if (error.length > 0)
-                                        App.notifications.error(error)
-                                    }
-                                }
-                            }
-                        }
-                    }
                     SettingGroup {
                         title: qsTr("World data")
                         SettingSwitchRow {

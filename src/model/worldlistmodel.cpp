@@ -169,7 +169,9 @@ void WorldListModel::updateSourceLists(bool updateScanSources, bool allowFilterR
         for (const auto& source : scan_service_.sources()) {
             scan_sources.append(QVariantMap{{QStringLiteral("path"), source.path},
                                             {QStringLiteral("label"), worldSourceLabel(source.kind)},
-                                            {QStringLiteral("removable"), source.kind == WorldSourceKind::Other}});
+                                            {QStringLiteral("removable"), source.kind == WorldSourceKind::Other},
+                                            {QStringLiteral("customPaths"), source.customPaths},
+                                            {QStringLiteral("scanError"), source.scanError}});
         }
         if (sources_ != scan_sources) {
             sources_ = std::move(scan_sources);

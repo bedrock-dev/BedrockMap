@@ -2386,10 +2386,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add world folder</source>
-        <translation>Add world folder</translation>
-    </message>
-    <message>
         <source>Background image</source>
         <translation>Background image</translation>
     </message>
@@ -2440,14 +2436,6 @@
     <message>
         <source>Image path</source>
         <translation>Image path</translation>
-    </message>
-    <message>
-        <source>Absolute path to a folder containing worlds</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="unfinished">Add</translation>
     </message>
     <message>
         <source>Filter empty map items</source>
@@ -2702,18 +2690,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>World sources</source>
-        <translation>World sources</translation>
-    </message>
-    <message>
-        <source>Add folder</source>
-        <translation>Add folder</translation>
-    </message>
-    <message>
-        <source>Remove world folder</source>
-        <translation>Remove world folder</translation>
-    </message>
-    <message>
         <source>World data</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2839,6 +2815,26 @@
     <message>
         <source>Enter an absolute folder path.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This folder is already a built-in scan source.</source>
+        <translation>This folder is already a built-in scan source.</translation>
+    </message>
+    <message>
+        <source>This path points to a file. Choose a folder.</source>
+        <translation>This path points to a file. Choose a folder.</translation>
+    </message>
+    <message>
+        <source>Could not validate the folder path.</source>
+        <translation>Could not validate the folder path.</translation>
+    </message>
+    <message>
+        <source>This folder is no longer in the list.</source>
+        <translation>This folder is no longer in the list.</translation>
+    </message>
+    <message>
+        <source>This folder is already in the list.</source>
+        <translation>This folder is already in the list.</translation>
     </message>
 </context>
 <context>
@@ -3117,6 +3113,10 @@
         <translation>Manage storage access and privileged services</translation>
     </message>
     <message>
+        <source>Manage the folders scanned for worlds</source>
+        <translation>Manage the folders scanned for worlds</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>Keyboard shortcuts</translation>
     </message>
@@ -3139,6 +3139,10 @@
     <message>
         <source>Tools</source>
         <translation>Tools</translation>
+    </message>
+    <message>
+        <source>World scan folders</source>
+        <translation>World scan folders</translation>
     </message>
     <message>
         <source>View shortcuts for the application, map and 3D view</source>
@@ -3645,6 +3649,73 @@ Current version: %2</translation>
     <message>
         <source>Delete world</source>
         <translation>Delete world</translation>
+    </message>
+</context>
+<context>
+    <name>WorldFoldersPage</name>
+    <message>
+        <source>Hide built-in folders</source>
+        <translation>Hide built-in folders</translation>
+    </message>
+    <message>
+        <source>Show built-in folders</source>
+        <translation>Show built-in folders</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copy</translation>
+    </message>
+    <message>
+        <source>Could not scan this folder. %1</source>
+        <translation>Could not scan this folder. %1</translation>
+    </message>
+    <message>
+        <source>Add folder</source>
+        <translation>Add folder</translation>
+    </message>
+    <message>
+        <source>Choose world folder</source>
+        <translation>Choose world folder</translation>
+    </message>
+    <message>
+        <source>Edit folder path</source>
+        <translation>Edit folder path</translation>
+    </message>
+    <message>
+        <source>Absolute path to a folder containing worlds</source>
+        <translation>Absolute path to a folder containing worlds</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Checking…</translation>
+    </message>
+    <message>
+        <source>Path copied.</source>
+        <translation>Path copied.</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Custom</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Browse…</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>Confirm</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Remove</translation>
     </message>
 </context>
 <context>

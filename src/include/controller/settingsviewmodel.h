@@ -74,6 +74,8 @@ class SettingsViewModel final : public QObject {
     Q_PROPERTY(bool scanLeviPath READ scanLeviPath WRITE setScanLeviPath NOTIFY settingsChanged)
     Q_PROPERTY(bool startupNoticeRequired READ startupNoticeRequired NOTIFY startupNoticeRequiredChanged)
     Q_PROPERTY(QString externalStorageDirectory READ externalStorageDirectory CONSTANT)
+    Q_PROPERTY(QStringList customWorldPaths READ customWorldPaths NOTIFY worldSourcesChanged)
+    Q_PROPERTY(bool customWorldPathSaving READ customWorldPathSaving NOTIFY customWorldPathSavingChanged)
 
    public:
     explicit SettingsViewModel(QObject* parent);
@@ -137,6 +139,8 @@ class SettingsViewModel final : public QObject {
     bool scanLeviPath() const { return values_.scanLeviPath; }
     bool startupNoticeRequired() const { return startup_notice_required_; }
     QString externalStorageDirectory() const;
+    QStringList customWorldPaths() const { return values_.customWorldPaths; }
+    bool customWorldPathSaving() const { return custom_world_path_saving_; }
 
     Q_INVOKABLE bool save();
     Q_INVOKABLE void acknowledgeStartupNotice();
@@ -205,10 +209,14 @@ class SettingsViewModel final : public QObject {
     /// Custom world folders apply immediately and emit worldSourcesChanged.
     /// Accepts a file URL or an absolute path; returns an error, or empty on success.
     Q_INVOKABLE QString addCustomWorldPath(const QString& path);
+    /// Validates the folder on a worker and reports the result through customWorldPathSaved.
+    Q_INVOKABLE void setCustomWorldPath(const QString& existingPath, const QString& path);
     Q_INVOKABLE QString removeCustomWorldPath(const QString& path);
 
    signals:
     void worldSourcesChanged();
+    void customWorldPathSavingChanged();
+    void customWorldPathSaved(const QString& error);
     void colorThemeChanged();
     void languageChanged();
     void fontSizeChanged();
@@ -220,9 +228,12 @@ class SettingsViewModel final : public QObject {
 
    private:
     void emitAllChanged();
+    void finishCustomWorldPathSave(const QString& error);
+    [[nodiscard]] QString saveCustomWorldPath(const QString& existingPath, const QString& normalized, bool reportDuplicate);
     [[nodiscard]] QString applyCustomWorldPaths(QStringList paths);
     setting::Settings values_;
     bool startup_notice_required_{true};
+    bool custom_world_path_saving_{false};
 };
 
 #endif

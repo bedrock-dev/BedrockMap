@@ -7,6 +7,7 @@
 #include <QFontInfo>
 #include <QGuiApplication>
 #include <QSettings>
+#include <QtConcurrent>
 #include <algorithm>
 #include <cmath>
 
@@ -14,11 +15,33 @@
 #include "base/config.h"
 #include "base/platform.h"
 #include "io/documentio.h"
+#include "loader/worldsource.h"
 
 namespace {
     constexpr qint64 kMaximumBackgroundImageBytes = 64LL * 1024 * 1024;
 
     QUrl backgroundImageLocation() { return QUrl::fromLocalFile(app_paths::configDirectory() + QStringLiteral("/background.img")); }
+
+    struct CustomWorldPathValidation {
+        QString path;
+        QString error;
+    };
+
+    CustomWorldPathValidation validateCustomWorldPath(const QString& path, bool scanLeviPath) {
+        const QString local = io::resolveLocalPath(path.trimmed());
+        if (local.isEmpty() || local.contains(u'\n') || local.contains(u'\r') || !QDir::isAbsolutePath(local))
+            return {{}, SettingsViewModel::tr("Enter an absolute folder path.")};
+
+        const QString normalized = io::DocumentIo::canonicalLocalPath(local);
+        const auto built_in = makeWorldSources({}, scanLeviPath);
+        if (std::ranges::any_of(built_in, [&normalized](const WorldSource& source) { return source.path == normalized; }))
+            return {{}, SettingsViewModel::tr("This folder is already a built-in scan source.")};
+
+        const auto status = io::DocumentIo::stat(QUrl::fromLocalFile(normalized));
+        if (status.ok() && status.info.exists && !status.info.isDirectory && !status.info.isLink)
+            return {{}, SettingsViewModel::tr("This path points to a file. Choose a folder.")};
+        return {normalized, {}};
+    }
 }  // namespace
 
 SettingsViewModel::SettingsViewModel(QObject* parent) : QObject(parent), values_(setting::current()) {
@@ -55,7 +78,9 @@ void SettingsViewModel::acknowledgeStartupNotice() {
 }
 
 void SettingsViewModel::reset() {
-    values_ = setting::Settings{};
+    setting::Settings defaults;
+    defaults.customWorldPaths = std::move(values_.customWorldPaths);
+    values_ = std::move(defaults);
     emitAllChanged();
 }
 
@@ -268,12 +293,43 @@ void SettingsViewModel::setScanLeviPath(bool v) {
 }
 
 QString SettingsViewModel::addCustomWorldPath(const QString& path) {
-    const QString local = io::resolveLocalPath(path.trimmed());
-    if (local.isEmpty() || !QDir::isAbsolutePath(local)) return tr("Enter an absolute folder path.");
-    const QString normalized = io::DocumentIo::canonicalLocalPath(local);
-    if (values_.customWorldPaths.contains(normalized)) return {};
+    const auto validation = validateCustomWorldPath(path, setting::current().scanLeviPath);
+    if (!validation.error.isEmpty()) return validation.error;
+    return saveCustomWorldPath({}, validation.path, false);
+}
+
+void SettingsViewModel::setCustomWorldPath(const QString& existingPath, const QString& path) {
+    if (custom_world_path_saving_) return;
+    custom_world_path_saving_ = true;
+    emit customWorldPathSavingChanged();
+    QtConcurrent::run([path, scan_levi = setting::current().scanLeviPath] { return validateCustomWorldPath(path, scan_levi); })
+        .then(this,
+              [this, existingPath](const CustomWorldPathValidation& validation) {
+                  finishCustomWorldPathSave(validation.error.isEmpty() ? saveCustomWorldPath(existingPath, validation.path, true)
+                                                                       : validation.error);
+              })
+        .onFailed(this, [this] { finishCustomWorldPathSave(tr("Could not validate the folder path.")); });
+}
+
+void SettingsViewModel::finishCustomWorldPathSave(const QString& error) {
+    custom_world_path_saving_ = false;
+    emit customWorldPathSavingChanged();
+    emit customWorldPathSaved(error);
+}
+
+QString SettingsViewModel::saveCustomWorldPath(const QString& existingPath, const QString& normalized, bool reportDuplicate) {
     QStringList paths = values_.customWorldPaths;
-    paths.append(normalized);
+    const qsizetype index = existingPath.isEmpty() ? -1 : paths.indexOf(existingPath);
+    if (!existingPath.isEmpty() && index < 0) return tr("This folder is no longer in the list.");
+    if (index >= 0 && paths.at(index) == normalized) return {};
+    for (qsizetype i = 0; i < paths.size(); ++i) {
+        if (i != index && io::DocumentIo::canonicalLocalPath(paths.at(i)) == normalized)
+            return reportDuplicate ? tr("This folder is already in the list.") : QString{};
+    }
+    if (index < 0)
+        paths.append(normalized);
+    else
+        paths[index] = normalized;
     return applyCustomWorldPaths(std::move(paths));
 }
 

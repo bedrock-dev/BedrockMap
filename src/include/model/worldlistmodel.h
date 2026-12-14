@@ -48,7 +48,7 @@ class WorldListModel final : public WorldMetadataListModel {
     Q_PROPERTY(QAbstractItemModel* recentWorlds READ recentWorlds CONSTANT)
     Q_PROPERTY(QAbstractItemModel* allWorlds READ allWorlds CONSTANT)
     Q_PROPERTY(QStringList sourceOptions READ sourceOptions NOTIFY sourceOptionsChanged)
-    /// Scanned world sources: path, label and whether the user can remove it.
+    /// Scanned world sources and any errors opening their directories.
     Q_PROPERTY(QVariantList sources READ sources NOTIFY sourcesChanged)
     Q_PROPERTY(int recentWorldCount READ recentWorldCount NOTIFY recentWorldCountChanged)
     Q_PROPERTY(QString sourceFilter READ sourceFilter WRITE setSourceFilter NOTIFY sourceFilterChanged)

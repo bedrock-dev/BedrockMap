@@ -41,6 +41,13 @@ Item {
                 onClicked: pageGroup.push("permissions")
             }
             AppListRow {
+                cardStyle: true
+                label: qsTr("World scan folders")
+                detail: qsTr("Manage the folders scanned for worlds")
+                iconName: "locate"
+                onClicked: pageGroup.push("world-folders")
+            }
+            AppListRow {
                 visible: !Theme.touch
                 cardStyle: true
                 label: qsTr("Keyboard shortcuts")
@@ -102,6 +109,10 @@ Item {
         PermissionsPage {}
     }
     Component {
+        id: worldFoldersComponent
+        WorldFoldersPage {}
+    }
+    Component {
         id: shortcutsComponent
         ShortcutsPage {}
     }
@@ -121,6 +132,11 @@ Item {
                 route: "permissions",
                 title: qsTr("Permissions"),
                 component: permissionsComponent
+            },
+            {
+                route: "world-folders",
+                title: qsTr("World scan folders"),
+                component: worldFoldersComponent
             },
             {
                 route: "shortcuts",

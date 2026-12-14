@@ -2386,10 +2386,6 @@
         <translation>渲染</translation>
     </message>
     <message>
-        <source>Add world folder</source>
-        <translation>添加世界目录</translation>
-    </message>
-    <message>
         <source>Background image</source>
         <translation>背景图片</translation>
     </message>
@@ -2440,14 +2436,6 @@
     <message>
         <source>Image path</source>
         <translation>图片路径</translation>
-    </message>
-    <message>
-        <source>Absolute path to a folder containing worlds</source>
-        <translation>包含世界的文件夹的绝对路径</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation>添加</translation>
     </message>
     <message>
         <source>Filter empty map items</source>
@@ -2702,18 +2690,6 @@
         <translation>后台线程</translation>
     </message>
     <message>
-        <source>World sources</source>
-        <translation>世界来源</translation>
-    </message>
-    <message>
-        <source>Add folder</source>
-        <translation>添加目录</translation>
-    </message>
-    <message>
-        <source>Remove world folder</source>
-        <translation>移除世界目录</translation>
-    </message>
-    <message>
         <source>World data</source>
         <translation>世界数据</translation>
     </message>
@@ -2839,6 +2815,26 @@
     <message>
         <source>Enter an absolute folder path.</source>
         <translation>请输入文件夹的绝对路径。</translation>
+    </message>
+    <message>
+        <source>This folder is already a built-in scan source.</source>
+        <translation>此目录已是内置扫描来源。</translation>
+    </message>
+    <message>
+        <source>This path points to a file. Choose a folder.</source>
+        <translation>此路径指向文件，请选择文件夹。</translation>
+    </message>
+    <message>
+        <source>Could not validate the folder path.</source>
+        <translation>无法检查目录路径。</translation>
+    </message>
+    <message>
+        <source>This folder is no longer in the list.</source>
+        <translation>此目录已从列表中移除。</translation>
+    </message>
+    <message>
+        <source>This folder is already in the list.</source>
+        <translation>此目录已在列表中。</translation>
     </message>
 </context>
 <context>
@@ -3117,6 +3113,10 @@
         <translation>管理存储访问权限和特权服务</translation>
     </message>
     <message>
+        <source>Manage the folders scanned for worlds</source>
+        <translation>管理用于扫描世界的目录</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>键盘快捷键</translation>
     </message>
@@ -3139,6 +3139,10 @@
     <message>
         <source>Tools</source>
         <translation>工具</translation>
+    </message>
+    <message>
+        <source>World scan folders</source>
+        <translation>世界扫描目录</translation>
     </message>
     <message>
         <source>View shortcuts for the application, map and 3D view</source>
@@ -3645,6 +3649,73 @@ Current version: %2</source>
     <message>
         <source>Delete world</source>
         <translation>删除世界</translation>
+    </message>
+</context>
+<context>
+    <name>WorldFoldersPage</name>
+    <message>
+        <source>Hide built-in folders</source>
+        <translation>收起内置来源</translation>
+    </message>
+    <message>
+        <source>Show built-in folders</source>
+        <translation>展开内置来源</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+    <message>
+        <source>Could not scan this folder. %1</source>
+        <translation>无法扫描此目录。%1</translation>
+    </message>
+    <message>
+        <source>Add folder</source>
+        <translation>添加文件夹</translation>
+    </message>
+    <message>
+        <source>Choose world folder</source>
+        <translation>选择世界目录</translation>
+    </message>
+    <message>
+        <source>Edit folder path</source>
+        <translation>编辑目录路径</translation>
+    </message>
+    <message>
+        <source>Absolute path to a folder containing worlds</source>
+        <translation>包含世界的文件夹的绝对路径</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>正在检查…</translation>
+    </message>
+    <message>
+        <source>Path copied.</source>
+        <translation>已复制路径。</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>自定义</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>浏览…</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation>确认</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>编辑</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>移除</translation>
     </message>
 </context>
 <context>

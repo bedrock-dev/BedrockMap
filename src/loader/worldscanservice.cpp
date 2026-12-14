@@ -31,9 +31,9 @@ namespace {
 #endif
 
         QHash<QString, std::size_t> seen;
-        for (const auto& source : result.sources) {
+        for (auto& source : result.sources) {
             std::vector<WorldMetadata> accepted;
-            for (auto& info : scanWorldSource(source)) {
+            for (auto& info : scanWorldSource(source, &source.scanError)) {
                 const auto path = io::DocumentIo::canonicalLocalPath(QString::fromStdString(info.path));
                 if (path.isEmpty() || seen.contains(path)) continue;
                 seen.insert(path, result.worlds.size());

@@ -4,9 +4,9 @@
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSet>
 #include <QStandardPaths>
 #include <algorithm>
 #include <utility>
@@ -149,11 +149,18 @@ std::vector<WorldSource> makeWorldSources(const QStringList& customPaths, bool s
 
     // Keep one entry per directory; built-in kinds come first and win.
     std::vector<WorldSource> sources;
-    QSet<QString> seen;
+    QHash<QString, std::size_t> source_indices;
     for (auto& source : candidates) {
+        const QString custom_path = source.kind == WorldSourceKind::Other ? source.path : QString{};
         source.path = io::DocumentIo::canonicalLocalPath(source.path);
-        if (source.path.isEmpty() || seen.contains(source.path)) continue;
-        seen.insert(source.path);
+        if (source.path.isEmpty()) continue;
+        const auto existing = source_indices.constFind(source.path);
+        if (existing != source_indices.cend()) {
+            if (!custom_path.isEmpty()) sources[existing.value()].customPaths.append(custom_path);
+            continue;
+        }
+        if (!custom_path.isEmpty()) source.customPaths.append(custom_path);
+        source_indices.insert(source.path, sources.size());
         sources.push_back(std::move(source));
     }
     return sources;
@@ -165,11 +172,13 @@ WorldMetadata readWorldMetadata(const QString& path) {
     return readMetadata(normalized);
 }
 
-std::vector<WorldMetadata> scanWorldSource(const WorldSource& source) {
+std::vector<WorldMetadata> scanWorldSource(const WorldSource& source, QString* error) {
+    if (error) error->clear();
     std::vector<WorldMetadata> result;
     if (source.path.isEmpty()) return result;
     const auto children = io::DocumentIo::list(fileUrl(source.path));
     if (!children.ok()) {
+        if (error) *error = children.error;
         qInfo().noquote() << "[WorldScan] Source unavailable: path=" << source.path << "error=" << children.error;
         return result;
     }

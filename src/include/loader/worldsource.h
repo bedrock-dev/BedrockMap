@@ -40,6 +40,9 @@ struct WorldMetadata {
 struct WorldSource {
     QString path;
     WorldSourceKind kind{WorldSourceKind::Other};
+    /// Configured spellings mapped to this canonical directory.
+    QStringList customPaths{};
+    QString scanError{};
 };
 
 /// Builds the ordered, de-duplicated source list for the current platform.
@@ -47,7 +50,7 @@ struct WorldSource {
 /// Discovering launcher directories touches the filesystem; call on a worker.
 [[nodiscard]] std::vector<WorldSource> makeWorldSources(const QStringList& customPaths, bool scanLeviPath = true);
 /// Reads valid worlds from the source directory's direct child folders.
-[[nodiscard]] std::vector<WorldMetadata> scanWorldSource(const WorldSource& source);
+[[nodiscard]] std::vector<WorldMetadata> scanWorldSource(const WorldSource& source, QString* error = nullptr);
 /// Validates the world files and reads metadata; isValid is false on failure.
 [[nodiscard]] WorldMetadata readWorldMetadata(const QString& path);
 /// Stable translation source text; QML translates it when displaying a label.
