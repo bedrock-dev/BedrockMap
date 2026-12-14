@@ -5,12 +5,26 @@
 #include <QImageReader>
 #include <QImageWriter>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <limits>
 #include <utility>
 
 #include "controller/nbtdocumentcontroller.h"
 #include "io/documentio.h"
 #include "nbt.h"
+
+namespace {
+    constexpr int kBytesPerPixel = 4;
+
+    int mapImageSide(std::size_t colorBytes) {
+        if (colorBytes % kBytesPerPixel != 0) return 0;
+        const auto pixels = colorBytes / kBytesPerPixel;
+        const auto side = static_cast<std::size_t>(std::sqrt(pixels));
+        if (side * side != pixels || side > std::numeric_limits<int>::max() / kBytesPerPixel) return 0;
+        return static_cast<int>(side);
+    }
+}  // namespace
 
 MapItemController::MapItemController(NbtDocumentController* document, QObject* parent) : QObject(parent), document_(document) {}
 
@@ -20,11 +34,11 @@ void MapItemController::reload() {
     const auto* root = document_ ? document_->treeModel()->root() : nullptr;
     const auto* tag = root ? root->get("colors") : nullptr;
     const auto* colors = tag ? tag->as<const bl::nbt::byte_array_tag*>() : nullptr;
-    const int side = colors && colors->value.size() == 256 * 256 * 4 ? 256 : 128;
-    const int bytes_per_line = side * 4;
-    if (colors && colors->value.size() == static_cast<size_t>(side * bytes_per_line)) {
+    const int side = colors ? mapImageSide(colors->value.size()) : 0;
+    if (side > 0) {
         // Bedrock map pixels are stored row by row as RGBA bytes, including alpha.
-        image_ = QImage(reinterpret_cast<const uchar*>(colors->value.data()), side, side, bytes_per_line, QImage::Format_RGBA8888).copy();
+        image_ =
+            QImage(reinterpret_cast<const uchar*>(colors->value.data()), side, side, side * kBytesPerPixel, QImage::Format_RGBA8888).copy();
         QByteArray png;
         QBuffer buffer(&png);
         if (buffer.open(QIODevice::WriteOnly) && image_.save(&buffer, "PNG")) {
@@ -74,8 +88,14 @@ bool MapItemController::replaceImage(const QUrl& url) {
     const auto* root = editableRoot();
     if (!root) return false;
     const auto* tag = root->get("colors");
-    if (!tag || !tag->as<const bl::nbt::byte_array_tag*>()) {
+    const auto* current_colors = tag ? tag->as<const bl::nbt::byte_array_tag*>() : nullptr;
+    if (!current_colors) {
         setError(tr("The selected map has no colors byte array."));
+        return false;
+    }
+    const int target_side = mapImageSide(current_colors->value.size());
+    if (target_side == 0) {
+        setError(tr("The selected map has an invalid image size."));
         return false;
     }
     auto input = io::DocumentIo::openRead(url);
@@ -91,7 +111,6 @@ bool MapItemController::replaceImage(const QUrl& url) {
         return false;
     }
     const int crop_side = std::min(source.width(), source.height());
-    constexpr int target_side = 256;
     const QImage image = source.copy((source.width() - crop_side) / 2, (source.height() - crop_side) / 2, crop_side, crop_side)
                              .scaled(target_side, target_side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                              .convertToFormat(QImage::Format_RGBA8888);
@@ -100,8 +119,8 @@ bool MapItemController::replaceImage(const QUrl& url) {
         return false;
     }
     auto colors = std::make_unique<bl::nbt::byte_array_tag>("colors");
-    constexpr int stride = target_side * 4;
-    colors->value.resize(target_side * stride);
+    const int stride = target_side * kBytesPerPixel;
+    colors->value.resize(current_colors->value.size());
     for (int y = 0; y < target_side; ++y) {
         std::memcpy(colors->value.data() + y * stride, image.constScanLine(y), stride);
     }

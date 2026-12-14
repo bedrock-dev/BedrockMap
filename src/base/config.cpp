@@ -237,6 +237,7 @@ setting::Settings setting::read() {
 
     s.beginGroup("Misc");
     loaded.loadGlobalData = s.value("load_global_data", loaded.loadGlobalData).toBool();
+    loaded.filterEmptyMapItems = s.value("filter_empty_map_items", loaded.filterEmptyMapItems).toBool();
     loaded.preloadAllChunkCoords = s.value("preload_all_chunk_coords", loaded.preloadAllChunkCoords).toBool();
     loaded.chunkOverviewEnabled = s.value("chunk_overview_enabled", loaded.chunkOverviewEnabled).toBool();
     loaded.maxGlobalDataLoadCount = s.value("max_global_data_load_count", loaded.maxGlobalDataLoadCount).toInt();
@@ -340,6 +341,7 @@ QString setting::save(const Settings& values) {
 
     s.beginGroup("Misc");
     s.setValue("load_global_data", values.loadGlobalData);
+    s.setValue("filter_empty_map_items", values.filterEmptyMapItems);
     s.setValue("preload_all_chunk_coords", values.preloadAllChunkCoords);
     s.setValue("chunk_overview_enabled", values.chunkOverviewEnabled);
     s.setValue("max_global_data_load_count", values.maxGlobalDataLoadCount);

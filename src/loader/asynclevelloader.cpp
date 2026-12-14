@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QThread>
 #include <QtConcurrent>
+#include <algorithm>
 #include <optional>
 #include <set>
 #include <string>
@@ -273,8 +274,18 @@ void AsyncLevelLoader::loadGlobalData(GlobalNBTLoadResult& result, std::atomic_b
 
     LOG_F(INFO, "Loading Global Data(Map)");
     storage_.level().foreach_key_with_prefix(
-        "map_", [&result, &stop](const auto& key, const auto& value) { result.mapData.append_nbt(key, value); }, stop,
+        "map_", [&result](const auto& key, const auto& value) { result.mapData.append_nbt(key, value); }, stop,
         setting::current().maxGlobalDataLoadCount);
+    if (setting::current().filterEmptyMapItems) {
+        std::erase_if(result.mapData.data(), [](const auto& record) {
+            const auto* tag = record.second->get("colors");
+            const auto* colors = tag ? tag->template as<const bl::nbt::byte_array_tag*>() : nullptr;
+            if (!colors || !std::ranges::all_of(colors->value, [](int8_t byte) { return byte == 0; })) return false;
+            // The collection owns the parsed tags. Only remove the in-memory record.
+            delete record.second;
+            return true;
+        });
+    }
 
     LOG_F(INFO, "Loading Global Data(Structures)");
     storage_.level().foreach_key_with_prefix(

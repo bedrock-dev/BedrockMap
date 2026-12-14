@@ -134,6 +134,7 @@ namespace setting {
 
         // Misc
         bool loadGlobalData{true};
+        bool filterEmptyMapItems{true};
         bool preloadAllChunkCoords{true};
         bool chunkOverviewEnabled{true};    // Requires coordinate preload; sampled when opening a world.
         int leveldbXorMode{2};              // 0 = disabled, 1 = enabled, 2 = auto-detect.

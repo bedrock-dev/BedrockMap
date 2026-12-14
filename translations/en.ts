@@ -1509,6 +1509,10 @@
         <translation>The selected map has no colors byte array.</translation>
     </message>
     <message>
+        <source>The selected map has an invalid image size.</source>
+        <translation>The selected map has an invalid image size.</translation>
+    </message>
+    <message>
         <source>Could not load map image: %1</source>
         <translation>Could not load map image: %1</translation>
     </message>
@@ -2440,6 +2444,10 @@
     <message>
         <source>Add</source>
         <translation type="unfinished">Add</translation>
+    </message>
+    <message>
+        <source>Filter empty map items</source>
+        <translation>Filter empty map items</translation>
     </message>
     <message>
         <source>Secret key</source>

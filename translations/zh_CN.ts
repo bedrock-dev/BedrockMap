@@ -1509,6 +1509,10 @@
         <translation>所选地图没有 colors 字节数组。</translation>
     </message>
     <message>
+        <source>The selected map has an invalid image size.</source>
+        <translation>所选地图的图片尺寸无效。</translation>
+    </message>
+    <message>
         <source>Could not load map image: %1</source>
         <translation>无法加载地图图像：%1</translation>
     </message>
@@ -2440,6 +2444,10 @@
     <message>
         <source>Add</source>
         <translation>添加</translation>
+    </message>
+    <message>
+        <source>Filter empty map items</source>
+        <translation>过滤空地图物品</translation>
     </message>
     <message>
         <source>Secret key</source>

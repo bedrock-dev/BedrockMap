@@ -563,6 +563,11 @@ Item {
                             label: qsTr("Load global data")
                             setting: "loadGlobalData"
                         }
+                        SettingSwitchRow {
+                            label: qsTr("Filter empty map items")
+                            setting: "filterEmptyMapItems"
+                            enabled: App.settings.loadGlobalData
+                        }
                         SettingSpinRow {
                             label: qsTr("Maximum global data entries")
                             setting: "maxGlobalDataLoadCount"

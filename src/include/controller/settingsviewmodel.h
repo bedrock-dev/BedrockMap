@@ -63,6 +63,7 @@ class SettingsViewModel final : public QObject {
     Q_PROPERTY(int regionCacheSize READ regionCacheSize WRITE setRegionCacheSize NOTIFY settingsChanged)
     Q_PROPERTY(int emptyRegionCacheSize READ emptyRegionCacheSize WRITE setEmptyRegionCacheSize NOTIFY settingsChanged)
     Q_PROPERTY(bool loadGlobalData READ loadGlobalData WRITE setLoadGlobalData NOTIFY settingsChanged)
+    Q_PROPERTY(bool filterEmptyMapItems READ filterEmptyMapItems WRITE setFilterEmptyMapItems NOTIFY settingsChanged)
     Q_PROPERTY(int maxGlobalDataLoadCount READ maxGlobalDataLoadCount WRITE setMaxGlobalDataLoadCount NOTIFY settingsChanged)
     Q_PROPERTY(bool transparentWater READ transparentWater WRITE setTransparentWater NOTIFY settingsChanged)
     Q_PROPERTY(bool gpuGrassHeightEnabled READ gpuGrassHeightEnabled WRITE setGpuGrassHeightEnabled NOTIFY settingsChanged)
@@ -125,6 +126,7 @@ class SettingsViewModel final : public QObject {
     int regionCacheSize() const { return values_.regionCacheSize; }
     int emptyRegionCacheSize() const { return values_.emptyRegionCacheSize; }
     bool loadGlobalData() const { return values_.loadGlobalData; }
+    bool filterEmptyMapItems() const { return values_.filterEmptyMapItems; }
     int maxGlobalDataLoadCount() const { return values_.maxGlobalDataLoadCount; }
     bool transparentWater() const { return values_.transparentWater; }
     bool gpuGrassHeightEnabled() const { return values_.gpuGrassHeightEnabled; }
@@ -190,6 +192,7 @@ class SettingsViewModel final : public QObject {
     void setRegionCacheSize(int value);
     void setEmptyRegionCacheSize(int value);
     void setLoadGlobalData(bool value);
+    void setFilterEmptyMapItems(bool value);
     void setMaxGlobalDataLoadCount(int value);
     void setTransparentWater(bool value);
     void setGpuGrassHeightEnabled(bool value);
