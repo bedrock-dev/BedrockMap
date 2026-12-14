@@ -275,7 +275,8 @@ namespace {
 }  // namespace
 
 bool ChunkCoordsIndex::load(bl::bedrock_level& level, const std::atomic_bool& stop, ProgressCallback progress, ChunkCoordsLoadStats* stats,
-                            const ChunkCoordsLoadOptions& options) {
+                            const ChunkCoordsLoadOptions& options, QString* error) {
+    if (error) error->clear();
     if (stats) *stats = ChunkCoordsLoadStats{};
     const auto load_start = std::chrono::steady_clock::now();
     const auto elapsed_ms = [](const std::chrono::steady_clock::time_point& start) {
@@ -360,7 +361,9 @@ bool ChunkCoordsIndex::load(bl::bedrock_level& level, const std::atomic_bool& st
         stats->scan_ms = elapsed_ms(scan_start);
     }
     if (!status.ok()) {
-        LOG_F(WARNING, "Failed while preloading chunk coordinates: %s", status.ToString().c_str());
+        const auto message = status.ToString();
+        if (error) *error = QString::fromStdString(message);
+        LOG_F(WARNING, "Failed while preloading chunk coordinates: %s", message.c_str());
         return false;
     }
     if (stop.load(std::memory_order_acquire)) return false;

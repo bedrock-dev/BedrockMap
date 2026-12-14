@@ -169,6 +169,10 @@
         <translation>世界已删除。</translation>
     </message>
     <message>
+        <source>Could not build the chunk coordinate index. Opening the world without it.</source>
+        <translation>无法构建区块坐标索引，将跳过索引并打开世界。</translation>
+    </message>
+    <message>
         <source>The world file operation worker failed.</source>
         <translation>世界文件操作后台任务失败。</translation>
     </message>

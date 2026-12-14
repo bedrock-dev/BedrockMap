@@ -107,6 +107,9 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
         if (auto* nbt = qobject_cast<NbtSession*>(session)) {
             connect(nbt->document(), &NbtDocumentController::saved, this, [this] { notifications_.info(tr("Save successful")); });
         } else if (auto* world = qobject_cast<WorldSession*>(session)) {
+            connect(world, &WorldSession::indexFailed, this, [this, world](const QString& error) {
+                notifications_.error(tr("Could not build the chunk coordinate index. Opening the world without it."), world->path(), error);
+            });
             connect(world, &WorldSession::saved, this, [this] { notifications_.info(tr("Save successful")); });
             connect(world, &WorldSession::saveFailed, this, [this, world](const QString& message) {
                 notifications_.error(message.isEmpty() ? tr("Save failed") : message, world->path());

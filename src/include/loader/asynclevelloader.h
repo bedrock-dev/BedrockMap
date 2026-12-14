@@ -61,6 +61,7 @@ class AsyncLevelLoader : public QObject {
     /// The initial coordinate scan completed; the map can enter the
     /// interactive update phase.
     void chunkCoordsPreloadFinished();
+    void chunkCoordsPreloadFailed(const QString& error);
 
    public:
     // AsyncLevelLoader and its region scheduler/cache are UI-thread owned.
@@ -109,7 +110,7 @@ class AsyncLevelLoader : public QObject {
     /// This setting must be applied before open().
     void setPreloadAllChunkCoords(bool enabled) { preload_all_chunk_coords_ = enabled; }
 
-    bool preloadAllChunkCoords() const { return preload_all_chunk_coords_; }
+    bool preloadAllChunkCoords() const { return preload_all_chunk_coords_ && !chunk_coords_service_.failed(); }
     void setChunkOverviewEnabled(bool enabled) { chunk_overview_enabled_ = enabled; }
     bool chunkOverviewEnabled() const { return preload_all_chunk_coords_ && chunk_coords_service_.overviewEnabled(); }
 

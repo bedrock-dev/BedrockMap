@@ -40,6 +40,8 @@ AsyncLevelLoader::AsyncLevelLoader(ResourceManager* resources)
             Qt::QueuedConnection);
     connect(&chunk_coords_service_, &ChunkCoordsService::preloadFinished, this, &AsyncLevelLoader::chunkCoordsPreloadFinished,
             Qt::QueuedConnection);
+    connect(&chunk_coords_service_, &ChunkCoordsService::preloadFailed, this, &AsyncLevelLoader::chunkCoordsPreloadFailed,
+            Qt::QueuedConnection);
     connect(
         &region_scheduler_, &RegionRenderScheduler::regionFinished, this,
         [this](RegionRenderResult result) {
@@ -96,7 +98,7 @@ bool AsyncLevelLoader::open(const std::string& path, const std::string& xor_key,
         local_player_position_ = readLocalPlayerPosition(storage_.level());
         if (this->preload_all_chunk_coords_) {
             LOG_F(INFO, "Start loading all chunk cooords");
-            chunk_coords_service_.start(storage_.level(), {}, chunk_overview_enabled_);
+            chunk_coords_service_.start(storage_.level(), chunk_overview_enabled_);
         }
     }
     return this->loaded_;

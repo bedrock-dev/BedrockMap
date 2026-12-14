@@ -99,8 +99,14 @@ void WorldSession::open() {
     connect(opening_loader_.get(), &AsyncLevelLoader::chunkCoordsPreloadProgress, this,
             [this](qulonglong scannedKeys, qulonglong chunks) { setIndexProgress(scannedKeys, chunks); });
     connect(opening_loader_.get(), &AsyncLevelLoader::chunkCoordsPreloadFinished, this, [this] {
-        setIndexProgress(scanned_keys_, indexed_chunks_);
         setProgress(100);
+        setIndexLoading(false);
+    });
+    connect(opening_loader_.get(), &AsyncLevelLoader::chunkCoordsPreloadFailed, this, [this](const QString& error) {
+        if (closing_) return;
+        setIndexProgress(0, 0);
+        setProgress(100);
+        emit indexFailed(error);
         setIndexLoading(false);
     });
     auto* loader = opening_loader_.get();
@@ -167,9 +173,6 @@ void WorldSession::onOpenFinished() {
     if (setting::current().loadGlobalData) {
         auto* level_root = loader_->level().dat().root();
         global_data_.start(loader_.get(), level_root);
-    }
-    if (!loader_->preloadAllChunkCoords()) {
-        setIndexLoading(false);
     }
     setProgress(100);
     setState(State::Succeeded);

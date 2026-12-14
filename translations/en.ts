@@ -169,6 +169,10 @@
         <translation>World deleted.</translation>
     </message>
     <message>
+        <source>Could not build the chunk coordinate index. Opening the world without it.</source>
+        <translation>Could not build the chunk coordinate index. Opening the world without it.</translation>
+    </message>
+    <message>
         <source>The world file operation worker failed.</source>
         <translation>The world file operation worker failed.</translation>
     </message>

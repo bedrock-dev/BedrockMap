@@ -91,6 +91,7 @@ class WorldSession final : public WorkspaceSession {
     void readyChanged();
     void canSaveChanged();
     void indexProgressChanged();
+    void indexFailed(const QString& error);
     void workspaceSectionChanged();
     void workspaceRouteChanged();
     void opened();

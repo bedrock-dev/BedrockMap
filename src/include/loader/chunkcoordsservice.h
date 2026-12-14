@@ -2,9 +2,9 @@
 #define BEDROCKMAP_CHUNKCOORDSSERVICE_H
 
 #include <QObject>
+#include <QString>
 #include <QThreadPool>
 #include <atomic>
-#include <functional>
 #include <optional>
 #include <span>
 #include <utility>
@@ -23,10 +23,11 @@ class ChunkCoordsService : public QObject {
     ChunkCoordsService();
     ~ChunkCoordsService();
 
-    void start(bl::bedrock_level& level, std::function<void()> ready, bool overview = false);
+    void start(bl::bedrock_level& level, bool overview = false);
     void close();
 
     bool ready() const { return ready_.load(std::memory_order_acquire); }
+    bool failed() const { return failed_.load(std::memory_order_acquire); }
 
     /// Mirror a batch of chunk writes into the index before reporting completion.
     void updateChunks(std::span<const std::pair<bl::chunk_pos, bool>> updates);
@@ -43,11 +44,13 @@ class ChunkCoordsService : public QObject {
     void preloadProgress(qulonglong scannedKeys, qulonglong chunks);
     /// Emitted after the scan switches to the interactive update phase.
     void preloadFinished();
+    void preloadFailed(const QString& error);
 
    private:
     QThreadPool preload_pool_;
     std::atomic_bool stop_{false};
     std::atomic_bool ready_{false};
+    std::atomic_bool failed_{false};
     std::atomic_bool overview_enabled_{false};
     ChunkCoordsIndex index_;
 };
