@@ -31,7 +31,6 @@ WorldSession::WorldSession(QString path, QString title, AppContext& context, QOb
     connect(this, &WorkspaceSession::savingChanged, this, &WorldSession::refreshCapabilities);
     connect(this, &WorldSession::readyChanged, this, &WorldSession::refreshCapabilities);
     connect(&map_controller_, &MapController::operationChanged, this, &WorldSession::canSaveChanged);
-    connect(&chunk_editor_, &ChunkEditorController::dirtyChanged, this, &WorldSession::canSaveChanged);
     connect(this, &WorldSession::canSaveChanged, this, &WorkspaceSession::titleBarActionsChanged);
     connect(this, &WorldSession::workspaceSectionChanged, this, &WorkspaceSession::titleBarActionsChanged);
     connect(&map_controller_, &MapController::mapDataChanged, this, [this](const QRegion& region, int dimension) {
@@ -204,7 +203,6 @@ QString WorldSession::saveBlockReason() const {
     if (map_controller_.operationRunning()) return tr("Wait for the current map operation to finish before saving.");
     if (voxel_view_.busy() || voxel_view_.importPreviewActive())
         return tr("Wait for the current 3D view operation to finish before saving.");
-    if (chunk_editor_.dirty()) return tr("Save chunk editor changes before saving the world.");
     return {};
 }
 
@@ -219,6 +217,11 @@ WorkspaceSession::SaveResult WorldSession::requestSave(const QUrl& destination) 
     if (!global_error.isEmpty()) {
         emit saveFailed(global_error);
         refreshDirty();
+        return SaveResult::Failed;
+    }
+    if (chunk_editor_.dirty() && !chunk_editor_.saveToCache()) {
+        pending_global_modifies_.clear();
+        emit saveFailed(chunk_editor_.errorMessage());
         return SaveResult::Failed;
     }
     pending_level_dat_ = global_data_.levelDatSnapshot();

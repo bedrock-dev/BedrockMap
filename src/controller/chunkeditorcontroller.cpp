@@ -586,6 +586,10 @@ bool ChunkEditorController::exportStatistic(int index, const QUrl& url) const {
     return io::DocumentIo::writeBytes(url, data).isEmpty();
 }
 
+void ChunkEditorController::discardChanges() {
+    if (has_chunk_ && dirty() && !loading()) openChunk(chunk_x_, chunk_z_, dimension_);
+}
+
 bool ChunkEditorController::saveToCache() {
     if (!dirty()) return true;
     if (!loader_ || !loader_->isOpen() || !has_chunk_) {

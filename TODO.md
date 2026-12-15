@@ -6,7 +6,7 @@
 
 - [x] **统一世界编辑和保存条件**
 
-  在 [WorldSession](src/controller/worldsession.cpp) 集中计算地图能否编辑、世界能否保存及拒绝原因。标题栏、快捷键和实际提交复用同一规则。交错切换保存、地图操作、体素导入预览和区块未提交状态时，任一限制仍有效就不能误解锁。
+  在 [WorldSession](src/controller/worldsession.cpp) 集中计算地图能否编辑、世界能否保存及拒绝原因。标题栏、快捷键和实际提交复用同一规则。保存、地图操作、体素导入预览等限制仍有效时不能误解锁。区块有未应用的修改时允许全局保存，确认后先应用再写入。
 - [x] **让批量编辑结果表达部分成功**
 
   在 [ChunkEditService](src/loader/chunkeditservice.cpp) 合并重复的暂存、索引和概览更新逻辑。让结果携带实际修改范围、成功数和失败数，避免在 [AsyncLevelLoader](src/loader/asynclevelloader.cpp) 丢失信息。对包含缺失区块的选区修改生物群系时，已修改部分可见、可保存，失败部分有明确提示。

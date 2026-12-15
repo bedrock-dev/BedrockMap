@@ -146,6 +146,7 @@ class ChunkEditorController : public VoxelSceneController {
     /// Write the current editor documents into the loader's raw chunk cache.
     /// The world save remains responsible for committing that cache to disk.
     Q_INVOKABLE [[nodiscard]] bool saveToCache();
+    Q_INVOKABLE void discardChanges();
     void setLoader(AsyncLevelLoader* loader);
     QFuture<void> prepareClose();
 

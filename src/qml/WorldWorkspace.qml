@@ -348,11 +348,11 @@ Item {
         }
         openChunkEditorNow(chunkX, chunkZ, dimension)
     }
-    function savePendingChunkOpen() {
+    function applyPendingChunkOpen() {
         if (!pendingChunkOpen || !session || !session.chunkEditor)
             return
         if (!session.chunkEditor.saveToCache()) {
-            AppErrorReporter.report(qsTr("Save failed"), session.chunkEditor)
+            AppErrorReporter.report(qsTr("Failed to apply changes"), session.chunkEditor)
             return
         }
         const target = pendingChunkOpen
@@ -769,7 +769,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
-                text: qsTr("This chunk has unsaved changes. Save them before opening a different chunk?")
+                text: qsTr("Apply changes to this chunk before opening another chunk?")
                 color: Theme.text
                 font.pixelSize: Theme.fontMedium
                 wrapMode: Text.WordWrap
@@ -788,14 +788,14 @@ Item {
                     onClicked: workspace.cancelPendingChunkOpen()
                 }
                 AppButton {
-                    text: qsTr("Discard")
+                    text: qsTr("Discard changes")
                     danger: true
                     onClicked: workspace.discardPendingChunkOpen()
                 }
                 AppButton {
-                    text: qsTr("Save")
+                    text: qsTr("Apply changes")
                     primary: true
-                    onClicked: workspace.savePendingChunkOpen()
+                    onClicked: workspace.applyPendingChunkOpen()
                 }
             }
         }

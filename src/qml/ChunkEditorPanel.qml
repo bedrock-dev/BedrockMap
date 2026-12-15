@@ -107,22 +107,42 @@ Rectangle {
             }
         }
 
-        AppButton {
+        RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.gapMedium
             Layout.rightMargin: Theme.gapMedium
             Layout.bottomMargin: Theme.gapMedium
-            text: qsTr("Save chunk data")
-            primary: true
-            enabled: root.controller && root.controller.hasChunk && root.controller.dirty
-            onClicked: {
-                if (!root.controller.saveToCache()) {
-                    AppErrorReporter.report(qsTr("Save failed"), root.controller)
-                    return
+            spacing: Theme.gapMedium
+            enabled: !!root.controller && root.controller.hasChunk && root.controller.dirty
+
+            AppButton {
+                Layout.fillWidth: true
+                text: qsTr("Discard changes")
+                danger: true
+                onClicked: discardDialog.open()
+            }
+            AppButton {
+                Layout.fillWidth: true
+                text: qsTr("Apply changes")
+                primary: true
+                onClicked: {
+                    if (!root.controller.saveToCache()) {
+                        AppErrorReporter.report(qsTr("Failed to apply changes"), root.controller)
+                        return
+                    }
+                    App.notifications.info(qsTr("Changes applied"))
                 }
-                App.notifications.info(qsTr("Save successful"))
             }
         }
+    }
+
+    ConfirmDialog {
+        id: discardDialog
+        title: qsTr("Discard changes")
+        message: qsTr("Discard unapplied changes to this chunk? Previously applied changes will be kept.")
+        confirmText: qsTr("Discard changes")
+        danger: true
+        onConfirmed: root.controller.discardChanges()
     }
 
     Rectangle {

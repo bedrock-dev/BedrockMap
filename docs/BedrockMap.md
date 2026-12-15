@@ -21,6 +21,12 @@
 1. 选区操作从 [MapController](../src/controller/mapcontroller.cpp) 发起。单区块编辑由 [ChunkEditorController](../src/controller/chunkeditorcontroller.cpp) 的 `saveToCache()` 提交，体素编辑通过 [WorldVolumeSource](../src/controller/worldvolumesource.cpp) 写回。此时改动仍在内存中。
 2. [ChunkEditService](../src/loader/chunkeditservice.cpp) 更新区块缓存、坐标索引和概览，返回成功、失败及受影响区域。[AsyncLevelLoader](../src/loader/asynclevelloader.cpp) 的 `publishEdit()` 统一处理失效和通知。界面通过 `chunksChanged → mapDataChanged` 刷新[受影响的地形](qmlWorldRendering.md)。
 3. [SessionCloseFlow](../src/qml/SessionCloseFlow.qml) 通过 [WorkspaceSession](../src/include/controller/workspacesession.h) 的 `requestSave()` 区分已完成、异步启动、需要另存为和失败。异步保存启动后要等待成功信号，失败时保留会话。
-4. 世界保存先用 `saveBlockReason()` 检查数据库、编辑任务和区块编辑器暂存状态。界面线程收集[全局数据](../src/controller/globaldatacontroller.cpp)变更及 level.dat 快照，后台将区块与全局数据库变更合入一个 WriteBatch。level.dat 单独写入，两者没有跨文件事务保证。
+4. 世界保存先用 `saveBlockReason()` 检查数据库和正在进行的任务。界面线程校验[全局数据](../src/controller/globaldatacontroller.cpp)、应用当前区块修改并收集 level.dat 快照，后台将区块与全局数据库变更合入一个 WriteBatch。level.dat 单独写入，两者没有跨文件事务保证。
+
+## 区块编辑与未保存状态
+
+世界的 dirty 状态汇总区块编辑器、区块缓存和全局数据的修改。编辑器有未应用的修改时，全局保存仍可用。保存与关闭弹窗根据当前区块状态显示「应用并保存」或「保存」，一次确认后调用 `requestSave()`。应用失败时保留编辑内容，写入失败时保留缓存，关闭流程随之停止。
+
+编辑器内的「应用修改」只更新缓存。「放弃修改」经确认后重新读取当前区块，优先使用缓存中的版本。切换区块时可以应用、放弃或取消。关闭世界时选择放弃会丢弃整个会话的未保存修改。
 
 读取已解码区块用 `readChunk()`，缓存与数据库路径都返回 `std::unique_ptr`，空指针表示未读到区块。导出原始数据用 `getRawChunk()`，可读取暂存变更。独立库对应的所有权接口为 `read_chunk()`。旧接口 `get_chunk()` 返回的对象仍由调用方释放。

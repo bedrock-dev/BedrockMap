@@ -543,14 +543,6 @@
         <translation>关闭区块编辑器</translation>
     </message>
     <message>
-        <source>Save failed</source>
-        <translation>保存失败</translation>
-    </message>
-    <message>
-        <source>Save successful</source>
-        <translation>保存成功</translation>
-    </message>
-    <message>
         <source>3D</source>
         <translation>3D</translation>
     </message>
@@ -575,8 +567,24 @@
         <translation>统计数据</translation>
     </message>
     <message>
-        <source>Save chunk data</source>
-        <translation>保存区块数据</translation>
+        <source>Discard changes</source>
+        <translation>放弃修改</translation>
+    </message>
+    <message>
+        <source>Apply changes</source>
+        <translation>应用修改</translation>
+    </message>
+    <message>
+        <source>Failed to apply changes</source>
+        <translation>应用修改失败</translation>
+    </message>
+    <message>
+        <source>Changes applied</source>
+        <translation>修改已应用</translation>
+    </message>
+    <message>
+        <source>Discard unapplied changes to this chunk? Previously applied changes will be kept.</source>
+        <translation>是否放弃当前区块尚未应用的修改？已应用的修改会保留。</translation>
     </message>
     <message>
         <source>Records</source>
@@ -2302,8 +2310,24 @@
         <translation>是否保存当前内存中的更改？</translation>
     </message>
     <message>
+        <source>The current chunk has unapplied changes. Apply them and save the world?</source>
+        <translation>当前区块有尚未应用的修改，是否一并应用并保存世界？</translation>
+    </message>
+    <message>
+        <source>This world has unsaved changes. Save the world?</source>
+        <translation>当前世界存在未保存的修改，是否保存？</translation>
+    </message>
+    <message>
+        <source>Apply and save</source>
+        <translation>应用并保存</translation>
+    </message>
+    <message>
         <source>Unsaved changes</source>
         <translation>未保存的更改</translation>
+    </message>
+    <message>
+        <source>Discard all changes</source>
+        <translation>放弃全部修改</translation>
     </message>
     <message>
         <source>Save changes before closing this session?</source>
@@ -3880,10 +3904,6 @@ Continue?</source>
         <translation>请等待当前 3D 视图操作完成后再保存。</translation>
     </message>
     <message>
-        <source>Save chunk editor changes before saving the world.</source>
-        <translation>请先保存区块编辑器更改，再保存世界。</translation>
-    </message>
-    <message>
         <source>Saving the world failed.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3981,6 +4001,10 @@ Continue?</source>
         <translation type="unfinished">3D 视图</translation>
     </message>
     <message>
+        <source>Failed to apply changes</source>
+        <translation>应用修改失败</translation>
+    </message>
+    <message>
         <source>Return to origin</source>
         <translation>回到原点</translation>
     </message>
@@ -4001,24 +4025,20 @@ Continue?</source>
         <translation>未保存的修改</translation>
     </message>
     <message>
-        <source>This chunk has unsaved changes. Save them before opening a different chunk?</source>
-        <translation>当前区块有未保存的修改。打开其他区块前是否先保存？</translation>
+        <source>Apply changes to this chunk before opening another chunk?</source>
+        <translation>当前区块有尚未应用的修改，是否在打开其他区块前应用？</translation>
+    </message>
+    <message>
+        <source>Discard changes</source>
+        <translation>放弃修改</translation>
+    </message>
+    <message>
+        <source>Apply changes</source>
+        <translation>应用修改</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>取消</translation>
-    </message>
-    <message>
-        <source>Discard</source>
-        <translation>放弃</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>保存</translation>
-    </message>
-    <message>
-        <source>Save failed</source>
-        <translation>保存失败</translation>
     </message>
     <message>
         <source>Saving world…</source>

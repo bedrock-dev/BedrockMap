@@ -15,8 +15,25 @@ Item {
     property bool closingWindow: false
     signal windowCloseReady
 
+    function hasChunkChanges(session) {
+        return !!session && session.kind === "world" && session.chunkEditor.dirty
+    }
+
+    function saveQuestion(session, closing) {
+        if (hasChunkChanges(session))
+            return qsTr("The current chunk has unapplied changes. Apply them and save the world?")
+        if (session && session.kind === "world")
+            return qsTr("This world has unsaved changes. Save the world?")
+        return closing ? qsTr("Save changes before closing this session?") : qsTr("Save the pending in-memory changes?")
+    }
+
+    function saveLabel(session) {
+        return hasChunkChanges(session) ? qsTr("Apply and save") : qsTr("Save")
+    }
+
     function save(session) {
-        if (!session || !session.titleBarSaveEnabled || pendingSaveSession || saveConfirmation.opened || saveAsSession)
+        if (!session || !session.titleBarSaveEnabled || closingSession || pendingSaveSession || saveConfirmation.opened
+                || saveAsSession)
             return
         if (!session.dirty) {
             App.notifications.info(qsTr("There are no changes to save."))
@@ -142,11 +159,7 @@ Item {
     AppDialog {
         id: saveConfirmation
         title: qsTr("Confirm save")
-        onClosed: {
-            if (root.pendingSaveSession && root.pendingSaveSession === root.closingSession)
-                root.abortClose()
-            root.pendingSaveSession = null
-        }
+        onClosed: root.pendingSaveSession = null
         contentItem: Column {
             spacing: Theme.gapMedium
             Text {
@@ -160,7 +173,7 @@ Item {
             }
             Text {
                 width: parent.width
-                text: qsTr("Save the pending in-memory changes?")
+                text: root.saveQuestion(root.pendingSaveSession, false)
                 color: Theme.text
                 font.pixelSize: Theme.fontMedium
                 wrapMode: Text.WordWrap
@@ -173,7 +186,7 @@ Item {
                     onClicked: saveConfirmation.close()
                 }
                 AppButton {
-                    text: qsTr("Save")
+                    text: root.saveLabel(root.pendingSaveSession)
                     primary: true
                     enabled: !!root.pendingSaveSession && root.pendingSaveSession.titleBarSaveEnabled
                     onClicked: root.confirmPendingSave()
@@ -209,29 +222,31 @@ Item {
             }
             Text {
                 width: parent.width
-                text: qsTr("Save changes before closing this session?")
+                text: root.saveQuestion(root.closingSession, true)
                 color: Theme.text
                 font.pixelSize: Theme.fontMedium
                 wrapMode: Text.WordWrap
             }
-            Row {
-                anchors.right: parent.right
+            Flow {
+                width: parent.width
+                layoutDirection: Qt.RightToLeft
                 spacing: Theme.gapMedium
                 AppButton {
-                    text: qsTr("Cancel")
-                    onClicked: root.abortClose()
+                    primary: true
+                    text: root.closingSession && root.closingSession.saving ? qsTr("Saving…") : root.saveLabel(
+                                                                                  root.closingSession)
+                    enabled: !!root.closingSession && root.closingSession.titleBarSaveEnabled && !root.saveAsSession
+                    onClicked: root.beginSave(root.closingSession)
                 }
                 AppButton {
                     enabled: !!root.closingSession && !root.closingSession.saving
                     danger: true
-                    text: qsTr("Discard")
+                    text: root.hasChunkChanges(root.closingSession) ? qsTr("Discard all changes") : qsTr("Discard")
                     onClicked: root.completeSessionClose()
                 }
                 AppButton {
-                    primary: true
-                    text: root.closingSession && root.closingSession.saving ? qsTr("Saving…") : qsTr("Save")
-                    enabled: !!root.closingSession && root.closingSession.titleBarSaveEnabled
-                    onClicked: root.save(root.closingSession)
+                    text: qsTr("Cancel")
+                    onClicked: root.abortClose()
                 }
             }
         }

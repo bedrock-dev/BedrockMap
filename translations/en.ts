@@ -543,14 +543,6 @@
         <translation>Close chunk editor</translation>
     </message>
     <message>
-        <source>Save failed</source>
-        <translation>Save failed</translation>
-    </message>
-    <message>
-        <source>Save successful</source>
-        <translation>Save successful</translation>
-    </message>
-    <message>
         <source>3D</source>
         <translation>3D</translation>
     </message>
@@ -575,8 +567,24 @@
         <translation>Stats</translation>
     </message>
     <message>
-        <source>Save chunk data</source>
-        <translation>Save chunk data</translation>
+        <source>Discard changes</source>
+        <translation>Discard changes</translation>
+    </message>
+    <message>
+        <source>Apply changes</source>
+        <translation>Apply changes</translation>
+    </message>
+    <message>
+        <source>Failed to apply changes</source>
+        <translation>Failed to apply changes</translation>
+    </message>
+    <message>
+        <source>Changes applied</source>
+        <translation>Changes applied</translation>
+    </message>
+    <message>
+        <source>Discard unapplied changes to this chunk? Previously applied changes will be kept.</source>
+        <translation>Discard unapplied changes to this chunk? Previously applied changes will be kept.</translation>
     </message>
     <message>
         <source>Records</source>
@@ -2302,8 +2310,24 @@
         <translation>Save the pending in-memory changes?</translation>
     </message>
     <message>
+        <source>The current chunk has unapplied changes. Apply them and save the world?</source>
+        <translation>The current chunk has unapplied changes. Apply them and save the world?</translation>
+    </message>
+    <message>
+        <source>This world has unsaved changes. Save the world?</source>
+        <translation>This world has unsaved changes. Save the world?</translation>
+    </message>
+    <message>
+        <source>Apply and save</source>
+        <translation>Apply and save</translation>
+    </message>
+    <message>
         <source>Unsaved changes</source>
         <translation>Unsaved changes</translation>
+    </message>
+    <message>
+        <source>Discard all changes</source>
+        <translation>Discard all changes</translation>
     </message>
     <message>
         <source>Save changes before closing this session?</source>
@@ -3880,10 +3904,6 @@ Continue?</translation>
         <translation>Wait for the current 3D view operation to finish before saving.</translation>
     </message>
     <message>
-        <source>Save chunk editor changes before saving the world.</source>
-        <translation>Save chunk editor changes before saving the world.</translation>
-    </message>
-    <message>
         <source>Saving the world failed.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3981,6 +4001,10 @@ Continue?</translation>
         <translation type="unfinished">3D view</translation>
     </message>
     <message>
+        <source>Failed to apply changes</source>
+        <translation>Failed to apply changes</translation>
+    </message>
+    <message>
         <source>Return to origin</source>
         <translation>Return to origin</translation>
     </message>
@@ -4001,24 +4025,20 @@ Continue?</translation>
         <translation>Unsaved changes</translation>
     </message>
     <message>
-        <source>This chunk has unsaved changes. Save them before opening a different chunk?</source>
-        <translation>This chunk has unsaved changes. Save them before opening a different chunk?</translation>
+        <source>Apply changes to this chunk before opening another chunk?</source>
+        <translation>Apply changes to this chunk before opening another chunk?</translation>
+    </message>
+    <message>
+        <source>Discard changes</source>
+        <translation>Discard changes</translation>
+    </message>
+    <message>
+        <source>Apply changes</source>
+        <translation>Apply changes</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Discard</source>
-        <translation>Discard</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Save</translation>
-    </message>
-    <message>
-        <source>Save failed</source>
-        <translation>Save failed</translation>
     </message>
     <message>
         <source>Saving world…</source>
