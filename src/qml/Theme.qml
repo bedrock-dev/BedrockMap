@@ -85,6 +85,14 @@ QtObject {
         return true
         return App.settings.colorTheme === "system" && systemDark
     }
+    readonly property var accentPresets: [["#31ae60", "#458ee1", "#a064dc", "#e58a38", "#df5969", "#28aaa3"], ["#5b996d",
+                                                                                                               "#5d86ba",
+                                                                                                               "#8b70b3",
+                                                                                                               "#b1855c",
+                                                                                                               "#b5727c",
+                                                                                                               "#529991"],
+        ["#567964", "#536f8a", "#746583", "#896b4b", "#8d636b", "#497772"]]
+    readonly property string defaultAccent: accentPresets[1][0]
 
     readonly property var palette: {
         if (black)
@@ -98,9 +106,6 @@ QtObject {
                                                       border: "#2a2a2a",
                                                       text: "#f3f3f3",
                                                       muted: "#999999",
-                                                      accent: "#72d572",
-                                                      accentSoft: "#17341d",
-                                                      onAccent: "#071108",
                                                       danger: "#ed7785",
                                                       dangerSoft: "#3b171c",
                                                       warning: "#e6b455",
@@ -119,9 +124,6 @@ QtObject {
                                                      border: "#303846",
                                                      text: "#f1f4f8",
                                                      muted: "#929baa",
-                                                     accent: "#72d572",
-                                                     accentSoft: "#24452d",
-                                                     onAccent: "#102116",
                                                      danger: "#ed7785",
                                                      dangerSoft: "#542d35",
                                                      warning: "#e6b455",
@@ -140,9 +142,6 @@ QtObject {
                                                       border: "#d9dfe6",
                                                       text: "#1a2028",
                                                       muted: "#68717e",
-                                                      accent: "#318b4b",
-                                                      accentSoft: "#dcefe0",
-                                                      onAccent: "#ffffff",
                                                       danger: "#b3261e",
                                                       dangerSoft: "#f7dcda",
                                                       warning: "#9a6b00",
@@ -163,7 +162,8 @@ QtObject {
     readonly property color muted: palette.muted
     readonly property color accent: palette.accent
     readonly property color accentSoft: palette.accentSoft
-    readonly property color onAccent: palette.onAccent
+    readonly property color accentFill: palette.accentFill
+    readonly property color accentForeground: "#f5f7f6"
     readonly property color danger: palette.danger
     readonly property color dangerSoft: palette.dangerSoft
     readonly property color warning: palette.warning
@@ -209,17 +209,40 @@ QtObject {
     }
 
     function accentTones(palette) {
-        const accent = App.settings.accentColor
-        if (!accent)
-            return {}
-        const accentLuminance = relativeLuminance(accent)
-        const darkContrast = (accentLuminance + 0.05) / (relativeLuminance("#102116") + 0.05)
-        const lightContrast = 1.05 / (accentLuminance + 0.05)
+        const color = Qt.darker(App.settings.accentColor || defaultAccent, 1.0)
+        const solid = Qt.tint(palette.surface, color)
+        const soft = Qt.tint(palette.background, Qt.rgba(color.r, color.g, color.b, color.a * 0.23))
+        const accentBackground = contrastRatio(palette.text, soft) < contrastRatio(palette.text, palette.surfaceAlt) ? soft :
+                                                                                                                       palette.surfaceAlt
         return {
-            accent: accent,
-            accentSoft: Qt.tint(accent, "#C4" + palette.background.substring(1)),
-            onAccent: darkContrast >= lightContrast ? "#102116" : "#ffffff"
+            accent: readableAccent(solid, accentBackground, Qt.darker(palette.text, 1.0)),
+            accentSoft: soft,
+            accentFill: readableAccent(solid, accentForeground, Qt.rgba(0, 0, 0, 1))
         }
+    }
+
+    function readableAccent(color, background, target) {
+        if (contrastRatio(color, background) >= 4.5)
+            return color
+
+        // Blend only as far as needed for normal-sized text to remain readable.
+        let low = 0
+        let high = 1
+        for (let i = 0; i < 8; ++i) {
+            const middle = (low + high) / 2
+            const sample = Qt.tint(color, Qt.rgba(target.r, target.g, target.b, middle))
+            if (contrastRatio(sample, background) < 4.5)
+                low = middle
+            else
+                high = middle
+        }
+        return Qt.tint(color, Qt.rgba(target.r, target.g, target.b, high))
+    }
+
+    function contrastRatio(first, second) {
+        const a = relativeLuminance(first) + 0.05
+        const b = relativeLuminance(second) + 0.05
+        return Math.max(a, b) / Math.min(a, b)
     }
 
     function relativeLuminance(value) {

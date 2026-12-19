@@ -182,7 +182,6 @@ Item {
 
         title: existingPath.length ? qsTr("Edit folder path") : qsTr("Add folder")
         preferredWidth: Theme.touch && parent ? parent.width : Theme.ui(460)
-        y: parent ? (Theme.touch ? parent.height - height : Math.round((parent.height - height) / 2)) : 0
         closePolicy: App.settings.customWorldPathSaving ? Popup.NoAutoClose : Popup.CloseOnEscape
         onOpened: if (!Theme.touch)
         pathInput.forceActiveFocus()

@@ -42,8 +42,8 @@ Control {
             font.family: "JetBrains Mono"
             font.pixelSize: Theme.fontSmall
             color: Theme.text
-            selectionColor: Theme.accent
-            selectedTextColor: Theme.onAccent
+            selectionColor: Theme.accentFill
+            selectedTextColor: Theme.accentForeground
         }
 
         TapHandler {

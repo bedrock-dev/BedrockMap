@@ -15,8 +15,8 @@ SpinBox {
         text: root.textFromValue(root.value, root.locale)
         font: root.font
         color: Theme.text
-        selectionColor: Theme.accent
-        selectedTextColor: Theme.onAccent
+        selectionColor: Theme.accentFill
+        selectedTextColor: Theme.accentForeground
         horizontalAlignment: Qt.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         readOnly: !root.editable

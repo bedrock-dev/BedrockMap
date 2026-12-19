@@ -15,8 +15,8 @@ TextField {
     font.pixelSize: Theme.fontMedium
     color: Theme.text
     placeholderTextColor: Theme.muted
-    selectionColor: Theme.accent
-    selectedTextColor: Theme.onAccent
+    selectionColor: Theme.accentFill
+    selectedTextColor: Theme.accentForeground
     background: Rectangle {
         radius: Theme.radiusMedium
         color: Theme.surfaceAlt

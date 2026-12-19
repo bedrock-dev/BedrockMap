@@ -11,7 +11,7 @@ endif()
 
 # Project
 # Qt Quick application and its data layer.
-project(BedrockMap VERSION 1.6.0 LANGUAGES CXX)
+project(BedrockMap VERSION 1.8.0 LANGUAGES CXX)
 set(BEDROCKMAP_VERSION_SUFFIX "" CACHE STRING "Optional BedrockMap version suffix, e.g. -beta2")
 set(BEDROCKMAP_VERSION "${PROJECT_VERSION}${BEDROCKMAP_VERSION_SUFFIX}")
 

@@ -31,9 +31,9 @@ Window {
     palette.placeholderText: Theme.muted
     palette.button: Theme.surfaceAlt
     palette.buttonText: Theme.text
-    palette.brightText: Theme.onAccent
-    palette.highlight: Theme.accent
-    palette.highlightedText: Theme.onAccent
+    palette.brightText: Theme.accentForeground
+    palette.highlight: Theme.accentFill
+    palette.highlightedText: Theme.accentForeground
     palette.light: Theme.surfaceAlt
     palette.midlight: Theme.border
     palette.mid: Theme.border

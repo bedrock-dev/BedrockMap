@@ -218,25 +218,33 @@ Item {
                             label: qsTr("Collapse sidebar on startup")
                             setting: "collapseSidebarOnStartup"
                         }
-                        // One colour drives the whole accent family: the fill, the
-                        // tinted background and the text drawn on top of it.
-                        SettingRow {
-                            id: accentRow
-                            label: qsTr("Accent color")
-                            ColumnLayout {
-                                Layout.preferredWidth: accentRow.trailingWidth
-                                Layout.maximumWidth: accentRow.trailingWidth
-                                spacing: Theme.gapSmall
-                                Flow {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: implicitHeight
+                        Column {
+                            id: accentOptions
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+                            spacing: Theme.gapSmall
+
+                            Label {
+                                text: qsTr("Accent color")
+                                color: Theme.text
+                                font.pixelSize: Theme.fontMedium
+                            }
+                            Repeater {
+                                model: Theme.accentPresets
+                                delegate: Row {
+                                    id: swatchRow
+                                    required property var modelData
+                                    anchors.right: accentOptions.right
                                     spacing: Theme.gapSmall
+
                                     Repeater {
-                                        model: ["#72d572", "#4c9aff", "#b57bff", "#ff9f43", "#ff6b6b", "#31c9c0"]
+                                        model: swatchRow.modelData
                                         delegate: AbstractButton {
                                             id: swatch
                                             required property string modelData
-                                            width: Theme.touch ? Theme.ui(24) : 18
+                                            readonly property bool current: (App.settings.accentColor
+                                                                             || Theme.defaultAccent) === modelData
+                                            width: Theme.touch ? Theme.touchTarget : Theme.ui(26)
                                             height: width
                                             padding: 0
                                             hoverEnabled: true
@@ -245,36 +253,30 @@ Item {
                                             onClicked: App.settings.accentColor = swatch.modelData
                                             contentItem: Rectangle {
                                                 anchors.centerIn: parent
-                                                width: Theme.touch ? Theme.ui(20) : 18
+                                                width: Theme.ui(20)
                                                 height: width
                                                 radius: width / 2
                                                 color: swatch.modelData
-                                                border.width: App.settings.accentColor === swatch.modelData ? 2 : (
-                                                                                                                  swatch.visualFocus
-                                                                                                                  ? Theme.focusBorderWidth :
-                                                                                                                    0)
-                                                border.color: App.settings.accentColor === swatch.modelData
-                                                              ? Theme.text : Theme.accent
+                                                border.width: swatch.current ? 2 : (swatch.visualFocus
+                                                                                    ? Theme.focusBorderWidth : 0)
+                                                border.color: swatch.current ? Theme.text : Theme.accent
                                             }
                                             Accessible.name: swatch.modelData
                                         }
                                     }
                                 }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Theme.gapSmall
-                                    AppColorField {
-                                        id: accentField
-                                        Layout.fillWidth: true
-                                        onEdited: color => App.settings.accentColor = color
-                                    }
-                                    Binding {
-                                        target: accentField
-                                        property: "value"
-                                        value: App.settings.accentColor
-                                        restoreMode: Binding.RestoreBindingOrValue
-                                    }
-                                }
+                            }
+                            AppColorField {
+                                id: accentField
+                                anchors.right: accentOptions.right
+                                width: Math.min(accentOptions.width, Theme.ui(210))
+                                onEdited: color => App.settings.accentColor = color
+                            }
+                            Binding {
+                                target: accentField
+                                property: "value"
+                                value: App.settings.accentColor
+                                restoreMode: Binding.RestoreBindingOrValue
                             }
                         }
                     }

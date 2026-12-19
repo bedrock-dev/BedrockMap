@@ -10,8 +10,8 @@ TextArea {
     font.pixelSize: Theme.fontMedium
     color: Theme.text
     placeholderTextColor: Theme.muted
-    selectionColor: Theme.accent
-    selectedTextColor: Theme.onAccent
+    selectionColor: Theme.accentFill
+    selectedTextColor: Theme.accentForeground
     wrapMode: TextEdit.Wrap
     selectByMouse: true
     background: Rectangle {

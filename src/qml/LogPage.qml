@@ -14,8 +14,8 @@ Control {
     palette.windowText: Theme.text
     palette.button: Theme.surfaceAlt
     palette.buttonText: Theme.text
-    palette.highlight: Theme.accent
-    palette.highlightedText: Theme.onAccent
+    palette.highlight: Theme.accentFill
+    palette.highlightedText: Theme.accentForeground
     palette.placeholderText: Theme.muted
 
     function openLogExport() {

@@ -36,5 +36,6 @@ BedrockMap is a Qt Quick application. The former Qt Widgets frontend has been re
 - Read existing code patterns and `TODO.md` before implementing a feature.
 - Refer to `docs/BedrockMap.md` for the current architecture and `docs/qmlWorldRendering.md` for terrain data flow. Treat proposal documents as proposals, not as implemented behavior.
 - Build with `./scripts/build.ps1`; run with `./scripts/run.ps1`. `./scripts/build_run.ps1` does both.
+- For routine validation, build and test the PC version. Build Android only when explicitly requested.
 - For chunk format changes, test representative MCBE worlds from 1.18 through 1.21 when they are available.
 - Preserve the `bedrock-level` submodule as an independent library and do not add Qt dependencies to it.

@@ -18,7 +18,7 @@ AbstractButton {
     readonly property real labelPadding: compact ? Theme.gapMedium + Theme.gapTiny : Theme.gapLarge
     readonly property color contentColor: {
         if (root.primary)
-            return Theme.onAccent
+            return Theme.accentForeground
         if (root.danger)
             return Theme.danger
         if (root.active)
@@ -27,7 +27,7 @@ AbstractButton {
     }
     readonly property color backgroundColor: {
         if (root.primary)
-            return root.hot ? Qt.darker(Theme.accent, 1.08) : Theme.accent
+            return root.hot ? Qt.darker(Theme.accentFill, 1.08) : Theme.accentFill
         if (root.danger)
             return Theme.dangerSoft
         if (root.active)

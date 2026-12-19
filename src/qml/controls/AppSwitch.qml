@@ -14,8 +14,8 @@ Switch {
         x: root.leftPadding
         y: parent.height / 2 - height / 2
         radius: height / 2
-        color: root.checked ? Theme.accent : Theme.surfaceAlt
-        border.width: root.visualFocus ? Theme.focusBorderWidth : 0
+        color: root.checked ? Theme.accentFill : Theme.surfaceAlt
+        border.width: root.visualFocus ? Theme.focusBorderWidth : (root.checked ? Theme.hairline : 0)
         border.color: Theme.accent
         opacity: root.enabled ? 1.0 : 0.5
         Rectangle {
@@ -24,7 +24,7 @@ Switch {
             width: Theme.switchThumbSize
             height: width
             radius: height / 2
-            color: root.checked ? Theme.onAccent : Theme.muted
+            color: root.checked ? Theme.accentForeground : Theme.muted
             Behavior on x {
                 NumberAnimation {
                     duration: 120
