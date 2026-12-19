@@ -16,6 +16,10 @@
         <translation>BedrockMap 是一个完全开源的 Minecraft 基岩版地图编辑器，使用 Qt6 和 C++20 构建。它提供了一套全面的工具，用于浏览、检查和编辑所有维度的LevelDB格式的基岩版世界存档。</translation>
     </message>
     <message>
+        <source>aboutDialog.changelog</source>
+        <translation>历史更新日志</translation>
+    </message>
+    <message>
         <source>aboutDialog.joinQQGroup</source>
         <translation>加入QQ群</translation>
     </message>

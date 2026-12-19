@@ -16,6 +16,10 @@
         <translation>BedrockMap is a fully open-source map editor for Minecraft Bedrock Edition, built with Qt6 and C++20. It provides a comprehensive toolset for browsing, inspecting, and editing Bedrock world saves (LevelDB format) across all dimensions.</translation>
     </message>
     <message>
+        <source>aboutDialog.changelog</source>
+        <translation>Changelog</translation>
+    </message>
+    <message>
         <source>aboutDialog.joinQQGroup</source>
         <translation>Join QQ Group</translation>
     </message>

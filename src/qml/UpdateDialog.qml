@@ -68,16 +68,11 @@ AppDialog {
                 onLinkActivated: link => Qt.openUrlExternally(link)
             }
         }
-        RowLayout {
+        Flow {
             Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
+            layoutDirection: Qt.RightToLeft
             spacing: Theme.gapSmall
-            Item {
-                Layout.fillWidth: true
-            }
-            AppButton {
-                text: qsTr("Later")
-                onClicked: root.close()
-            }
             AppButton {
                 text: qsTr("Download")
                 primary: true
@@ -86,6 +81,14 @@ AppDialog {
                     Qt.openUrlExternally(root.releaseUrl)
                     root.close()
                 }
+            }
+            AppButton {
+                text: qsTr("Later")
+                onClicked: root.close()
+            }
+            AppButton {
+                text: qsTranslate("AboutDialog", "aboutDialog.changelog")
+                onClicked: Qt.openUrlExternally("https://github.com/bedrock-dev/BedrockMap/blob/main/CHANGELOG.md")
             }
         }
     }

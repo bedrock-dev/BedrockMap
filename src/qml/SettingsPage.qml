@@ -721,6 +721,11 @@ Item {
                                 onClicked: App.checkForUpdates(true)
                             }
                             AppButton {
+                                text: qsTranslate("AboutDialog", "aboutDialog.changelog")
+                                onClicked: Qt.openUrlExternally(
+                                               "https://github.com/bedrock-dev/BedrockMap/blob/main/CHANGELOG.md")
+                            }
+                            AppButton {
                                 text: qsTranslate("AboutDialog", "aboutDialog.github")
                                 onClicked: Qt.openUrlExternally("https://github.com/bedrock-dev/BedrockMap")
                             }
