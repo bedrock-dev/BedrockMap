@@ -22,6 +22,7 @@
 #include "level_dat.h"
 #include "loader/chunkregion.h"
 #include "loguru/loguru.hpp"
+#include "render/oblique.h"
 
 namespace {
     std::optional<bl::vec3> readLocalPlayerPosition(bl::bedrock_level& level) {
@@ -44,21 +45,14 @@ AsyncLevelLoader::AsyncLevelLoader()
     connect(
         &region_scheduler_, &RegionRenderScheduler::regionFinished, this,
         [this](RegionRenderResult result) {
-            auto regionOwner = std::move(result.region);
-            if (!regionOwner || !regionOwner->valid) {
-                cache_manager_.insertEmpty(result.pos);
-                regionOwner.reset();
-            } else {
+            if (result.region && result.region->valid) {
                 region_load_timer_.push(result.load_time);
                 region_render_timer_.push(result.render_time);
-                regionOwner->revision = ++next_region_revision_;
-                cache_manager_.insertRegion(result.pos, std::move(regionOwner));
+                cache_manager_.insertRegion(result.pos, result.region);
+            } else if (!chunkCoordsReady() || isRegionAbsent(result.pos)) {
+                cache_manager_.insertEmpty(result.pos);
             }
-            if (!result.tile.color.isNull() && !result.tile.surface.isNull()) {
-                emit regionSnapshotReady(result.pos, result.tile.blocks_per_texel, result.tile.layer, result.tile.color,
-                                         result.tile.surface, result.tile.has_chunks);
-            }
-            emit regionTileReady(result.pos);
+            emit regionBaked(result);
         },
         Qt::DirectConnection);
 }
@@ -199,13 +193,22 @@ ChunkEditResult AsyncLevelLoader::setChunkBiomes(std::span<const bl::chunk_pos> 
 ChunkEditResult AsyncLevelLoader::publishEdit(ChunkEditResult result) {
     if (!result.changed) return result;
     std::map<int, QRegion> changed;
-    for (const auto& region : result.affectedRegions) changed[region.dim] += QRect(region.x, region.z, constant::RW, constant::RW);
+    auto regions = result.affectedRegions;
+    if (setting::current().gpuOrthographicView && oblique::shadowStrength() > 0.f) {
+        // The region immediately towards -Z can contain receivers of the
+        // edited blocks. Keep the actual edit result limited to changed data.
+        for (const auto& region : result.affectedRegions) regions.push_back({region.x, region.z - constant::RW, region.dim});
+    }
+    for (const auto& region : regions) changed[region.dim] += QRect(region.x, region.z, constant::RW, constant::RW);
 
     // Run inline on the loader thread, or queue without blocking a worker during close.
     QMetaObject::invokeMethod(
         this,
-        [this, regions = result.affectedRegions, changed = std::move(changed)] {
-            for (const auto& region : regions) cache_manager_.removeRegion(region);
+        [this, regions = std::move(regions), changed = std::move(changed)] {
+            for (const auto& region : regions) {
+                region_scheduler_.invalidate(region);
+                cache_manager_.removeRegion(region);
+            }
             emit dirtyChanged();
             for (const auto& [dim, area] : changed) emit chunksChanged(area, dim);
         },
@@ -320,6 +323,19 @@ std::vector<QString> AsyncLevelLoader::debugInfo() {
     return res;
 }
 
+AsyncLevelLoader::RegionState AsyncLevelLoader::terrainRegionState(const region_pos& rp) {
+    const ChunkRegion* cached = nullptr;
+    const auto state = regionState(rp, &cached);
+    if (!cached) return state;
+    const bool needsProjection = pending_tile_request_.projection == TerrainProjection::Oblique &&
+                                 (cached->obliqueLayer != pending_tile_request_.layer || cached->obliqueImage.isNull());
+    const bool needsGaps = !cached->shadow_gaps_ready && pending_tile_request_.needsShadowGaps(map_filter_);
+    if (!needsProjection && !needsGaps) return state;
+    // Reuse the scheduler to upgrade a region baked for a different view.
+    if (!region_scheduler_.contains(rp)) region_scheduler_.request(rp, map_filter_, pending_tile_request_);
+    return RegionState::Unloaded;
+}
+
 AsyncLevelLoader::RegionState AsyncLevelLoader::regionState(const region_pos& rp, const ChunkRegion** region) {
     if (region) *region = nullptr;
     if (!this->loaded_) return RegionState::Unloaded;
@@ -342,14 +358,6 @@ bool AsyncLevelLoader::isRegionAbsent(const region_pos& p) const {
     if (!chunk_coords_service_.ready()) return false;
     // Edit paths invalidate memoized empty regions before they are drawn again.
     return !chunk_coords_service_.index().containsAnyChunk(p.x, p.z, p.dim, constant::RW);
-}
-
-std::vector<bl::hardcoded_spawn_area> AsyncLevelLoader::getHSAs(const region_pos& rp) {
-    if (!this->loaded_) return {};
-    bool null_region{false};
-    auto* region = this->tryGetRegion(rp, null_region);
-    if (null_region || (!region)) return {};
-    return region->HSAs_;
 }
 
 BlockTipsInfo AsyncLevelLoader::getBlockTips(const bl::block_pos& p, int dim) {

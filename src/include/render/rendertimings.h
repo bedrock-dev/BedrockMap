@@ -9,11 +9,11 @@
 #include <QString>
 #include <QStringList>
 #include <QThread>
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <memory>
 #include <vector>
-
-#if defined(BEDROCKMAP_ENABLE_RENDER_TIMINGS)
 
 class RenderTimings {
    public:
@@ -69,6 +69,11 @@ class RenderTimings {
    public:
     void recordFrameInterval(double ms) {
         const QMutexLocker lock(&mutex_);
+        // The first interval can include idle time before the drag.
+        if (drag_active_ && previous_drag_frame_) {
+            drag_intervals_[drag_samples_++ % drag_intervals_.size()] = ms;
+        }
+        previous_drag_frame_ = drag_active_;
         interval_ms_ = ms;
         if (ms > interval_peak_ms_) interval_peak_ms_ = ms;
         interval_total_ms_ += ms;
@@ -100,7 +105,10 @@ class RenderTimings {
     void setDragActive(bool active) {
         const QMutexLocker lock(&mutex_);
         drag_active_ = active;
-        if (!active) pointer_received_ns_ = 0;
+        if (!active) {
+            pointer_received_ns_ = 0;
+            previous_drag_frame_ = false;
+        }
     }
     void pointerEventReceived() {
         const QMutexLocker lock(&mutex_);
@@ -147,6 +155,36 @@ class RenderTimings {
         ++drag_frames_;
         frame_input_ = {};
     }
+    void beginRefill() {
+        const QMutexLocker lock(&mutex_);
+        refill_start_ = nowNs();
+        cpu_done_ = frame_first_ = frame_done_ = first_recorded_ = false;
+    }
+    void refillPrepared() {
+        const QMutexLocker lock(&mutex_);
+        cpu_done_ = true;
+    }
+    void syncRefill(bool hasTerrain, bool queueEmpty) {
+        const QMutexLocker lock(&mutex_);
+        frame_first_ = hasTerrain && !first_recorded_;
+        frame_done_ = queueEmpty && cpu_done_;
+    }
+    // Capture the frame that submitted the upload, never an earlier CPU
+    // delivery. This does not include the display's scan-out latency.
+    void refillFrameSubmitted() {
+        const QMutexLocker lock(&mutex_);
+        if (!refill_start_ || (!frame_first_ && !frame_done_)) return;
+        const double ms = (nowNs() - refill_start_) / 1.0e6;
+        if (frame_first_) {
+            first_recorded_ = true;
+            first_ms_ = ms;
+        }
+        if (frame_done_) {
+            drained_ms_ = ms;
+            refill_start_ = 0;
+        }
+        frame_first_ = frame_done_ = false;
+    }
     void reset() {
         const QMutexLocker lock(&mutex_);
         ++generation_;
@@ -155,6 +193,10 @@ class RenderTimings {
         interval_ms_ = interval_total_ms_ = 0.0;
         interval_peak_ms_ = 0.0;
         interval_count_ = 0;
+        drag_samples_ = 0;
+        previous_drag_frame_ = false;
+        refill_start_ = 0;
+        first_ms_ = drained_ms_ = 0.0;
         gpu_ms_ = gpu_peak_ms_ = 0.0;
         upload_peak_ = {};
         pointer_received_ns_ = 0;
@@ -183,6 +225,17 @@ class RenderTimings {
             gpu = gpu_ms_;
             gpuPeak = gpu_peak_ms_;
             uploadPeak = upload_peak_;
+            const auto count = std::min(drag_samples_, drag_intervals_.size());
+            if (count) {
+                auto sorted = drag_intervals_;
+                const auto p95 = (count * 95 + 99) / 100 - 1;
+                std::nth_element(sorted.begin(), sorted.begin() + p95, sorted.begin() + count);
+                dragCurrentLines << QStringLiteral("Drag interval P95: %1 ms (n=%2)").arg(sorted[p95], 0, 'f', 2).arg(count);
+            }
+            if (first_ms_ || drained_ms_)
+                dragCurrentLines << QStringLiteral("Terrain latest submission: first upload %1 ms | queue drained %2 ms")
+                                        .arg(first_ms_, 0, 'f', 1)
+                                        .arg(drained_ms_, 0, 'f', 1);
             if (drag_events_) {
                 dragCurrentLines << QStringLiteral("Drag ms latest: event->camera %1 | GUI slip %2")
                                         .arg(dispatch_latency_.latest, 0, 'f', 1)
@@ -355,6 +408,12 @@ class RenderTimings {
     UploadPeak upload_peak_;
     QString graphics_info_;
     bool drag_active_{false};
+    bool previous_drag_frame_{false};
+    std::array<double, 240> drag_intervals_{};
+    std::size_t drag_samples_{0};
+    qint64 refill_start_{0};
+    bool cpu_done_{false}, frame_first_{false}, frame_done_{false}, first_recorded_{false};
+    double first_ms_{0}, drained_ms_{0};
     qint64 pointer_received_ns_{0};
     InputGroup pending_input_, frame_input_;
     Latency dispatch_latency_, sync_latency_, submit_latency_, oldest_latency_, gui_slip_;
@@ -387,37 +446,5 @@ class RenderTimingScope {
     RenderTimings* timings_;
     std::shared_ptr<RenderTimings::ThreadState> state_;
 };
-
-#else
-
-class RenderTimings {
-   public:
-    void push(const QString&) {}
-    void pop() {}
-    void recordFrameInterval(double) {}
-    [[nodiscard]] double framesPerSecond() const { return 0.0; }
-    [[nodiscard]] QString graphicsInfo() const { return {}; }
-    void recordGpuTime(double) {}
-    void recordFrameUploadPeak(double, int, int) {}
-    void setGraphicsInfo(const QString&) {}
-    void setDragActive(bool) {}
-    void pointerEventReceived() {}
-    void dragCameraUpdated() {}
-    void recordGuiTimerSlip(double) {}
-    void dragWaitingForLod() {}
-    void dragCameraApplied() {}
-    void dragFrameSubmitted() {}
-    void reset() {}
-    [[nodiscard]] QString toString() const { return {}; }
-};
-
-class RenderTimingScope {
-   public:
-    RenderTimingScope(RenderTimings*, const QString&) {}
-    void stop() {}
-    void next(const QString&) {}
-};
-
-#endif  // BEDROCKMAP_ENABLE_RENDER_TIMINGS
 
 #endif

@@ -28,10 +28,10 @@ struct TerrainArrayUniformBody {
     std::array<float, 4> params{128.0f, 256.0f, 0.0f, 1.0f};
     std::array<float, 4> shade{-1.0f, -1.0f, 0.0f, 8.0f};
     std::array<float, 4> shadow{0.45f, 0.7f, 0.25f, 0.0f};
-    std::array<float, 4> ao{0.15f, 1.0f, 16.0f, 8.0f};  // Strength, zoom fade, radius, steps.
+    std::array<float, 4> ao{0.15f, 1.0f, 16.0f, 8.0f};  // Strength, logical pixels per chunk, radius, steps.
     std::array<float, 4> tint{1.0f, 1.0f, 1.0f, 0.0f};
     std::array<float, 4> water{0.64f, 0.64f, 0.64f, 0.0f};
-    std::array<float, 4> grass{80.0f, 320.0f, 0.0f, 8.0f};
+    std::array<float, 4> material{80.0f, 320.0f, 0.0f, 0.0f};
     std::array<float, 4> grass_color{1.0f, 0.0f, 0.0f, 0.0f};
     std::array<float, 4> overview{0.0f, 0.0f, 0.0f, 0.0f};
     std::array<float, 4> checker{20.0f / 255.0f, 20.0f / 255.0f, 20.0f / 255.0f, 1.0f};
@@ -41,7 +41,13 @@ struct TerrainArrayUniformBody {
 
 class TerrainArrayMaterial final : public QSGMaterial {
    public:
-    TerrainArrayMaterial(QSGTexture* color, QSGTexture* surface, QSGTexture* page_table, QSGTexture* overview, QSGTexture* palette);
+    struct Lighting {
+        bool ao;
+        bool shadows;
+    };
+
+    TerrainArrayMaterial(QSGTexture* color, QSGTexture* surface, QSGTexture* page_table, QSGTexture* overview, QSGTexture* palette,
+                         Lighting lighting);
     ~TerrainArrayMaterial() override;
     [[nodiscard]] QSGTexture* texture(int binding) const;
     void setUniforms(const TerrainArrayUniformBody& body) { body_ = body; }
@@ -56,6 +62,7 @@ class TerrainArrayMaterial final : public QSGMaterial {
     QSGTexture* page_table_{nullptr};
     QSGTexture* overview_{nullptr};
     QSGTexture* palette_{nullptr};
+    const Lighting lighting_;
 };
 
 /// QSG texture backed by a QRhi texture with queued sub-region uploads.
@@ -80,6 +87,9 @@ class TerrainAtlasTexture final : public QSGDynamicTexture {
     bool hasAlphaChannel() const override { return false; }
     bool hasMipmaps() const override { return false; }
     bool updateTexture() override;
+    [[nodiscard]] bool create(QRhi* rhi);
+    // Resize the single-image overview at scene graph sync, before uploading.
+    [[nodiscard]] bool resizeOverview(QRhi* rhi, int side);
     void commitTextureOperations(QRhi* rhi, QRhiResourceUpdateBatch* updates) override;
 
     /// Transfer complete tile images with one lock per texture (render thread).

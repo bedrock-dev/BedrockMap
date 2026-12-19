@@ -75,7 +75,7 @@ namespace setting {
 #else
         float gpuAoStrength{0.15f};  // Ambient occlusion strength.
 #endif
-        int gpuAoSteps{8};                 // Samples per direction; 2, 4 or 8.
+        int gpuAoSteps{8};                 // AO quality presets: 2, 4 or 8.
         float gpuBevelStrength{1.0f};      // Bevel depth.
         float gpuBevelWidth{1.0f};         // Bevel width multiplier.
         float gpuSaturation{1.05f};        // Output saturation.
@@ -86,8 +86,10 @@ namespace setting {
         float gpuGrassHeightRange{320.0f};
 #ifdef Q_OS_ANDROID
         float gpuShadowStrength{0.0f};  // Mobile defaults to shadows off.
+        bool gpuShadowGaps{false};
 #else
         float gpuShadowStrength{0.7f};  // Composes with cpuShadowLevel.
+        bool gpuShadowGaps{true};
 #endif
         int gpuShadowStep{8};             // Shader step is 2.0 / this value.
         float gpuBiomeBlendBlocks{8.0f};  // Biome tint interpolation width in blocks.
@@ -129,7 +131,12 @@ namespace setting {
 
         // Cache
         int threadCount{8};
-        int regionCacheSize{16384};       // Approximate populated 8x8-chunk region entries.
+        int regionCacheSize{16384};  // Approximate populated 8x8-chunk region entries.
+#ifdef Q_OS_ANDROID
+        int regionCacheSizeMB{96};
+#else
+        int regionCacheSizeMB{512};
+#endif
         int emptyRegionCacheSize{65536};  // Empty-region markers.
 
         // Misc

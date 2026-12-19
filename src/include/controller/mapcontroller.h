@@ -84,6 +84,8 @@ class MapController final : public QObject {
     Q_INVOKABLE void cancelImport();
     void setEditingBlocked(bool blocked) { editing_blocked_ = blocked; }
 
+    /// Report the usable terrain slice count for devices without a full overview.
+    void setTerrainLayerBudget(int layers);
     Q_INVOKABLE void setViewportSize(const QSize& size);
     Q_INVOKABLE void setDimension(int dimension);
     Q_INVOKABLE void transformGesture(qreal factor, const QPointF& previous, const QPointF& position);
@@ -159,6 +161,7 @@ class MapController final : public QObject {
     void finishSelectionOperation();
 
     MapViewState& map_view_state_;
+    int terrain_layer_budget_{0};
     AppContext& context_;
     RegionImportController region_import_;
     AsyncLevelLoader* loader_{nullptr};

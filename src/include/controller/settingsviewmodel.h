@@ -43,6 +43,7 @@ class SettingsViewModel final : public QObject {
     Q_PROPERTY(double gpuSaturation READ gpuSaturation WRITE setGpuSaturation NOTIFY settingsChanged)
     Q_PROPERTY(double gpuBrightness READ gpuBrightness WRITE setGpuBrightness NOTIFY settingsChanged)
     Q_PROPERTY(double gpuBiomeBlendBlocks READ gpuBiomeBlendBlocks WRITE setGpuBiomeBlendBlocks NOTIFY settingsChanged)
+    Q_PROPERTY(bool gpuShadowGaps READ gpuShadowGaps WRITE setGpuShadowGaps NOTIFY settingsChanged)
     Q_PROPERTY(int gpuShadowStep READ gpuShadowStep WRITE setGpuShadowStep NOTIFY settingsChanged)
     Q_PROPERTY(int gpuTileSnapshotCacheSizeMB READ gpuTileSnapshotCacheSizeMB WRITE setGpuTileSnapshotCacheSizeMB NOTIFY settingsChanged)
     Q_PROPERTY(bool gpuHighDetailMap READ gpuHighDetailMap WRITE setGpuHighDetailMap NOTIFY settingsChanged)
@@ -108,6 +109,7 @@ class SettingsViewModel final : public QObject {
     double gpuSaturation() const { return values_.gpuSaturation; }
     double gpuBrightness() const { return values_.gpuBrightness; }
     double gpuBiomeBlendBlocks() const { return values_.gpuBiomeBlendBlocks; }
+    bool gpuShadowGaps() const { return values_.gpuShadowGaps; }
     int gpuShadowStep() const { return values_.gpuShadowStep; }
     int gpuTileSnapshotCacheSizeMB() const { return values_.gpuTileSnapshotCacheSizeMB; }
     bool gpuHighDetailMap() const { return values_.gpuHighDetailMap; }
@@ -176,6 +178,7 @@ class SettingsViewModel final : public QObject {
     void setGpuSaturation(double value);
     void setGpuBrightness(double value);
     void setGpuBiomeBlendBlocks(double value);
+    void setGpuShadowGaps(bool value);
     void setGpuShadowStep(int value);
     void setGpuTileSnapshotCacheSizeMB(int value);
     void setGpuHighDetailMap(bool value);

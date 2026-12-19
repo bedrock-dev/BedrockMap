@@ -52,31 +52,36 @@ bool TerrainAtlasTexture::hasPendingUploads() const {
     return pending_full_upload_ || !pending_uploads_.isEmpty();
 }
 
+bool TerrainAtlasTexture::create(QRhi* rhi) {
+    if (texture_) return true;
+    if (!rhi || size_.isEmpty()) return false;
+    texture_ = array_size_ > 1 ? rhi->newTextureArray(QRhiTexture::RGBA8, array_size_, size_) : rhi->newTexture(QRhiTexture::RGBA8, size_);
+    if (texture_ && texture_->create()) return true;
+    LOG_F(WARNING, "Terrain texture creation failed: %d x %d x %d, backend %d", size_.width(), size_.height(), array_size_,
+          static_cast<int>(rhi->backend()));
+    delete texture_;
+    texture_ = nullptr;
+    return false;
+}
+
+bool TerrainAtlasTexture::resizeOverview(QRhi* rhi, int side) {
+    Q_ASSERT(array_size_ == 1);
+    if (size_.width() == side) return true;
+    std::unique_ptr<QRhiTexture> next(rhi->newTexture(QRhiTexture::RGBA8, QSize(side, side)));
+    if (!next || !next->create()) return false;
+    if (texture_) texture_->deleteLater();
+    texture_ = next.release();
+    size_ = texture_->pixelSize();
+    pending_uploads_.clear();
+    return true;
+}
+
 void TerrainAtlasTexture::commitTextureOperations(QRhi* rhi, QRhiResourceUpdateBatch* updates) {
-    const RenderTimingScope timing(timings_.get(), QStringLiteral("RHI texture commit"));
-    // Only the first commit needs pending_image_: it is the whole atlas. Later
-    // commits carry sub-region uploads only, so they must not be skipped just
-    // because the full image has already been released.
     if (!rhi || !updates) return;
     const QMutexLocker lock(&mutex_);
-    if (!texture_) {
-        if (size_.isEmpty()) return;
-        texture_ =
-            array_size_ > 1 ? rhi->newTextureArray(QRhiTexture::RGBA8, array_size_, size_) : rhi->newTexture(QRhiTexture::RGBA8, size_);
-        if (!texture_ || !texture_->create()) {
-            LOG_F(ERROR, "Terrain atlas texture creation failed: %d x %d, backend %d, maximum texture size %d", size_.width(),
-                  size_.height(), static_cast<int>(rhi->backend()), rhi->resourceLimit(QRhi::TextureSizeMax));
-            delete texture_;
-            texture_ = nullptr;
-            pending_image_ = {};
-            pending_uploads_.clear();
-            pending_full_upload_ = false;
-            return;
-        }
-        pending_full_upload_ = true;
-    }
-
+    if (!create(rhi)) return;
     if (!pending_full_upload_ && pending_uploads_.isEmpty()) return;
+    const RenderTimingScope timing(timings_.get(), QStringLiteral("RHI texture commit"));
     // Qt 6.11 stores 16 upload entries inline. Crash dumps point to sizedFree
     // during growth of larger descriptions. Keep each description inline.
     constexpr qsizetype uploadBatchSize = 16;
@@ -110,9 +115,15 @@ void TerrainAtlasTexture::commitTextureOperations(QRhi* rhi, QRhiResourceUpdateB
 namespace {
     class TerrainArrayMaterialShader final : public QSGMaterialShader {
        public:
-        TerrainArrayMaterialShader() {
+        explicit TerrainArrayMaterialShader(TerrainArrayMaterial::Lighting lighting) {
             setShaderFileName(VertexStage, QStringLiteral(":/bedrockmap/shaders/terrainarray.vert.qsb"));
-            setShaderFileName(FragmentStage, QStringLiteral(":/bedrockmap/shaders/terrainarray.frag.qsb"));
+            if (lighting.ao) {
+                setShaderFileName(FragmentStage, lighting.shadows ? QStringLiteral(":/bedrockmap/shaders/terrainarray.frag.qsb")
+                                                                  : QStringLiteral(":/bedrockmap/shaders/terrainarray_ao.frag.qsb"));
+            } else {
+                setShaderFileName(FragmentStage, lighting.shadows ? QStringLiteral(":/bedrockmap/shaders/terrainarray_shadow.frag.qsb")
+                                                                  : QStringLiteral(":/bedrockmap/shaders/terrainarray_lite.frag.qsb"));
+            }
         }
 
         bool updateUniformData(RenderState& state, QSGMaterial* newMaterial, QSGMaterial*) override {
@@ -135,12 +146,13 @@ namespace {
             *texture = bound;
         }
     };
-    QSGMaterialType arrayType;
+    // Qt Quick caches the shader by material type.
+    QSGMaterialType arrayTypes[2][2];
 }  // namespace
 
 TerrainArrayMaterial::TerrainArrayMaterial(QSGTexture* color, QSGTexture* surface, QSGTexture* page_table, QSGTexture* overview,
-                                           QSGTexture* palette)
-    : color_(color), surface_(surface), page_table_(page_table), overview_(overview), palette_(palette) {
+                                           QSGTexture* palette, Lighting lighting)
+    : color_(color), surface_(surface), page_table_(page_table), overview_(overview), palette_(palette), lighting_(lighting) {
     setFlag(Blending, false);
 }
 
@@ -161,6 +173,8 @@ QSGTexture* TerrainArrayMaterial::texture(int binding) const {
     return nullptr;
 }
 
-QSGMaterialType* TerrainArrayMaterial::type() const { return &arrayType; }
+QSGMaterialType* TerrainArrayMaterial::type() const { return &arrayTypes[lighting_.ao][lighting_.shadows]; }
 
-QSGMaterialShader* TerrainArrayMaterial::createShader(QSGRendererInterface::RenderMode) const { return new TerrainArrayMaterialShader; }
+QSGMaterialShader* TerrainArrayMaterial::createShader(QSGRendererInterface::RenderMode) const {
+    return new TerrainArrayMaterialShader(lighting_);
+}

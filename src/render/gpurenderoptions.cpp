@@ -17,6 +17,7 @@ GpuRenderOptions gpuRenderOptionsFromSettings() {
     options.saturation = std::clamp(s.gpuSaturation, 0.0f, 2.0f);
     options.brightness = std::clamp(s.gpuBrightness, 0.0f, 2.0f);
     options.shadow_strength = std::clamp(s.gpuShadowStrength, 0.0f, 1.0f);
+    options.shadow_gaps = s.gpuShadowGaps;
     options.shadow_step = 2.0f / static_cast<float>(std::clamp(s.gpuShadowStep, 4, 32));
     options.biome_blend_blocks = std::clamp(s.gpuBiomeBlendBlocks, 0.0f, 16.0f);
 

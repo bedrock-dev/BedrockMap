@@ -12,13 +12,12 @@
 /// Tunables shared by every terrain renderer: atlas layout, region footprint,
 /// request budget and tile-generation budget.
 namespace terrain_render_config {
-    inline constexpr int atlas_size_pixels = 4096;
     /// Texels one region occupies at one texel per block, i.e. its block edge.
     inline constexpr int region_blocks = 128;
     inline constexpr int max_blocks_per_texel = constant::MAX_TERRAIN_BLOCKS_PER_TEXEL;
     inline constexpr int overview_texture_pixels = 4096;
-    /// Bound each eager scan pass; larger windows are expanded incrementally.
-    inline constexpr int max_requested_regions = 16384;
+    // Bound the number of immutable region leases held by queued samplers.
+    inline constexpr int max_tile_samples = 32;
     inline constexpr int max_tiles_per_poll = 32;
     /// Resident 128x128 slices in the color/surface texture arrays.
     /// 768 slices cost 96 MiB across the two arrays and cover a 4K viewport at
@@ -41,13 +40,7 @@ namespace terrain_render_config {
     /// per texel. terrain_common.glsl's MAX_LOD_INDEX is this minus one.
     inline constexpr int page_table_levels = 6;
     static_assert((1 << (page_table_levels - 1)) == max_blocks_per_texel, "one page-table slice per detailed level");
-    [[nodiscard]] constexpr bool atlasHoldsWholeTiles() {
-        for (int blocks_per_texel = 1; blocks_per_texel <= max_blocks_per_texel; blocks_per_texel *= 2)
-            if (atlas_size_pixels % (region_blocks / blocks_per_texel) != 0) return false;
-        return true;
-    }
-    static_assert(atlasHoldsWholeTiles(), "the atlas must hold a whole number of region tiles at every level");
-    static_assert(atlas_size_pixels % region_blocks == 0, "the atlas must hold at least one region tile");
+    static_assert(region_blocks % max_blocks_per_texel == 0, "every level must contain whole region pieces");
 }  // namespace terrain_render_config
 
 /// Inclusive rectangular window in region indices plus the requested content.
@@ -58,23 +51,29 @@ struct TerrainViewportRequest {
 
     int blocksPerTexel{1};
     bool overview{false};
+    TerrainProjection projection{TerrainProjection::TopDown};
 
     [[nodiscard]] bool operator==(const TerrainViewportRequest&) const = default;
 
     [[nodiscard]] bool canReuseWith(const TerrainViewportRequest& next) const {
-        return dimension == next.dimension && layer == next.layer && blocksPerTexel == next.blocksPerTexel && overview == next.overview &&
-               regions.isValid() && regions.intersects(next.regions);
+        return projection == next.projection && dimension == next.dimension && layer == next.layer &&
+               blocksPerTexel == next.blocksPerTexel && overview == next.overview && regions.isValid() && regions.intersects(next.regions);
     }
 };
 
 /// Fixed-point height encoding shared with terrain_common.glsl.
 ///
-/// A surface texel packs solid height (bits 0-9), top height (bits 10-19),
-/// biome id (bits 20-27) and material flags (bits 28-31). Code zero is void;
-/// non-void heights are biased by 512 and cover -127 through 511.
+/// Full resolution packs water bed or shadow gap (0-9), top (10-19), biome (20-27)
+/// and material flags (28-31). Coarser levels store peak height, mean top,
+/// peak fraction among valid columns, and a 3-bit light weight instead.
+/// Colour alpha records the valid area fraction. Bit 31 always means
+/// missing chunk. Zero top is void. Heights are biased by 512.
 /// A packed value of zero is reserved for "not uploaded yet" (cleared layer).
 namespace terrain_height_codec {
     inline constexpr int height_bits{10};
+    inline constexpr int thickness_bits{4};
+    inline constexpr int max_thickness{(1 << thickness_bits) - 1};
+    inline constexpr int max_gap{(1 << (height_bits - thickness_bits)) - 1};
     inline constexpr int max_code{(1 << height_bits) - 1};
     inline constexpr int height_bias{512};
     inline constexpr int void_code{0};
@@ -122,20 +121,12 @@ namespace terrain_material_flags {
     }
 }  // namespace terrain_material_flags
 
-/// Turns a baked ChunkRegion into terrain tiles. One texel covers
-/// `blocks_per_texel` blocks and samples the low-coordinate block of each
-/// footprint.
-/// The bake itself is never regenerated per level - only this sampling changes.
+/// Full resolution keeps the raw material. Coarser levels aggregate tinted
+/// colours in linear light and carry lighting statistics in the same bytes.
 class TerrainTiles final {
    public:
     [[nodiscard]] static TerrainTileSnapshot buildSnapshot(const ChunkRegion& region, const region_pos& pos, int blocks_per_texel,
-                                                           int layer);
-    /// Raw, untinted palette colour (the shader applies the biome tint); the
-    /// biome layer uses the categorically coloured biome bake instead.
-    [[nodiscard]] static QImage colorTile(const ChunkRegion& region, int blocks_per_texel, bool biome_layer);
-    /// Packed solid/top heights, biome id and material flags. Tint and water
-    /// flags are omitted when `material_tint` is false (biome layer).
-    [[nodiscard]] static QImage surfaceTile(const ChunkRegion& region, int blocks_per_texel, bool material_tint = true);
+                                                           int layer, TerrainProjection projection = TerrainProjection::TopDown);
     /// Three rows of tint colours indexed by biome id: water, leaves, grass.
     [[nodiscard]] static QImage biomePaletteImage();
     /// Texels one region occupies at a level, i.e. region_blocks / level.

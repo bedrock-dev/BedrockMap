@@ -3,6 +3,8 @@
 #include <QObject>
 #include <QSize>
 #include <QString>
+#include <bit>
+#include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
@@ -51,9 +53,18 @@ namespace benchmark {
         };
 
         bool parseOptions(const std::vector<std::string_view>& arguments, Options& options) {
-            if (arguments.size() != 1 || arguments.front() == "--help" || arguments.front() == "-h") return false;
+            if (arguments.empty() || arguments.size() > 3 || arguments.front() == "--help" || arguments.front() == "-h") return false;
             options.world_path = std::string(arguments.front());
-            return true;
+            const auto parse = [](std::string_view arg, int& value) {
+                const auto end = arg.data() + arg.size();
+                const auto result = std::from_chars(arg.data(), end, value);
+                return result.ec == std::errc{} && result.ptr == end;
+            };
+            auto& tile = options.tile;
+            if (arguments.size() >= 2 && !parse(arguments[1], tile.blocks_per_texel)) return false;
+            if (arguments.size() == 3 && !parse(arguments[2], tile.layer)) return false;
+            return tile.blocks_per_texel > 0 && tile.blocks_per_texel <= constant::MAX_TERRAIN_BLOCKS_PER_TEXEL &&
+                   std::has_single_bit(static_cast<unsigned>(tile.blocks_per_texel)) && tile.layer >= 0 && tile.layer <= 2;
         }
 
         std::optional<region_pos> findFirstRegion(bl::bedrock_level& level) {
@@ -124,7 +135,7 @@ namespace benchmark {
     int runRegionBake(const std::vector<std::string_view>& arguments) {
         Options options;
         if (!parseOptions(arguments, options)) {
-            std::printf("Usage: BedrockMapBenchmark region-bake <world-path>\n");
+            std::printf("Usage: BedrockMapBenchmark region-bake <world-path> [blocks-per-texel] [layer]\n");
             return 1;
         }
 
@@ -146,7 +157,8 @@ namespace benchmark {
             std::printf("region-bake: no chunk region was found in '%s'.\n", options.world_path.c_str());
             return 1;
         }
-        const MapFilter filter;
+        MapFilter filter;
+        filter.cave_mode_ = options.tile.layer == 2;
         const BenchmarkTimer timer(options.timer);
         int invocation = 0;
         bool valid = true;
@@ -154,7 +166,8 @@ namespace benchmark {
 
         std::printf("\n== region bake ==\n");
         std::printf("world: %s\n", options.world_path.c_str());
-        std::printf("region: (%d, %d), dimension %d, tile bpt 1 layer 0\n", region->x, region->z, region->dim);
+        std::printf("region: (%d, %d), dimension %d, tile bpt %d layer %d\n", region->x, region->z, region->dim,
+                    options.tile.blocks_per_texel, options.tile.layer);
         std::printf("runs: 1 warmup, 3 measured\n");
         std::printf("Uses the production LoadRegionTask, filter, chunk storage and tile builder.\n");
         std::fflush(stdout);

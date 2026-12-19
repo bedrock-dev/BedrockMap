@@ -479,19 +479,27 @@ QImage ChunkCoordsIndex::overviewImage(int dimension, const QRect& chunks, const
 
 std::vector<bl::chunk_pos> ChunkCoordsIndex::terrainRegions(int dimension, const QRect& regions) const {
     auto lock = lockForInteractive();
-    std::unordered_set<bl::chunk_pos> present;
     const auto dim = regions_by_dimension_.find(dimension);
-    if (dim == regions_by_dimension_.end()) return {};
-    for (const auto& region : dim->second) {
-        const QRect page(region.x() / constant::RW, region.z() / constant::RW, CoordsRegion::SIZE / constant::RW,
-                         CoordsRegion::SIZE / constant::RW);
-        if (!regions.intersects(page)) continue;
-        region.forEachPresentChunk([&](int x, int z) {
-            const auto pos = constant::c2r({x, z, dimension});
-            if (regions.contains(QPoint(pos.x / constant::RW, pos.z / constant::RW))) present.insert(pos);
-        });
+    if (dim == regions_by_dimension_.end() || regions.isEmpty()) return {};
+    // Query only the index pages intersected by this bounded scan batch.
+    // Aligned terrain regions never straddle a coordinate page.
+    constexpr int span = CoordsRegion::SIZE / constant::RW;
+    const auto first = CoordsRegion::fromChunk({regions.left() * constant::RW, regions.top() * constant::RW, dimension});
+    std::vector<bl::chunk_pos> present;
+    for (int x = first.x() / constant::RW; x <= regions.right(); x += span) {
+        for (int z = first.z() / constant::RW; z <= regions.bottom(); z += span) {
+            const auto page = dim->second.find(CoordsRegion(x * constant::RW, z * constant::RW));
+            if (page == dim->second.end()) continue;
+            const auto clipped = regions.intersected(QRect(x, z, span, span));
+            for (int i = clipped.left(); i <= clipped.right(); ++i) {
+                for (int j = clipped.top(); j <= clipped.bottom(); ++j) {
+                    const bl::chunk_pos pos{i * constant::RW, j * constant::RW, dimension};
+                    if (page->containsAnyChunk(pos, constant::RW)) present.push_back(pos);
+                }
+            }
+        }
     }
-    return {present.begin(), present.end()};
+    return present;
 }
 
 bool ChunkCoordsIndex::remove(const bl::chunk_pos& pos) {

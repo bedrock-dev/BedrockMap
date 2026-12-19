@@ -529,6 +529,13 @@ Item {
                     id: renderingCategory
                     title: qsTr("Rendering")
                     SettingGroup {
+                        title: qsTr("Map view")
+                        SettingSwitchRow {
+                            label: qsTr("Fixed oblique view (preview, browse only)")
+                            setting: "gpuOrthographicView"
+                        }
+                    }
+                    SettingGroup {
                         title: qsTr("Backend")
                         SettingComboRow {
                             label: qsTr("Graphics backend")
@@ -542,6 +549,7 @@ Item {
                         SettingSliderRow {
                             label: qsTr("Shadow strength")
                             setting: "gpuShadowStrength"
+                            stepSize: 0.01
                             from: 0
                             to: 1
                         }
@@ -550,9 +558,14 @@ Item {
                             setting: "gpuShadowStep"
                             values: [4, 8, 16, 32]
                         }
+                        SettingSwitchRow {
+                            label: qsTr("Light through gaps under overhangs")
+                            setting: "gpuShadowGaps"
+                        }
                         SettingSliderRow {
                             label: qsTr("Ambient occlusion")
                             setting: "gpuAoStrength"
+                            stepSize: 0.01
                             from: 0
                             to: 1
                         }
@@ -580,6 +593,7 @@ Item {
                         SettingSliderRow {
                             label: qsTr("Bevel strength")
                             setting: "gpuBevelStrength"
+                            stepSize: 0.01
                             from: 0
                             to: 1
                         }
@@ -592,6 +606,7 @@ Item {
                         SettingSliderRow {
                             label: qsTr("Biome blend blocks")
                             setting: "gpuBiomeBlendBlocks"
+                            stepSize: 0.1
                             from: 0
                             to: 16
                         }
@@ -944,6 +959,7 @@ Item {
         property real from
         property real to
         readonly property int decimals: (row.to - row.from) >= 10 ? 1 : 2
+        property real stepSize: 0
         RowLayout {
             Layout.preferredWidth: row.trailingWidth
             Layout.maximumWidth: row.trailingWidth
@@ -953,6 +969,8 @@ Item {
                 Layout.fillWidth: true
                 from: row.from
                 to: row.to
+                stepSize: row.stepSize
+                snapMode: stepSize > 0 ? Slider.SnapAlways : Slider.NoSnap
                 onMoved: App.settings[row.setting] = value
             }
             Label {

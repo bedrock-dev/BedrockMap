@@ -145,7 +145,17 @@ Item {
             session.titleBarNavigationIndex = entry.navigationIndex
     }
 
-    readonly property var workspaceShortcutEntries: ShortcutRegistry.map.concat(ShortcutRegistry.chunk)
+    readonly property var workspaceShortcutEntries: canvas.browseOnly ? ShortcutRegistry.map.filter(entry
+                                                                                                    => entry.command.startsWith(
+                                                                                                           "dimension")
+                                                                                                       || entry.command
+                                                                                                       === "layerTerrain"
+                                                                                                       || entry.command
+                                                                                                       === "layerBiome"
+                                                                                                       || entry.command
+                                                                                                       === "toggleFilters") :
+                                                                        ShortcutRegistry.map.concat(
+                                                                            ShortcutRegistry.chunk)
 
     // Shortcut definitions are shared, while their actions remain owned by the
     // workspace that has access to the current map controller and canvas.
@@ -587,6 +597,7 @@ Item {
 
             MapLayerPanel {
                 id: layerPanel
+                browseOnly: canvas.browseOnly
                 visible: workspace.layerPanelOpen
                 z: 2
                 width: Math.max(0, Math.min(360, parent.width - Theme.gapMedium * 2))
@@ -674,6 +685,7 @@ Item {
 
             MapFilterPanel {
                 id: mapFilterPanel
+                browseOnly: canvas.browseOnly
                 visible: workspace.mapFilterPanelOpen
                 z: 2
                 width: Math.max(0, Math.min(360, parent.width - Theme.gapMedium * 2))
@@ -720,7 +732,7 @@ Item {
                     }
 
                     AppIconButton {
-                        visible: Theme.touch
+                        visible: Theme.touch && !canvas.browseOnly
                         enabled: !canvas.importActive && !canvas.inputBlocked
                         iconName: "selection"
                         label: canvas.selectionToolActive ? qsTr("Exit selection mode (%1 chunks)").arg(

@@ -28,6 +28,13 @@
 namespace {
     constexpr qreal minimum_entity_scale = 4.0;
 
+    // Keep reusable geometry owned by the scene graph even while hidden.
+    void hideGeometry(QSGGeometryNode* node) {
+        if (!node || !node->geometry()->vertexCount()) return;
+        node->geometry()->setVertexCount(0);
+        node->markDirty(QSGNode::DirtyGeometry);
+    }
+
     const IconAtlas& markerIconAtlas(const ResourceManager& resources) {
         static const IconAtlas atlas = [&resources] {
             IconAtlas result;
@@ -530,7 +537,7 @@ void MapOverlayQuickItem::updateGridNode(QSGNode* root) {
     const bool draw_minor = grid_visible_ && scale > 64.0;
     const bool draw_major = grid_visible_ && scale > 1.0;
     if ((!draw_minor && !draw_major) || width() <= 0.0 || height() <= 0.0) {
-        if (grid_node_ && grid_node_->parent()) root->removeChildNode(grid_node_);
+        hideGeometry(grid_node_);
         return;
     }
 
@@ -552,7 +559,7 @@ void MapOverlayQuickItem::updateGridNode(QSGNode* root) {
     const int major_horizontal = draw_major ? (major_max_z - major_min_z) / major_step + 1 : 0;
     const int line_count = minor_vertical + minor_horizontal + major_vertical + major_horizontal;
     if (line_count <= 0) {
-        if (grid_node_ && grid_node_->parent()) root->removeChildNode(grid_node_);
+        hideGeometry(grid_node_);
         return;
     }
 
@@ -587,6 +594,7 @@ void MapOverlayQuickItem::updateGridNode(QSGNode* root) {
         grid_node_->setGeometry(geometry);
         grid_vertex_capacity_ = required_vertices;
     }
+    geometry->setVertexCount(required_vertices);
 
     auto* vertices = geometry->vertexDataAsColoredPoint2D();
     int vertex = 0;
@@ -797,7 +805,7 @@ QSGNode* MapOverlayQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         sprites = entity_sprites_;
     }
     if (!sprites || sprites->isEmpty() || !entities_visible_) {
-        if (sprite_node_ && sprite_node_->parent()) root->removeChildNode(sprite_node_);
+        hideGeometry(sprite_node_);
         return root;
     }
 
@@ -835,10 +843,9 @@ QSGNode* MapOverlayQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         ++visible_count;
     }
     if (!visible_count) {
-        if (sprite_node_->parent()) root->removeChildNode(sprite_node_);
+        hideGeometry(sprite_node_);
         return root;
     }
-    if (!sprite_node_->parent()) root->appendChildNode(sprite_node_);
 
     auto* geometry = sprite_node_->geometry();
     const int required_vertices = visible_count * 6;

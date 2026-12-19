@@ -2486,6 +2486,14 @@
         <translation>密钥</translation>
     </message>
     <message>
+        <source>Map view</source>
+        <translation>地图视图</translation>
+    </message>
+    <message>
+        <source>Fixed oblique view (preview, browse only)</source>
+        <translation>固定斜视（预览，仅浏览）</translation>
+    </message>
+    <message>
         <source>Backend</source>
         <translation>后端</translation>
     </message>
@@ -2496,6 +2504,10 @@
     <message>
         <source>Shadow strength</source>
         <translation>阴影强度</translation>
+    </message>
+    <message>
+        <source>Light through gaps under overhangs</source>
+        <translation>光线穿过悬空方块下方的空隙</translation>
     </message>
     <message>
         <source>Ambient occlusion</source>
@@ -3140,6 +3152,15 @@
     <message>
         <source>Delete failed</source>
         <translation>删除失败</translation>
+    </message>
+</context>
+<context>
+    <name>TerrainQuickItem</name>
+    <message>
+        <source>
+AO %1 | Shadows %2 | Bevel %3</source>
+        <translation>
+AO %1 | 阴影 %2 | 倒角 %3</translation>
     </message>
 </context>
 <context>

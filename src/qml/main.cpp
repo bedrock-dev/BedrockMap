@@ -30,6 +30,8 @@ namespace {
     }
 
     void setupGraphicsBackend() {
+        // Qt decides whether to allocate GPU timestamps when creating the scene graph.
+        if (setting::current().showMapDebugButton && !qEnvironmentVariableIsSet("QSG_RHI_PROFILE")) qputenv("QSG_RHI_PROFILE", "1");
         if (qEnvironmentVariableIsSet("QSG_RHI_BACKEND")) {
             LOG_F(INFO, "Qt Quick render backend environment override: %s", qgetenv("QSG_RHI_BACKEND").constData());
             return;
@@ -53,9 +55,6 @@ namespace {
 
 int main(int argc, char* argv[]) {
     platform::installCrashHandler();
-#if defined(BEDROCKMAP_ENABLE_RENDER_TIMINGS)
-    if (!qEnvironmentVariableIsSet("QSG_RHI_PROFILE")) qputenv("QSG_RHI_PROFILE", "1");
-#endif
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     QGuiApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("BedrockMap"));

@@ -5,17 +5,14 @@
 
 #include <QColor>
 #include <QElapsedTimer>
-#include <QHash>
 #include <QImage>
-#include <QMutex>
 #include <QPointF>
 #include <QPointer>
 #include <QQuickItem>
 #include <QRect>
-#include <QSet>
+#include <QRegion>
 #include <QTimer>
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -27,231 +24,7 @@
 #include "render/rendertimings.h"
 #include "render/terraindataprovider.h"
 #include "render/terraintiles.h"
-#include "terrainmaterial.h"
-
-class QSGGeometryNode;
-class QSGNode;
-class TerrainAtlasTexture;
-class TerrainArrayMaterial;
-class QQuickWindow;
-
-struct TerrainRenderSettingsSnapshot {
-    GpuRenderOptions gpu;
-    int cpuShadowLevel{150};
-    bool highDetailMap{false};
-    /// Requested tile-array slices; the render thread clamps to the device limit.
-    int tileLayers{terrain_render_config::tile_array_layers};
-};
-
-/// Immutable GUI-to-render view state. The render thread consumes one instance
-/// for the complete frame, so camera, viewport and LOD cannot mix across input
-/// updates.
-struct TerrainFrameState {
-    MapCameraState camera;
-    TerrainViewportRequest request;
-    std::shared_ptr<const TerrainRenderSettingsSnapshot> settings;
-    int requestedBlocksPerTexel{1};
-    bool overviewOnly{false};
-    bool transparentVoid{false};
-};
-
-struct TerrainWorldTileKey {
-    int lod{1};
-    int x{0};
-    int z{0};
-    int dimension{0};
-    int layer{0};
-    bool operator==(const TerrainWorldTileKey& other) const {
-        return lod == other.lod && x == other.x && z == other.z && dimension == other.dimension && layer == other.layer;
-    }
-};
-struct TerrainWorldTileReady {
-    TerrainWorldTileKey key;
-    QImage color;
-    QImage surface;
-    QPoint destination;
-    bool empty{false};
-};
-
-struct TerrainFrameMetrics {
-    int terrainSlots{0};
-    int loadingSlots{0};
-    int emptySlots{0};
-    int blocksPerTexel{1};
-    int atlasSlotsPerSide{0};
-    int uploadedTiles{0};
-};
-
-inline std::size_t qHash(const TerrainWorldTileKey& key, std::size_t seed = 0) noexcept {
-    std::size_t value = static_cast<std::size_t>(static_cast<std::uint32_t>(key.lod));
-    value = value * 1315423911u + static_cast<std::uint32_t>(key.x);
-    value = value * 1315423911u + static_cast<std::uint32_t>(key.z);
-    value = value * 1315423911u + static_cast<std::uint32_t>(key.dimension);
-    value = value * 1315423911u + static_cast<std::uint32_t>(key.layer);
-    return value ^ seed;
-}
-
-/// Scene-graph objects reset together. Qt owns the material and textures through
-/// the geometry node, so these pointers must remain non-owning.
-struct ArrayGpuResources {
-    QSGGeometryNode* node{nullptr};
-    TerrainArrayMaterial* material{nullptr};
-    TerrainAtlasTexture* color{nullptr};
-    TerrainAtlasTexture* surface{nullptr};
-    TerrainAtlasTexture* pageTable{nullptr};
-    TerrainAtlasTexture* overview{nullptr};
-    QImage biomePalette;
-
-    void resetPointers() {
-        node = nullptr;
-        material = nullptr;
-        color = nullptr;
-        surface = nullptr;
-        pageTable = nullptr;
-        overview = nullptr;
-    }
-};
-
-/// Render-thread tile residency and page-table bookkeeping.
-struct ArrayTilePool {
-    QRect overviewChunks;
-    qint64 overviewCacheKey{0};
-    QHash<TerrainWorldTileKey, int> tileLayers;
-    QHash<int, quint64> layerLastUsed;
-    QHash<int, quint64> retiringLayers;
-    QSet<TerrainWorldTileKey> uploadedTiles;
-    QSet<TerrainWorldTileKey> terrainTiles;
-    QVector<int> freeLayers;
-    std::array<QImage, terrain_render_config::page_table_levels> pageTableImages;
-    /// Slices last queued for upload; a rebuilt slice is uploaded only if it differs.
-    std::array<QImage, terrain_render_config::page_table_levels> uploadedPageTables;
-    /// Set when residency changes; the page table is rebuilt only then or when
-    /// the visible region window moves.
-    bool pageTableDirty{true};
-    QRect pageTableWindow;
-    int activeLod{1};
-    int activeDimension{-1};
-    int activeLayer{-1};
-    /// Slices in the current color/surface arrays.
-    int layerCount{0};
-    quint64 frameCounter{0};
-    QSizeF geometrySize;
-    TerrainArrayUniformBody lastUniforms;
-    bool hasLastUniforms{false};
-    /// Shared transparent image that clears a reused packed layer.
-    QImage clearLayerImage;
-    bool layersExhaustedLogged{false};
-
-    void clearResidency() {
-        tileLayers.clear();
-        layerLastUsed.clear();
-        retiringLayers.clear();
-        uploadedTiles.clear();
-        terrainTiles.clear();
-        freeLayers.clear();
-        pageTableDirty = true;
-    }
-
-    void initializeFreeLayers(int layer_count) {
-        freeLayers.clear();
-        freeLayers.reserve(layer_count);
-        for (int layer = 0; layer < layer_count; ++layer) freeLayers.push_back(layer);
-    }
-
-    void resetOverview() {
-        overviewChunks = {};
-        overviewCacheKey = 0;
-    }
-
-    void resetForRendererLoss(int layer_count) {
-        resetOverview();
-        clearResidency();
-        initializeFreeLayers(layer_count);
-        activeDimension = -1;
-        activeLayer = -1;
-        // The new page-table texture has undefined contents; upload every slice.
-        uploadedPageTables.fill({});
-        pageTableWindow = {};
-        geometrySize = {};
-        hasLastUniforms = false;
-    }
-
-    void resetForViewChange(int dimension, int layer, int layer_count) {
-        resetOverview();
-        clearResidency();
-        initializeFreeLayers(layer_count);
-        activeDimension = dimension;
-        activeLayer = layer;
-    }
-};
-
-struct TerrainOverviewSnapshot {
-    QImage image;
-    QRect chunks;
-    int dimension{-1};
-};
-
-/// GUI-to-render hand-off. All fields are protected by the same mutex.
-struct TileDeliveryQueue {
-    mutable QMutex mutex;
-    QVector<TerrainWorldTileReady> readyTiles;
-    QImage overview;
-    QRect overviewChunks;
-    int overviewDimension{-1};
-
-    void clear() {
-        const QMutexLocker lock(&mutex);
-        readyTiles.clear();
-        overview = {};
-        overviewChunks = {};
-        overviewDimension = -1;
-    }
-
-    void pushTile(TerrainWorldTileReady tile) {
-        const QMutexLocker lock(&mutex);
-        readyTiles.append(std::move(tile));
-    }
-
-    [[nodiscard]] QVector<TerrainWorldTileReady> takeTiles() {
-        const QMutexLocker lock(&mutex);
-        QVector<TerrainWorldTileReady> result;
-        result.swap(readyTiles);
-        return result;
-    }
-
-    void restoreTiles(QVector<TerrainWorldTileReady> tiles) {
-        const QMutexLocker lock(&mutex);
-        tiles += readyTiles;
-        readyTiles = std::move(tiles);
-    }
-
-    void setOverview(QImage image, const QRect& chunks, int dimension) {
-        const QMutexLocker lock(&mutex);
-        overview = std::move(image);
-        overviewChunks = chunks;
-        overviewDimension = dimension;
-    }
-
-    [[nodiscard]] TerrainOverviewSnapshot overviewSnapshot() const {
-        const QMutexLocker lock(&mutex);
-        return {overview, overviewChunks, overviewDimension};
-    }
-};
-
-struct FrameStateChannel {
-    mutable QMutex mutex;
-    std::shared_ptr<const TerrainFrameState> state;
-
-    void publish(std::shared_ptr<const TerrainFrameState> next) {
-        const QMutexLocker lock(&mutex);
-        state = std::move(next);
-    }
-
-    [[nodiscard]] std::shared_ptr<const TerrainFrameState> take() const {
-        const QMutexLocker lock(&mutex);
-        return state;
-    }
-};
+#include "topdownrenderer.h"
 
 /// Scene Graph terrain layer backed by renderer-neutral surface snapshots.
 class TerrainQuickItem : public QQuickItem {
@@ -326,10 +99,7 @@ class TerrainQuickItem : public QQuickItem {
     void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
 
    private:
-    void syncViewState();
-    void publishFrameState();
-    QSGNode* updateArrayPaintNode(QSGNode* oldNode, const MapCameraState& camera, int requestedBlocksPerTexel, bool overviewOnly,
-                                  bool transparentVoid, const std::shared_ptr<const TerrainRenderSettingsSnapshot>& render_settings);
+    void syncViewState(bool settled = false);
     void queueArrayRegionPiece(int regionX, int regionZ, int dimension, int blocksPerTexel, int layer, const QImage& color,
                                const QImage& surface, bool empty);
     void connectFrameTimings(QQuickWindow* window);
@@ -339,24 +109,10 @@ class TerrainQuickItem : public QQuickItem {
     double frames_per_second_{0.0};
     QList<QMetaObject::Connection> frame_connections_;
     QPointer<QQuickWindow> input_window_;
-    /// Pushes the visible window and the layer to the provider (GUI thread).
-    void publishViewport();
-
-    /// Shadow ray reach in blocks; 0 when shadows are off.
-    [[nodiscard]] static int shadowReachBlocks(const GpuRenderOptions& gpu);
     /// Repaint this item and the window, again on the next event-loop pass for
     /// a scene graph that is still being created.
     void requestWindowRepaint();
-    /// Atlas level that covers the current viewport: the smallest level whose atlas spans
-    /// the view, with hysteresis so a zoom across a band does not rebuild it.
-    [[nodiscard]] int blocksPerTexelFor() const;
-    [[nodiscard]] bool detailedTileMode() const;
-    /// Coalesce camera-driven LOD changes until the target has stayed stable.
-    void scheduleLodRequest();
-    void commitLodRequest(int level);
-    void initializeRenderSettings();
     void refreshMetrics();
-    void publishMetrics(const TerrainFrameMetrics& metrics);
 
     QPointer<MapController> controller_;
     QColor checker_color_{20, 20, 20};
@@ -366,21 +122,17 @@ class TerrainQuickItem : public QQuickItem {
     MapCameraState camera_;
     /// Last published demand, with its window expressed in region indices.
     TerrainViewportRequest request_;
-    FrameStateChannel frame_state_channel_;
-    ArrayGpuResources array_gpu_;
-    ArrayTilePool array_tile_pool_;
+    bool transparent_void_{false};
+    TopDownRenderer top_down_;
+    bool showing_oblique_{false};
     TileDeliveryQueue tile_delivery_;
-    std::shared_ptr<const TerrainRenderSettingsSnapshot> render_settings_;
-    /// Blocks per texel the provider has been asked to re-sample the window at.
-    /// Publication uses the latest layout-level refill snapshot; edge slots may fill later.
-    std::atomic<int> requested_blocks_per_texel_{1};
+    const TerrainRenderSettingsSnapshot render_settings_;
     int candidate_blocks_per_texel_{1};
     QTimer lod_settle_timer_;
     /// Incremented whenever the renderer is attached to another world. The
     /// scene-graph thread consumes it once, before sampling anything, so state
     /// owned by the previous session can never reach the new world's atlas.
     std::atomic<quint64> render_reset_generation_{0};
-    quint64 applied_render_reset_generation_{0};
     /// Slices the render thread created after clamping to the device limit;
     /// bounds the level of detail the GUI thread may request.
     std::atomic<int> created_tile_layers_{0};
@@ -392,7 +144,7 @@ class TerrainQuickItem : public QQuickItem {
     std::atomic_bool metrics_enabled_{false};
     std::atomic<int> frame_uploaded_tiles_{0};
     std::atomic<int> frame_upload_lod_{1};
-    mutable QMutex metrics_mutex_;
+    // Written only during scene-graph sync, read by the GUI metrics timer.
     TerrainFrameMetrics published_metrics_;
     TerrainFrameMetrics display_metrics_;
 };

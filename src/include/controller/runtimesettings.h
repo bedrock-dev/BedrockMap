@@ -11,6 +11,7 @@ class RuntimeSettings final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool collapseSidebarOnStartup READ collapseSidebarOnStartup CONSTANT)
     Q_PROPERTY(bool showMapDebugButton READ showMapDebugButton CONSTANT)
+    Q_PROPERTY(bool gpuOrthographicView READ gpuOrthographicView CONSTANT)
     Q_PROPERTY(bool showMapStatusBar READ showMapStatusBar CONSTANT)
     Q_PROPERTY(QString tileColorScheme READ tileColorScheme CONSTANT)
     Q_PROPERTY(double panInertia READ panInertia CONSTANT)
@@ -26,6 +27,7 @@ class RuntimeSettings final : public QObject {
 
     [[nodiscard]] bool collapseSidebarOnStartup() const { return values_.collapseSidebarOnStartup; }
     [[nodiscard]] bool showMapDebugButton() const { return values_.showMapDebugButton; }
+    [[nodiscard]] bool gpuOrthographicView() const { return values_.gpuOrthographicView; }
     [[nodiscard]] bool showMapStatusBar() const { return values_.showMapStatusBar; }
     [[nodiscard]] QString tileColorScheme() const { return values_.tileColorScheme; }
     [[nodiscard]] double panInertia() const { return values_.panInertia; }

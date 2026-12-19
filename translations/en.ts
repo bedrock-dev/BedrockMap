@@ -2486,6 +2486,14 @@
         <translation>Secret key</translation>
     </message>
     <message>
+        <source>Map view</source>
+        <translation>Map view</translation>
+    </message>
+    <message>
+        <source>Fixed oblique view (preview, browse only)</source>
+        <translation>Fixed oblique view (preview, browse only)</translation>
+    </message>
+    <message>
         <source>Backend</source>
         <translation>Backend</translation>
     </message>
@@ -2496,6 +2504,10 @@
     <message>
         <source>Shadow strength</source>
         <translation>Shadow strength</translation>
+    </message>
+    <message>
+        <source>Light through gaps under overhangs</source>
+        <translation>Light through gaps under overhangs</translation>
     </message>
     <message>
         <source>Ambient occlusion</source>
@@ -3140,6 +3152,15 @@
     <message>
         <source>Delete failed</source>
         <translation>Delete failed</translation>
+    </message>
+</context>
+<context>
+    <name>TerrainQuickItem</name>
+    <message>
+        <source>
+AO %1 | Shadows %2 | Bevel %3</source>
+        <translation>
+AO %1 | Shadows %2 | Bevel %3</translation>
     </message>
 </context>
 <context>

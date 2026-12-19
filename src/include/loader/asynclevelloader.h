@@ -52,10 +52,8 @@ class AsyncLevelLoader : public QObject {
    signals:
     void dirtyChanged();
     void chunksChanged(const QRegion& region, int dimension);
-    /// A specific region tile finished baking and is ready for a renderer.
-    void regionTileReady(region_pos region);
-    /// First tile generated in the same worker task as the region bake.
-    void regionSnapshotReady(region_pos region, int blocksPerTexel, int layer, const QImage& color, const QImage& surface, bool hasChunks);
+    /// Published on the owner thread after validating the bake ticket.
+    void regionBaked(const RegionRenderResult& result);
     /// Initial coordinate scan progress, forwarded from ChunkCoordsService.
     void chunkCoordsPreloadProgress(qulonglong scannedKeys, qulonglong chunks);
     /// The initial coordinate scan completed; the map can enter the
@@ -142,6 +140,7 @@ class AsyncLevelLoader : public QObject {
     /*region cache*/
     /// Region bake state: unloaded, known empty, or ready.
     enum class RegionState { Unloaded, Empty, Ready };
+    RegionState terrainRegionState(const region_pos& rp);
     RegionState regionState(const region_pos& rp, const ChunkRegion** region);
 
     /// Three-state chunk presence from the completed coordinate index.
@@ -154,8 +153,6 @@ class AsyncLevelLoader : public QObject {
     BlockTipsInfo getBlockTips(const bl::block_pos& p, int dim);
 
     std::string getBlockName(const bl::block_pos& p, int dim);
-
-    std::vector<bl::hardcoded_spawn_area> getHSAs(const region_pos& rp);
 
     /*Modify*/
     [[nodiscard]] std::unique_ptr<bl::chunk> readChunk(const bl::chunk_pos& p, bl::chunk_load_policy policy = bl::chunk_load_policy::All);
@@ -209,7 +206,6 @@ class AsyncLevelLoader : public QObject {
     std::atomic_bool transparent_void_{false};
     bool render_active_{false};
     TerrainTileRequest pending_tile_request_;
-    quint64 next_region_revision_{0};
     bool preload_all_chunk_coords_{false};
     bool chunk_overview_enabled_{false};
     std::optional<bl::vec3> world_spawn_position_;

@@ -194,10 +194,13 @@ setting::Settings setting::read() {
     if (loaded.renderBackend == QStringLiteral("d3d11")) loaded.renderBackend = QStringLiteral("automatic");
 #endif
     loaded.gpuOrthographicView = s.value("gpu_orthographic_view", loaded.gpuOrthographicView).toBool();
+    // Match the QML label's double precision rounding for legacy continuous sliders.
+    // Even a tiny positive strength that displays as 0.00 would enable all samples.
+    const auto strength = [](float value) { return value >= 0.005 ? std::min(value, 1.0f) : 0.0f; };
     const float stored_ao_strength = s.value("gpu_ao_strength", loaded.gpuAoStrength).toFloat();
-    loaded.gpuAoStrength = std::clamp(stored_ao_strength, 0.0f, 1.0f);
+    loaded.gpuAoStrength = strength(stored_ao_strength);
     loaded.gpuAoSteps = normalizeAoSteps(s.value("gpu_ao_steps", loaded.gpuAoSteps).toInt());
-    loaded.gpuBevelStrength = std::clamp(s.value("gpu_bevel_strength", loaded.gpuBevelStrength).toFloat(), 0.0f, 1.0f);
+    loaded.gpuBevelStrength = strength(s.value("gpu_bevel_strength", loaded.gpuBevelStrength).toFloat());
     loaded.gpuBevelWidth = std::clamp(s.value("gpu_bevel_width", loaded.gpuBevelWidth).toFloat(), 0.25f, 2.0f);
     loaded.gpuSaturation = std::clamp(s.value("gpu_saturation", loaded.gpuSaturation).toFloat(), 0.0f, 2.0f);
     loaded.gpuBrightness = std::clamp(s.value("gpu_brightness", loaded.gpuBrightness).toFloat(), 0.0f, 2.0f);
@@ -206,23 +209,31 @@ setting::Settings setting::read() {
     loaded.gpuGrassHeightColor = s.value("gpu_grass_height_color", loaded.gpuGrassHeightColor).toString();
     loaded.gpuGrassHeightRange = std::clamp(s.value("gpu_grass_height_range", loaded.gpuGrassHeightRange).toFloat(), 1.0f, 4096.0f);
     const float stored_shadow_strength = s.value("gpu_shadow_strength", loaded.gpuShadowStrength).toFloat();
-    loaded.gpuShadowStrength = std::clamp(stored_shadow_strength, 0.0f, 1.0f);
+    loaded.gpuShadowStrength = strength(stored_shadow_strength);
 #ifdef Q_OS_ANDROID
     // Existing Android installs may have the old desktop defaults persisted.
     // Migrate only those untouched defaults once; explicit user values remain.
     if (!s.value("android_ao_shadow_defaults_migrated", false).toBool()) {
-        if (!s.contains("gpu_ao_strength") || qAbs(stored_ao_strength - 0.15f) < 0.0001f) loaded.gpuAoStrength = 0.0f;
-        if (!s.contains("gpu_shadow_strength") || qAbs(stored_shadow_strength - 0.7f) < 0.0001f) loaded.gpuShadowStrength = 0.0f;
+        if (qAbs(stored_ao_strength - 0.15f) < 0.0001f) {
+            loaded.gpuAoStrength = 0.0f;
+            s.setValue("gpu_ao_strength", 0.0f);
+        }
+        if (qAbs(stored_shadow_strength - 0.7f) < 0.0001f) {
+            loaded.gpuShadowStrength = 0.0f;
+            s.setValue("gpu_shadow_strength", 0.0f);
+        }
         s.setValue("android_ao_shadow_defaults_migrated", true);
         s.sync();
     }
 #endif
+    loaded.gpuShadowGaps = s.value("gpu_shadow_gaps", loaded.gpuShadowGaps).toBool();
     const int requested_gpu_shadow_step = std::clamp(s.value("gpu_shadow_step", loaded.gpuShadowStep).toInt(), 4, 32);
     loaded.gpuShadowStep = requested_gpu_shadow_step <= 4    ? 4
                            : requested_gpu_shadow_step <= 8  ? 8
                            : requested_gpu_shadow_step <= 16 ? 16
                                                              : 32;
-    loaded.gpuBiomeBlendBlocks = std::clamp(s.value("gpu_biome_blend_blocks", loaded.gpuBiomeBlendBlocks).toFloat(), 0.0f, 16.0f);
+    const float blend = s.value("gpu_biome_blend_blocks", loaded.gpuBiomeBlendBlocks).toFloat();
+    loaded.gpuBiomeBlendBlocks = blend >= 0.05 ? std::min(blend, 16.0f) : 0.0f;
     loaded.gpuTileSnapshotCacheSizeMB =
         std::clamp(s.value("gpu_tile_snapshot_cache_mb", loaded.gpuTileSnapshotCacheSizeMB).toInt(), 8, 512);
     loaded.gpuHighDetailMap = s.value("gpu_high_detail_map", loaded.gpuHighDetailMap).toBool();
@@ -231,6 +242,7 @@ setting::Settings setting::read() {
 
     s.beginGroup("Cache");
     loaded.regionCacheSize = std::max(0, s.value("region_cache_size", loaded.regionCacheSize).toInt());
+    loaded.regionCacheSizeMB = std::clamp(s.value("region_cache_size_mb", loaded.regionCacheSizeMB).toInt(), 1, 4096);
     loaded.emptyRegionCacheSize = s.value("empty_cache_size", loaded.emptyRegionCacheSize).toInt();
     loaded.threadCount = s.value("max_thread_num", loaded.threadCount).toInt();
     s.endGroup();
@@ -305,6 +317,7 @@ QString setting::save(const Settings& values) {
     s.setValue("gpu_grass_height_color", values.gpuGrassHeightColor);
     s.setValue("gpu_grass_height_range", values.gpuGrassHeightRange);
     s.setValue("gpu_shadow_strength", values.gpuShadowStrength);
+    s.setValue("gpu_shadow_gaps", values.gpuShadowGaps);
     s.setValue("gpu_shadow_step", values.gpuShadowStep);
     s.setValue("gpu_biome_blend_blocks", values.gpuBiomeBlendBlocks);
     s.setValue("gpu_tile_snapshot_cache_mb", values.gpuTileSnapshotCacheSizeMB);
@@ -335,6 +348,7 @@ QString setting::save(const Settings& values) {
 
     s.beginGroup("Cache");
     s.setValue("region_cache_size", values.regionCacheSize);
+    s.setValue("region_cache_size_mb", values.regionCacheSizeMB);
     s.setValue("empty_cache_size", values.emptyRegionCacheSize);
     s.setValue("max_thread_num", values.threadCount);
     s.endGroup();

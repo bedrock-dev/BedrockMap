@@ -4,9 +4,11 @@
 #include <QMetaType>
 #include <QObject>
 #include <QRunnable>
+#include <QVector>
 #include <algorithm>
 #include <bitset>
 #include <deque>
+#include <map>
 #include <memory>
 #include <utility>
 
@@ -32,12 +34,13 @@ struct BlockTipsInfo {
     // top
     int16_t height{-128};
     int16_t block_id{-1};
-    bl::biome biome{bl::none};
     // top solid
     int16_t solid_height{-128};
+    uint16_t shadow_gap{0};  // Packed thickness and clearance. Zero means solid.
     // Terrain keeps the unblended base colour and applies the biome palette
     // after sampling. Tint kind uses bl::biome_tint_kind's underlying values.
     uint32_t gpu_base_color{0};
+    bl::biome biome{bl::none};
     uint8_t gpu_tint_kind{0};
     bool gpu_water_overlay{false};
     // The tile sampler uses this bit to apply the biome filter.
@@ -49,12 +52,15 @@ struct ChunkRegion {
     std::array<std::array<BlockTipsInfo, constant::RW << 4>, constant::RW << 4> tips_info_{};
     std::bitset<constant::RW * constant::RW> chunk_bit_map_;
     bool valid{false};
-    /// Monotonic identity assigned when the loader caches this bake. It is used
-    /// instead of the heap address so recycled allocator addresses cannot make a
-    /// stale tile cache entry look current.
+    bool shadow_gaps_ready{false};
+    QImage obliqueImage;
+    int obliqueLayer{-1};
+    [[nodiscard]] qsizetype estimatedBytes() const;
+    /// Scheduler ticket reserved before reading any chunks. Only the current
+    /// ticket may publish a region and its initial snapshot.
     quint64 revision{0};
     std::map<bl::chunk_pos, std::map<QString, std::vector<bl::vec3>>> actors_;
-    std::vector<bl::hardcoded_spawn_area> HSAs_;
+    QVector<bl::hardcoded_spawn_area> HSAs_;
 
     // Resolve a block name to an id. Known blocks get a global id >= 0 (from the bedrock-level
     // table, stored without "minecraft:"); unknown/mod blocks get a negative local id backed by
@@ -77,10 +83,15 @@ struct RegionTimer {
     void push(int64_t value);
 };
 
+enum class TerrainProjection { TopDown, Oblique };
+
 struct TerrainTileRequest {
     int blocks_per_texel{0};
     int layer{0};
     bool enabled{false};
+    TerrainProjection projection{TerrainProjection::TopDown};
+
+    [[nodiscard]] bool needsShadowGaps(const MapFilter& filter) const;
 };
 
 struct TerrainTileSnapshot {
@@ -92,6 +103,8 @@ struct TerrainTileSnapshot {
     /// Whether this region contains at least one existing chunk. Present
     /// chunks may still contain only void terrain.
     bool has_chunks{false};
+    QVector<bl::hardcoded_spawn_area> areas;
+    TerrainProjection projection{TerrainProjection::TopDown};
 };
 
 struct RegionRenderResult {

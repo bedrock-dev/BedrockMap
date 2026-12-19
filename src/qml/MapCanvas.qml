@@ -11,6 +11,7 @@ Item {
     // clip descendants by default.
     clip: true
     property var controller
+    readonly property bool browseOnly: App.runtimeSettings.gpuOrthographicView
     property var chunkEditor
     readonly property var regionImport: controller ? controller.regionImport : null
     readonly property bool importActive: !!regionImport && regionImport.active
@@ -36,7 +37,7 @@ Item {
     readonly property real importPlacementReservedHeight: importPlacementOverlay.reservedHeight
     property bool hoverBlockActive: false
     property var hoverBlockInfo: ({})
-    readonly property bool crosshairEnabled: !!App.settings && App.settings.showMapCrosshair
+    readonly property bool crosshairEnabled: !browseOnly && !!App.settings && App.settings.showMapCrosshair
     property bool crosshairBlockActive: false
     property var crosshairBlockInfo: ({})
     property point lastHoverPosition: Qt.point(0, 0)
@@ -380,7 +381,7 @@ Item {
         })
     }
     function openMapContextMenu(position) {
-        if (inputBlocked || importActive)
+        if (browseOnly || inputBlocked || importActive)
             return
         stopPanInertia()
         mapContextMenu.insideSelection = controller.selectionContainsChunkAt(position)
@@ -464,7 +465,15 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: terrainLayer.hasData ? Theme.map : Theme.surfaceAlt
+        color: {
+            if (canvas.browseOnly && canvas.controller) {
+                if (canvas.controller.dimension === 1)
+                    return "#210909"
+                if (canvas.controller.dimension === 2)
+                    return "#090c14"
+            }
+            return terrainLayer.hasData ? Theme.map : Theme.surfaceAlt
+        }
     }
 
     TerrainQuickItem {
@@ -483,6 +492,7 @@ Item {
     // coordinate labels stay in step with a held LOD frame.
     MapOverlayQuickItem {
         id: mapOverlay
+        visible: !canvas.browseOnly
         anchors.fill: parent
         z: 2
         controller: canvas.controller
@@ -507,7 +517,7 @@ Item {
         centerX: mapOverlay.viewCenterX
         centerZ: mapOverlay.viewCenterZ
         pixelsPerChunk: mapOverlay.viewScale
-        labelsVisible: canvas.showCoordinates
+        labelsVisible: !canvas.browseOnly && canvas.showCoordinates
     }
 
     AppBusyOverlay {
@@ -553,7 +563,7 @@ Item {
 
         HoverHandler {
             id: mapHover
-            enabled: !canvas.inputBlocked && !canvas.importActive
+            enabled: !canvas.browseOnly && !canvas.inputBlocked && !canvas.importActive
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onHoveredChanged: {
                 if (hovered)
@@ -630,7 +640,8 @@ Item {
         // Middle-button drag creates or edits the shared chunk selection.
         DragHandler {
             id: selectionDragHandler
-            enabled: !canvas.inputBlocked && !canvas.importActive && mapTouchInput.pointCount === 0
+            enabled: !canvas.browseOnly && !canvas.inputBlocked && !canvas.importActive && mapTouchInput.pointCount
+                     === 0
             target: null
             acceptedDevices: PointerDevice.Mouse
             acceptedButtons: Qt.MiddleButton
@@ -663,7 +674,7 @@ Item {
             id: mapTouchInput
             anchors.fill: parent
             enabled: !canvas.inputBlocked
-            longPressEnabled: !canvas.importActive
+            longPressEnabled: !canvas.browseOnly && !canvas.importActive
             property int activePoints: 0
             property bool selecting: false
             property bool movingImport: false
@@ -684,7 +695,8 @@ Item {
                 activePoints = points
                 movingImport = points === 1 && canvas.importActive && !cameraOnlySequence
                         && canvas.controller.beginImportDragAt(startPosition)
-                selecting = points === 1 && !canvas.importActive && canvas.selectionToolActive && !cameraOnlySequence
+                selecting = !canvas.browseOnly && points === 1 && !canvas.importActive && canvas.selectionToolActive &&
+                        !cameraOnlySequence
                 if (movingImport) {
                     canvas.stopPanInertia()
                 } else if (selecting) {
@@ -771,7 +783,7 @@ Item {
 
     AppCard {
         id: mapStatusOverlay
-        visible: !!canvas.controller && App.runtimeSettings.showMapStatusBar
+        visible: !canvas.browseOnly && !!canvas.controller && App.runtimeSettings.showMapStatusBar
         z: 6
         readonly property real edgeMargin: Theme.gapLarge
         readonly property real innerPadding: Theme.gapMedium

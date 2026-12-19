@@ -8,100 +8,80 @@ vec3 paletteTint(float biomeId, int row) {
     return clamp(tint * BIOME_TINT_BRIGHTNESS, 0.0, 1.0);
 }
 
-float biomeAt(vec2 block, float fallbackBiome) {
-    vec2 heights;
-    float biome;
-    if (!neighbourSample(block, heights, biome)) return fallbackBiome;
-    return heights.g > VOID_HEIGHT ? biome : fallbackBiome;
+float biomeAt(vec2 origin, vec3 address, vec2 block, float fallbackBiome) {
+    vec3 tap;
+    if (!offsetAddress(origin, address, 0, 1.0, floor(block) - origin, tap)) return fallbackBiome;
+    // Only the top marker, missing flag and biome ID are needed for tinting.
+    uint code = surfaceCode(tap);
+    if ((code & (1023u << 10u)) == 0u || (code & (uint(MISSING_CHUNK) << 28u)) != 0u) return fallbackBiome;
+    return float((code >> 20u) & 255u) / 255.0;
 }
 
-vec3 biomeTint(vec2 world, int row, float fallbackBiome) {
-    float texel = max(uParams.w, 1.0);
-    float span = max(uShadow.w, texel);
-    // Biomes change on a 4-block grid, or on the texel grid at coarser levels.
-    // Lattice nodes placed on that grid sit exactly on possible boundaries and
-    // sample the positive side, which drags every such blend half a span
-    // towards negative x/z. Nodes at cell centres keep the blend centred.
-    float phase = 0.5 * max(texel, min(span, 4.0));
+// The water and its bed can use different palette rows but share one grid.
+struct BiomeBlend {
+    vec4 ids;
+    vec2 local;
+    float weight;
+};
+
+BiomeBlend sampleBiomes(vec2 world, vec3 address, float biome) {
+    float blend = smoothstep(16.0, 32.0, uAo.y);
+    if (blend <= 0.0 || uShadow.w <= 0.0) return BiomeBlend(vec4(biome), vec2(0.0), 0.0);
+    float span = max(uShadow.w, 1.0);
+    float phase = 0.5 * min(span, 4.0);
     vec2 cell = floor((world - phase) / span) * span + phase;
     vec2 local = clamp((world - cell) / span, 0.0, 1.0);
-    float b00 = biomeAt(cell, fallbackBiome);
-    float b10 = biomeAt(cell + vec2(span, 0.0), fallbackBiome);
-    float b01 = biomeAt(cell + vec2(0.0, span), fallbackBiome);
-    float b11 = biomeAt(cell + vec2(span), fallbackBiome);
-    vec3 north = mix(paletteTint(b00, row), paletteTint(b10, row), local.x);
-    vec3 south = mix(paletteTint(b01, row), paletteTint(b11, row), local.x);
-    return mix(north, south, local.y);
+    vec2 origin = floor(world);
+    vec4 ids = vec4(biomeAt(origin, address, cell, biome),
+                    biomeAt(origin, address, cell + vec2(span, 0.0), biome),
+                    biomeAt(origin, address, cell + vec2(0.0, span), biome),
+                    biomeAt(origin, address, cell + vec2(span), biome));
+    return BiomeBlend(ids, local, blend);
 }
 
-vec3 surfaceMaterial(vec2 world, vec3 surface, vec2 heights, float biome, int flags) {
-    if ((flags & TINT_MASK) == WATER_TINT) surface *= biomeTint(world, 0, biome);
-    if ((flags & TINT_MASK) == LEAVES_TINT) surface *= biomeTint(world, 1, biome);
-    if ((flags & TINT_MASK) == GRASS_TINT) {
-        surface *= biomeTint(world, 2, biome);
-        if (uGrass.z > 0.5) {
-            float heightMix = clamp((heights.g - uGrass.x) / max(uGrass.y, 1.0), 0.0, 1.0);
-            surface = mix(surface, uGrassColor.rgb, heightMix);
-        }
+vec3 biomeTint(BiomeBlend grid, int row, float biome) {
+    vec4 ids = grid.ids;
+    vec3 tint = paletteTint(ids.x, row);
+    if (all(equal(ids, vec4(biome)))) return tint;
+    if (any(notEqual(ids.yzw, ids.xxx))) {
+        vec3 north = mix(tint, paletteTint(ids.y, row), grid.local.x);
+        vec3 south = mix(paletteTint(ids.z, row), paletteTint(ids.w, row), grid.local.x);
+        tint = mix(north, south, grid.local.y);
     }
-    if ((flags & WATER_OVERLAY) != 0) {
-        vec3 water = uWater.rgb * biomeTint(world, 0, biome);
-        float opacity = clamp(0.30 + 0.15 * max(heights.g - heights.r, 0.0), 0.0, 0.92);
+    if (grid.weight >= 1.0 || grid.weight <= 0.0) return tint;
+    return mix(paletteTint(biome, row), tint, grid.weight);
+}
+
+vec3 surfaceMaterial(vec2 world, vec3 address, vec3 surface, vec2 heights, float biome, int flags) {
+    int tint = flags & TINT_MASK;
+    bool waterOverlay = (flags & WATER_OVERLAY) != 0;
+    if (tint == 0 && !waterOverlay) return surface;
+    BiomeBlend grid = sampleBiomes(world, address, biome);
+    if (tint != 0) {
+        int row = tint == WATER_TINT ? 0 : (tint == LEAVES_TINT ? 1 : 2);
+        surface *= biomeTint(grid, row, biome);
+    }
+    if (tint == GRASS_TINT && uMaterial.z > 0.5) {
+        float heightMix = clamp((heights.g - uMaterial.x) / max(uMaterial.y, 1.0), 0.0, 1.0);
+        surface = mix(surface, uGrassColor.rgb, heightMix);
+    }
+    if (waterOverlay) {
+        vec3 water = uWater.rgb * biomeTint(grid, 0, biome);
+        // Match Footprint::addMaterial before area averaging. The bed shows
+        // through near shore, while deeper water absorbs more red and green.
+        float depth = max(heights.g - heights.r, 0.0);
+        float shallow = clamp((5.0 - depth) * 0.25, 0.0, 1.0);
+        float deep = clamp((depth - 3.0) / 18.0, 0.0, 1.0);
+        water *= vec3(1.0) + vec3(0.02, 0.16, 0.10) * shallow - vec3(0.38, 0.42, 0.08) * deep;
+        float opacity = min(0.94, 0.34 + 0.12 * depth);
         surface = mix(surface, water, opacity);
     }
     return surface;
 }
 
-/// Same material as surfaceMaterial(), but with the tile's own biome instead of
-/// a neighbourhood blend, so fallback levels keep their colour at one palette
-/// fetch per tint.
-vec3 fallbackSurfaceMaterial(vec3 surface, vec2 heights, float biome, int flags) {
-    if ((flags & TINT_MASK) == WATER_TINT) surface *= paletteTint(biome, 0);
-    if ((flags & TINT_MASK) == LEAVES_TINT) surface *= paletteTint(biome, 1);
-    if ((flags & TINT_MASK) == GRASS_TINT) {
-        surface *= paletteTint(biome, 2);
-        if (uGrass.z > 0.5) {
-            float heightMix = clamp((heights.g - uGrass.x) / max(uGrass.y, 1.0), 0.0, 1.0);
-            surface = mix(surface, uGrassColor.rgb, heightMix);
-        }
-    }
-    if ((flags & WATER_OVERLAY) != 0) {
-        float opacity = clamp(0.30 + 0.15 * max(heights.g - heights.r, 0.0), 0.0, 0.92);
-        surface = mix(surface, uWater.rgb * paletteTint(biome, 0), opacity);
-    }
-    return surface;
-}
-
 /// Brightness and saturation shared by the target and fallback paths.
-vec3 gradeColor(vec3 color, float factor) {
+vec3 gradeColor(vec3 color, vec3 light) {
     color = clamp(color * uTint.y, 0.0, 1.0);
-    color = clamp(color * factor, 0.0, 1.0);
-    float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    return clamp(mix(vec3(luma), color, uTint.x), 0.0, 1.0);
-}
-
-bool fallbackColor(vec2 block, int lod, out vec3 color, out bool empty) {
-    empty = false;
-    int layer = 0;
-    vec2 uv;
-    if (!residentLayer(block, lod, layer, uv)) return false;
-    vec4 texel = textureLod(uColor, vec3(uv, float(layer)), 0.0);
-    if (texel.a < 0.5) return false;
-    vec2 heights;
-    float biome;
-    int flags;
-    if (!readSurface(vec3(uv, float(layer)), heights, biome, flags)) return false;
-    const bool voidSample = heights.g <= VOID_HEIGHT;
-    if ((flags & MISSING_CHUNK) != 0) {
-        color = emptyColor(block);
-        empty = true;
-    } else if (voidSample) {
-        color = uVoidOptions.x > 0.5 ? emptyColor(block) : voidColor();
-        empty = true;
-    } else {
-        // Fallback skips neighbour-based lighting and biome blending while
-        // preserving the current tile's water and material tint.
-        color = gradeColor(fallbackSurfaceMaterial(texel.rgb, heights, biome, flags), 1.0);
-    }
-    return true;
+    color = clamp(color * light, 0.0, 1.0);
+    return clamp(mix(vec3(dot(color, LUMA)), color, uTint.x), 0.0, 1.0);
 }

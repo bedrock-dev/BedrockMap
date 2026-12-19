@@ -12,6 +12,7 @@ AppCard {
     property var controller: null
     property var terrainData: null
     property bool compact: false
+    property bool browseOnly: false
     property bool debugVisible: false
     property bool showDebugToggle: false
     readonly property var overlays: controller ? controller.overlays : ({})
@@ -56,6 +57,7 @@ AppCard {
             width: parent.width - Theme.gapLarge * 2
             spacing: Theme.gapSmall
             Flow {
+                visible: !panel.browseOnly
                 width: parent.width
                 spacing: Theme.gapSmall
                 OverlayToggle {
@@ -139,9 +141,11 @@ AppCard {
                 }
             }
             SectionLabel {
+                visible: !panel.browseOnly
                 text: qsTr("Overlays")
             }
             Flow {
+                visible: !panel.browseOnly
                 width: parent.width
                 spacing: Theme.gapSmall
                 OverlayToggle {
@@ -166,9 +170,11 @@ AppCard {
                 }
             }
             SectionLabel {
+                visible: !panel.browseOnly
                 text: qsTr("Selection")
             }
             AppSegmentedControl {
+                visible: !panel.browseOnly
                 width: parent.width
                 height: Theme.buttonHeight
                 options: [qsTr("Replace"), qsTr("Add"), qsTr("Subtract")]

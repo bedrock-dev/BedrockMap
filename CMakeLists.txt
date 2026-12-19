@@ -144,10 +144,7 @@ target_link_libraries(BedrockMapCore PUBLIC
 # QZipReader and QZipWriter are Qt Core private APIs in this Qt version.
 target_link_libraries(BedrockMapCore PRIVATE Qt6::CorePrivate)
 
-target_compile_definitions(BedrockMapCore PUBLIC
-    ${BEDROCKMAP_COMMON_DEFINITIONS}
-    $<$<CONFIG:Debug>:BEDROCKMAP_ENABLE_RENDER_TIMINGS=1>
-)
+target_compile_definitions(BedrockMapCore PUBLIC ${BEDROCKMAP_COMMON_DEFINITIONS})
 
 # Target: BedrockMap (Qt Quick GUI)
 file(GLOB_RECURSE QML_SOURCE_FILES CONFIGURE_DEPENDS
@@ -294,7 +291,13 @@ target_include_directories(BedrockMap PRIVATE
     "${Qt6Gui_DIR}/../../../include/QtGui/${Qt6Gui_VERSION}/QtGui"
 )
 
+set(_terrain_lighting_defines)
+if(ANDROID)
+    set(_terrain_lighting_defines TERRAIN_MOBILE_LIGHTING)
+endif()
+
 qt_add_shaders(BedrockMap terrain_shaders
+    DEFINES ${_terrain_lighting_defines}
     PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
     BASE "${PROJECT_SOURCE_DIR}/src/qml/shaders"
     # BATCHABLE lets Qt Quick's scene graph accept the vertex stage as a
@@ -310,7 +313,28 @@ qt_add_shaders(BedrockMap terrain_shaders
     FILES
         src/qml/shaders/terrainarray.vert
         src/qml/shaders/terrainarray.frag
+        src/qml/shaders/oblique.frag
 )
+
+# Specialize the expensive loops at build time. Keep one source and the same
+# resource bindings for every combination of the two independent settings.
+set(_terrain_lite TERRAIN_NO_AO TERRAIN_NO_SHADOW)
+set(_terrain_shadow TERRAIN_NO_AO ${_terrain_lighting_defines})
+set(_terrain_ao TERRAIN_NO_SHADOW ${_terrain_lighting_defines})
+set(_terrain_fragments "${CMAKE_CURRENT_BINARY_DIR}/.qsb/terrainarray.frag.qsb")
+foreach(variant IN ITEMS lite shadow ao)
+    set(fragment "terrainarray_${variant}.frag.qsb")
+    qt_add_shaders(BedrockMap terrain_${variant}
+        PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
+        PRECOMPILE
+        GLSL "300 es,120,150"
+        OPTIONS --qt6
+        DEFINES ${_terrain_${variant}}
+        FILES src/qml/shaders/terrainarray.frag
+        OUTPUTS ${fragment}
+    )
+    list(APPEND _terrain_fragments "${CMAKE_CURRENT_BINARY_DIR}/.qsb/${fragment}")
+endforeach()
 
 qt_add_shaders(BedrockMap voxel_rhi_shaders
     PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
@@ -328,7 +352,7 @@ if(WIN32)
     # qsb falls back to HLSL source without failing when fxc does; catch that
     # here instead of at the first map frame.
     set(_precompiled_qsb
-        "${CMAKE_CURRENT_BINARY_DIR}/.qsb/terrainarray.frag.qsb"
+        ${_terrain_fragments}
         "${CMAKE_CURRENT_BINARY_DIR}/.qsb/voxelrhi.frag.qsb")
     set(_qsb_check_stamp "${CMAKE_CURRENT_BINARY_DIR}/.qsb/dxbc_check.stamp")
     add_custom_command(

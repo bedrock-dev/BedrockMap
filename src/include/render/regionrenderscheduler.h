@@ -9,7 +9,6 @@
 #include <optional>
 #include <queue>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 #include "loader/chunkregion.h"
@@ -36,6 +35,7 @@ class RegionRenderScheduler : public QObject {
     void resume();
     /// Drop queued work and ignore running results without waiting for them.
     void reset();
+    void invalidate(const region_pos& pos);
     void clear();
     void waitForDone();
     int pendingCount() const;
@@ -76,19 +76,18 @@ class RegionRenderScheduler : public QObject {
     void rebuildQueue();
     std::optional<PendingTask> takeBestPending();
     void dispatch();
-    void onTaskFinished(RegionRenderResult result);
+    void onTaskFinished(RegionRenderResult result, quint64 version);
 
     AsyncLevelLoader* loader_;
     QThreadPool pool_;
     std::unordered_map<region_pos, PendingTask> pending_;
     std::priority_queue<QueueEntry, std::vector<QueueEntry>, QueueCompare> queue_;
-    std::unordered_set<region_pos> active_;
+    std::unordered_map<region_pos, quint64> active_;
     region_pos viewport_min_{};
     region_pos viewport_max_{};
     bool viewport_valid_{false};
     std::atomic_bool accepting_{true};
     std::uint64_t next_version_{0};
-    std::uint64_t task_generation_{0};
     QThread* owner_thread_{nullptr};
 };
 

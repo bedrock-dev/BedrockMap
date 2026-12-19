@@ -83,9 +83,11 @@ struct MapCameraState {
     qreal pixelsPerChunk{64.0};
     int dimension{0};
     int layer{0};
+    bool oblique{false};
 
     [[nodiscard]] bool operator==(const MapCameraState& other) const {
-        return center == other.center && pixelsPerChunk == other.pixelsPerChunk && dimension == other.dimension && layer == other.layer;
+        return center == other.center && pixelsPerChunk == other.pixelsPerChunk && dimension == other.dimension && layer == other.layer &&
+               oblique == other.oblique;
     }
     [[nodiscard]] bool operator!=(const MapCameraState& other) const { return !(*this == other); }
 };
@@ -131,6 +133,8 @@ class MapViewState : public QObject {
     void zoomToAdjacentLevel(int direction, const QPointF& anchorViewPos);
 
     void translate(const QPointF& delta, bool notify = true);
+    [[nodiscard]] QPointF mapDragDelta(QPointF pixels) const;
+    [[nodiscard]] bool obliqueView() const;
 
     void setMinScale(qreal scale) { min_scale_ = scale; }
     void setMaxScale(qreal scale) { max_scale_ = scale; }
@@ -139,7 +143,7 @@ class MapViewState : public QObject {
 
     /// Apply configured zoom limits, including the overview floor.
     void applyConfiguredZoomLimits(bool chunk_index_available);
-    void applyTerrainZoomLimits(bool overview_available);
+    void applyTerrainZoomLimits(bool overview_available, int available_layers = 0);
 
     /// Return the world transform for an explicit viewport size.
     [[nodiscard]] QTransform transformForViewport(const QSize& size) const;

@@ -42,7 +42,7 @@ class RegionCacheManager {
 
    private:
     void assertOwnerThread() const;
-    [[nodiscard]] int regionCacheLimitEntries() const;
+    [[nodiscard]] static qsizetype regionCacheBudget(bool active);
     [[nodiscard]] int slimeCacheLimit() const;
 
     struct CachedRegion {

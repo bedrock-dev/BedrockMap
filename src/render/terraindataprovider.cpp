@@ -37,45 +37,15 @@ namespace {
 
 }  // namespace
 
-TerrainTileTask::TerrainTileTask(std::shared_ptr<const ChunkRegion> region, region_pos pos, int blocks_per_texel, int layer,
-                                 quint64 generation, bool cache_only, int last_blocks_per_texel)
-    : region_(std::move(region)),
-      pos_(pos),
-      blocks_per_texel_(blocks_per_texel),
-      last_blocks_per_texel_(std::max(blocks_per_texel, last_blocks_per_texel)),
-      layer_(layer),
-      generation_(generation),
-      cache_only_(cache_only) {
-    setAutoDelete(true);
-}
-
-void TerrainTileTask::run() {
-    if (!region_) return;
-    const auto buildAndEmit = [&](int blocks_per_texel) {
-        const auto snapshot = TerrainTiles::buildSnapshot(*region_, pos_, blocks_per_texel, layer_);
-        emit finished(generation_, pos_.x, pos_.z, pos_.dim, blocks_per_texel, layer_, static_cast<qulonglong>(region_->revision),
-                      cache_only_, snapshot.color, snapshot.surface, snapshot.has_chunks);
-    };
-
-    // Prefetch tasks also warm the remaining coarser levels up to their limit,
-    // reusing the region lease instead of scheduling one task per level.
-    for (int blocks_per_texel = blocks_per_texel_; blocks_per_texel <= last_blocks_per_texel_; blocks_per_texel *= 2)
-        buildAndEmit(blocks_per_texel);
-}
-
 TerrainDataProvider::TerrainDataProvider(const ResourceManager& resources, QObject* parent) : QObject(parent), resources_(resources) {
     overview_pool_.setMaxThreadCount(1);
     const int cache_megabytes = std::clamp(setting::current().gpuTileSnapshotCacheSizeMB, 8, 512);
-    snapshot_cache_.setMaxCost(static_cast<qsizetype>(cache_megabytes) * 1024 * 1024);
+    snapshot_budget_ = static_cast<qsizetype>(cache_megabytes) * 1024 * 1024;
+    snapshot_cache_.setMaxCost(snapshot_budget_);
     connect(&overview_watcher_, &QFutureWatcher<QImage>::finished, this, [this] {
-        if (overview_watcher_.isRunning()) return;
-        const QRect chunks(viewportRequest_.regions.x() * constant::RW, viewportRequest_.regions.y() * constant::RW,
-                           viewportRequest_.regions.width() * constant::RW, viewportRequest_.regions.height() * constant::RW);
-        if (active_ && viewportRequest_.overview && overviewEnabled() && overview_world_ == world_generation_ &&
-            overview_dimension_ == viewportRequest_.dimension && overview_window_.contains(chunks) &&
-            overview_revision_ == loader_->chunkCoords().overviewRevision()) {
-            overview_delivered_ = true;
-            emit overviewReady(overview_watcher_.result(), overview_window_, overview_dimension_);
+        if (!active_ || !viewportRequest_.overview) {
+            if (overview_watcher_.future().resultCount()) overview_watcher_.setFuture({});
+            return;
         }
         if (viewportRequest_.overview) schedulePoll();
     });
@@ -114,10 +84,19 @@ void TerrainDataProvider::buildOverview() {
     if (!overviewEnabled() || !loader_->chunkCoordsReady() || overview_watcher_.isRunning()) return;
     const QRect chunks(viewportRequest_.regions.x() * constant::RW, viewportRequest_.regions.y() * constant::RW,
                        viewportRequest_.regions.width() * constant::RW, viewportRequest_.regions.height() * constant::RW);
-    if (overview_delivered_ && overview_world_ == world_generation_ && overview_dimension_ == viewportRequest_.dimension &&
+    // Reuse the completed image for a replacement consumer. Compare the
+    // unpadded extent so a narrow viewport cannot trigger endless rebuilds.
+    constexpr int padding = 2 * constant::COORDS_REGION_SIZE;
+    if (overview_world_ == world_generation_ && overview_dimension_ == viewportRequest_.dimension &&
         overview_revision_ == loader_->chunkCoords().overviewRevision() && overview_window_.contains(chunks) &&
-        overview_window_.width() <= chunks.width() * 1.5 && overview_window_.height() <= chunks.height() * 1.5)
+        overview_window_.width() - padding <= chunks.width() * 1.5 && overview_window_.height() - padding <= chunks.height() * 1.5 &&
+        overview_watcher_.future().resultCount() > 0) {
+        if (!overview_delivered_) {
+            overview_delivered_ = true;
+            emit overviewReady(overview_watcher_.result(), overview_window_, overview_dimension_);
+        }
         return;
+    }
     overview_window_ = chunks.adjusted(-constant::COORDS_REGION_SIZE, -constant::COORDS_REGION_SIZE, constant::COORDS_REGION_SIZE,
                                        constant::COORDS_REGION_SIZE);
     overview_dimension_ = viewportRequest_.dimension;
@@ -146,16 +125,20 @@ QStringList TerrainDataProvider::loaderDebug() const {
                            .arg(snapshot_hits_)
                            .arg(snapshot_lookups)
                            .arg(snapshot_rate, 0, 'f', 1));
-    lines.emplace_back(QStringLiteral(" - built tiles: %1, average %2 KiB, stale hits %3, rejected tasks %4")
+    lines.emplace_back(QStringLiteral(" - built tiles: %1, average %2 KiB, retries %3, rejected tasks %4")
                            .arg(snapshot_inserts_)
                            .arg(average_kib, 0, 'f', 1)
-                           .arg(snapshot_stale_)
+                           .arg(retries_)
                            .arg(stale_tile_tasks_));
     lines.emplace_back(QStringLiteral(" - demand: window %1, pending %2, empty %3, scan queue %4")
                            .arg(window_regions_)
                            .arg(pendingRegions())
                            .arg(empty_regions_)
                            .arg(scan_queue_.size()));
+    lines.emplace_back(QStringLiteral(" - %1 ranges, %2 sampling leases (~%3 MiB base, may overlap cache)")
+                           .arg(scan_ranges_.size())
+                           .arg(in_flight_.size())
+                           .arg(in_flight_.size() * sizeof(ChunkRegion) / 1048576.0, 0, 'f', 1));
     lines.emplace_back(QStringLiteral(" - delivery: %1 tiles, last scan %2 ms").arg(delivered_tiles_).arg(poll_time_ms_, 0, 'f', 2));
     if (!loader_) return lines;
     lines.emplace_back(QStringLiteral("Loader:"));
@@ -173,6 +156,7 @@ int TerrainDataProvider::activeBakes() const { return loader_ ? loader_->activeB
 void TerrainDataProvider::setLoader(AsyncLevelLoader* loader) {
     if (loader_ == loader) return;
     overview_pool_.waitForDone();
+    overview_watcher_.setFuture({});
     overview_delivered_ = false;
     emit overviewReady({}, {}, -1);
     ++world_generation_;
@@ -182,6 +166,7 @@ void TerrainDataProvider::setLoader(AsyncLevelLoader* loader) {
     }
     loader_ = loader;
     snapshot_cache_.clear();
+    emit tilesReset();
     resetDelivery();
     if (!loader_) {
         poll_timer_.stop();
@@ -191,29 +176,14 @@ void TerrainDataProvider::setLoader(AsyncLevelLoader* loader) {
     loader_->setTimings(timings_);
     loader_->setRenderActive(active_ && !viewportRequest_.overview);
     syncLoaderTileRequest();
-    connect(loader_, &AsyncLevelLoader::regionTileReady, this, &TerrainDataProvider::onRegionReady, Qt::QueuedConnection);
-    connect(loader_, &AsyncLevelLoader::regionSnapshotReady, this, &TerrainDataProvider::onRegionSnapshot, Qt::QueuedConnection);
+    // Both objects live on the owner thread. Consume the validated result
+    // before another edit or an LRU eviction can intervene.
+    connect(loader_, &AsyncLevelLoader::regionBaked, this, &TerrainDataProvider::onRegionReady);
     connect(loader_, &AsyncLevelLoader::chunkCoordsPreloadFinished, this, &TerrainDataProvider::chunkCoordsBoundsChanged,
             Qt::QueuedConnection);
     connect(loader_, &AsyncLevelLoader::dirtyChanged, this, &TerrainDataProvider::chunkCoordsBoundsChanged, Qt::QueuedConnection);
-    connect(
-        loader_, &AsyncLevelLoader::chunkCoordsPreloadFinished, this,
-        [this] {
-            if (viewportRequest_.overview) {
-                // Groups drawn before the index completed may have used an
-                // empty placeholder representative. Rebuild them now that a
-                // non-empty region can be selected for every group.
-                resetDelivery();
-                requestCatchUp();
-                rebuildFullScan();
-                syncLoaderTileRequest();
-                refillWindow();
-            } else {
-                schedulePoll();
-            }
-        },
-        Qt::QueuedConnection);
-    schedulePoll();
+    connect(loader_, &AsyncLevelLoader::chunkCoordsPreloadFinished, this, [this] { schedulePoll(); });
+    redeliver();
 }
 
 void TerrainDataProvider::setTimings(const std::shared_ptr<RenderTimings>& timings) {
@@ -224,14 +194,11 @@ void TerrainDataProvider::setTimings(const std::shared_ptr<RenderTimings>& timin
 void TerrainDataProvider::setActive(bool active) {
     if (active_ == active) return;
     active_ = active;
+    snapshot_cache_.setMaxCost(active ? snapshot_budget_ : std::min<qsizetype>(snapshot_budget_ / 4, 8 * 1024 * 1024));
     if (!active_) {
-        poll_timer_.stop();
         setTimings({});
-        tile_pool_.clear();
-        ++view_generation_;
-        pending_bakes_.clear();
-        in_flight_.clear();
-        catch_up_ = false;
+        if (!overview_watcher_.isRunning()) overview_watcher_.setFuture({});
+        resetDelivery();
         if (loader_) {
             loader_->setRenderActive(false);
             syncLoaderTileRequest();
@@ -240,11 +207,7 @@ void TerrainDataProvider::setActive(bool active) {
     }
     if (!loader_) return;
     loader_->setRenderActive(!viewportRequest_.overview);
-    syncLoaderTileRequest();
-    resetDelivery();
-    requestCatchUp();
-    rebuildFullScan();
-    schedulePoll();
+    redeliver();
 }
 
 void TerrainDataProvider::schedulePoll(int delay_ms) {
@@ -252,11 +215,13 @@ void TerrainDataProvider::schedulePoll(int delay_ms) {
         poll_timer_.stop();
         return;
     }
-    if (!poll_timer_.isActive()) poll_timer_.start(delay_ms);
+    if (!poll_timer_.isActive() || poll_timer_.remainingTime() > delay_ms) poll_timer_.start(delay_ms);
 }
 
 void TerrainDataProvider::resetDelivery() {
-    ++view_generation_;
+    catch_up_ = false;
+    prefetch_timer_.stop();
+    failures_.clear();
     poll_timer_.stop();
     tile_pool_.clear();
     delivered_.clear();
@@ -280,6 +245,10 @@ void TerrainDataProvider::setViewport(TerrainViewportRequest request) {
         static_cast<int>(std::min<qint64>(std::numeric_limits<int>::max(), qint64(request.regions.width()) * request.regions.height()));
     if (old.overview != request.overview) {
         overview_delivered_ = false;
+        if (!request.overview) {
+            emit overviewReady({}, {}, -1);
+            if (!overview_watcher_.isRunning()) overview_watcher_.setFuture({});
+        }
         if (loader_ && active_) loader_->setRenderActive(!request.overview);
     }
     if (request.overview) {
@@ -304,16 +273,13 @@ void TerrainDataProvider::setViewport(TerrainViewportRequest request) {
             if (regionInWindow(pos)) retained.push_back(pos);
         }
         scan_queue_ = std::move(retained);
+        for (auto& range : scan_ranges_) range.area &= request.regions;
+        std::erase_if(scan_ranges_, [](const ScanRange& range) { return range.area.isEmpty(); });
         scan_complete_ = false;
 
-        std::unordered_set<TerrainTileKey, TerrainTileKeyHash> retained_bakes;
-        for (const auto& key : pending_bakes_) {
-            const region_pos pos{key.regionX, key.regionZ, key.dimension};
-            if (regionInWindow(pos) && key.blocksPerTexel == viewportRequest_.blocksPerTexel && key.layer == viewportRequest_.layer) {
-                retained_bakes.insert(key);
-            }
-        }
-        pending_bakes_ = std::move(retained_bakes);
+        const auto outside = [this](const TerrainTileKey& key) { return !regionInWindow({key.regionX, key.regionZ, key.dimension}); };
+        std::erase_if(pending_bakes_, outside);
+        std::erase_if(failures_, [&](const auto& entry) { return outside(entry.first); });
 
         const QRect& oldRegions = old.regions;
         const QRect& newRegions = request.regions;
@@ -328,16 +294,12 @@ void TerrainDataProvider::setViewport(TerrainViewportRequest request) {
         if (oldRegions.bottom() < newRegions.bottom())
             appendScanRange(overlapLeft, std::max(newRegions.top(), oldRegions.bottom() + 1), overlapRight, newRegions.bottom());
 
-        for (auto it = delivered_.begin(); it != delivered_.end();) {
-            const auto& key = it->first;
-            const bool keep = key.dimension == viewportRequest_.dimension && key.blocksPerTexel == viewportRequest_.blocksPerTexel &&
-                              key.layer == viewportRequest_.layer && regionInWindow({key.regionX, key.regionZ, key.dimension});
-            it = keep ? std::next(it) : delivered_.erase(it);
-        }
+        std::erase_if(delivered_, [&](const auto& entry) {
+            if (!outside(entry.first)) return false;
+            if (entry.second.empty) --empty_regions_;
+            return true;
+        });
     }
-    // Keep the retained overlap and the freshly appended edges radiating from
-    // the new viewport centre.
-    sortScanQueueByCenter();
     // Overlap changes keep the existing scan but still require a fresh
     // completion notification for the new viewport.
     requestCatchUp();
@@ -351,6 +313,7 @@ void TerrainDataProvider::setViewport(TerrainViewportRequest request) {
 
 void TerrainDataProvider::redeliver() {
     resetDelivery();
+    overview_delivered_ = false;
     requestCatchUp();
     rebuildFullScan();
     syncLoaderTileRequest();
@@ -361,31 +324,25 @@ void TerrainDataProvider::redeliver() {
 void TerrainDataProvider::reload() {
     if (!loader_) return;
     snapshot_cache_.clear();
-    resetDelivery();
-    requestCatchUp();
-    rebuildFullScan();
-    syncLoaderTileRequest();
-    schedulePoll();
-}
-
-void TerrainDataProvider::refillWindow() {
-    requestCatchUp();
-    if (active_) poll();
+    emit tilesReset();
+    redeliver();
 }
 
 void TerrainDataProvider::prefetchCoarserLevels(int max_levels) {
-    if (viewportRequest_.overview || max_levels <= 0 || !active_ || !loader_ || !loader_->isOpen() || !viewportRequest_.regions.isValid())
+    if (viewportRequest_.projection == TerrainProjection::Oblique || viewportRequest_.overview || max_levels <= 0 || !active_ || !loader_ ||
+        !loader_->isOpen() || !viewportRequest_.regions.isValid())
         return;
-    if (prefetch_timer_.isActive()) return;
+    if (catch_up_ || prefetch_timer_.isActive() || viewportRequest_.blocksPerTexel >= terrain_render_config::max_blocks_per_texel) return;
     prefetch_regions_ = viewportRequest_.regions;
     prefetch_region_x_ = prefetch_regions_.left();
     prefetch_region_z_ = prefetch_regions_.top();
-    prefetch_levels_ = max_levels;
+    prefetch_levels_ = std::min(max_levels, terrain_render_config::page_table_levels);
     prefetch_timer_.start();
 }
 
 void TerrainDataProvider::processPrefetchChunk() {
-    if (viewportRequest_.overview || !active_ || !loader_ || !loader_->isOpen() || !prefetch_regions_.isValid()) {
+    if (catch_up_ || viewportRequest_.overview || !active_ || !loader_ || !loader_->isOpen() ||
+        prefetch_regions_ != viewportRequest_.regions) {
         prefetch_timer_.stop();
         return;
     }
@@ -393,28 +350,16 @@ void TerrainDataProvider::processPrefetchChunk() {
     const int layer = viewportRequest_.layer;
     int visits = 0;
     while (prefetch_region_z_ <= prefetch_regions_.bottom() && visits < max_visits_per_chunk) {
+        if (in_flight_.size() + prefetch_levels_ > terrain_render_config::max_tile_samples) return;
         const region_pos pos{prefetch_region_x_ * constant::RW, prefetch_region_z_ * constant::RW, viewportRequest_.dimension};
         const int lastLevel = std::min(terrain_render_config::max_blocks_per_texel, viewportRequest_.blocksPerTexel << prefetch_levels_);
-        int firstMissingLevel = 0;
-        for (int level = viewportRequest_.blocksPerTexel * 2; level <= lastLevel; level *= 2) {
-            const TerrainTileKey key{pos.x, pos.z, pos.dim, level, layer};
-            if (!snapshot_cache_.contains(key) && in_flight_.find(key) == in_flight_.end()) {
-                firstMissingLevel = level;
-                break;
-            }
-        }
         ++visits;
-        if (firstMissingLevel) {
-            const ChunkRegion* data = nullptr;
-            if (loader_->regionState(pos, &data) == AsyncLevelLoader::RegionState::Ready && data) {
-                auto lease = loader_->regionLease(pos);
-                if (lease) {
-                    const TerrainTileKey firstKey{pos.x, pos.z, pos.dim, firstMissingLevel, layer};
-                    in_flight_.insert(firstKey);
-                    auto* task = new TerrainTileTask(std::move(lease), pos, firstMissingLevel, layer, world_generation_, true, lastLevel);
-                    connect(task, &TerrainTileTask::finished, this, &TerrainDataProvider::onTileFinished, Qt::QueuedConnection);
-                    tile_pool_.start(task);
-                }
+        // Prefetch must not initiate a new LevelDB bake.
+        const auto lease = loader_->regionLease(pos);
+        if (lease) {
+            for (int level = viewportRequest_.blocksPerTexel * 2; level <= lastLevel; level *= 2) {
+                const TerrainTileKey key{pos.x, pos.z, pos.dim, level, layer};
+                if (!snapshot_cache_.contains(key)) sampleTile(key, lease);
             }
         }
         if (++prefetch_region_x_ > prefetch_regions_.right()) {
@@ -484,18 +429,19 @@ QVector<OverlayRect> TerrainDataProvider::hsaRects(const ChunkArea& area) {
     // Every chunk stores the structure pieces that touch it, so one piece is
     // repeated in each chunk and region it spans. Draw each piece once.
     std::set<std::tuple<int, int, int, int, int>> seen;
-    for (int z = region_z0; z <= region_z1; z += constant::RW) {
-        for (int x = region_x0; x <= region_x1; x += constant::RW) {
-            for (const auto& hsa : loader_->getHSAs(region_pos{x, z, area.dimension})) {
-                QColor outline = colorFor(hsa.type);
-                if (outline.alpha() == 0) continue;
-                if (!seen.emplace(static_cast<int>(hsa.type), hsa.min_pos.x, hsa.min_pos.z, hsa.max_pos.x, hsa.max_pos.z).second) continue;
-                QColor fill = outline;
-                fill.setAlpha(100);
-                result.push_back(OverlayRect{static_cast<float>(hsa.min_pos.x), static_cast<float>(hsa.min_pos.z),
-                                             static_cast<float>(hsa.max_pos.x + 1), static_cast<float>(hsa.max_pos.z + 1), area.dimension,
-                                             outline, fill});
-            }
+    for (const auto& [key, delivery] : delivered_) {
+        if (key.dimension != area.dimension || key.regionX < region_x0 || key.regionX > region_x1 || key.regionZ < region_z0 ||
+            key.regionZ > region_z1)
+            continue;
+        for (const auto& hsa : delivery.areas) {
+            QColor outline = colorFor(hsa.type);
+            if (outline.alpha() == 0) continue;
+            if (!seen.emplace(static_cast<int>(hsa.type), hsa.min_pos.x, hsa.min_pos.z, hsa.max_pos.x, hsa.max_pos.z).second) continue;
+            QColor fill = outline;
+            fill.setAlpha(100);
+            result.push_back(OverlayRect{static_cast<float>(hsa.min_pos.x), static_cast<float>(hsa.min_pos.z),
+                                         static_cast<float>(hsa.max_pos.x + 1), static_cast<float>(hsa.max_pos.z + 1), area.dimension,
+                                         outline, fill});
         }
     }
     return result;
@@ -510,42 +456,44 @@ void TerrainDataProvider::clear() {
     overview_delivered_ = false;
     resetDelivery();
     snapshot_cache_.clear();
-    catch_up_ = false;
+    emit tilesReset();
+    emit overviewReady({}, {}, -1);
     viewportRequest_ = {};
 }
 
 void TerrainDataProvider::invalidateRegions(const QRegion& chunkRegion, int dimension) {
     if (chunkRegion.isEmpty()) return;
-    const QList<TerrainTileKey> keys = snapshot_cache_.keys();
-    for (const auto& key : keys) {
-        if (key.dimension != dimension) continue;
-        const QRect regionRect(key.regionX, key.regionZ, constant::RW, constant::RW);
-        if (chunkRegion.intersects(regionRect)) snapshot_cache_.remove(key);
+    const auto affected = [&](const TerrainTileKey& key) {
+        return key.dimension == dimension && chunkRegion.intersects(QRect(key.regionX, key.regionZ, constant::RW, constant::RW));
+    };
+    for (const auto& key : snapshot_cache_.keys())
+        if (affected(key)) snapshot_cache_.remove(key);
+    std::erase_if(in_flight_, [&](const auto& entry) { return affected(entry.first); });
+    std::erase_if(failures_, [&](const auto& entry) { return affected(entry.first); });
+    emit regionsInvalidated(chunkRegion, dimension);
+    if (dimension != viewportRequest_.dimension) return;
+    if (viewportRequest_.overview) {
+        overview_delivered_ = false;
+        emit overviewReady({}, {}, -1);
+        schedulePoll();
+        return;
     }
-
-    // Sparse scans omit regions with no remaining chunks. Clear their patches
-    // explicitly so cached GPU groups cannot retain terrain after deletion.
-    if (loader_ && loader_->chunkCoordsReady()) {
-        QSet<QPoint> cleared;
-        for (const QRect& rect : chunkRegion) {
-            for (int z = floorDiv(rect.top(), constant::RW); z <= floorDiv(rect.bottom(), constant::RW); ++z) {
-                for (int x = floorDiv(rect.left(), constant::RW); x <= floorDiv(rect.right(), constant::RW); ++x) {
-                    const QPoint origin(x * constant::RW, z * constant::RW);
-                    if (cleared.contains(origin) ||
-                        loader_->chunkCoords().containsAnyChunk(origin.x(), origin.y(), dimension, constant::RW))
-                        continue;
-                    cleared.insert(origin);
-                    for (int bp = 1; bp <= terrain_render_config::max_blocks_per_texel; bp *= 2)
-                        emit regionEmpty(origin.x(), origin.y(), dimension, bp, viewportRequest_.layer);
-                }
-            }
-        }
+    std::erase_if(delivered_, [&](const auto& entry) {
+        if (!affected(entry.first)) return false;
+        if (entry.second.empty) --empty_regions_;
+        return true;
+    });
+    std::erase_if(pending_bakes_, affected);
+    if (!active_ || !viewportRequest_.regions.isValid()) return;
+    // These ranges are already sparse. Expanding them under the poll budget
+    // also visits deleted regions, without scanning the index per rectangle.
+    for (const QRect& rect : chunkRegion) {
+        const QRect range(regionIndexAt(rect.topLeft()), regionIndexAt(rect.bottomRight()));
+        const auto clipped = range.intersected(viewportRequest_.regions);
+        if (clipped.isValid()) scan_ranges_.push_back({clipped, true});
     }
-
-    resetDelivery();
+    scan_complete_ = false;
     requestCatchUp();
-    rebuildFullScan();
-    syncLoaderTileRequest();
     schedulePoll();
 }
 
@@ -554,28 +502,38 @@ bool TerrainDataProvider::regionInWindow(const region_pos& pos) const {
 }
 
 TerrainTileKey TerrainDataProvider::currentKey(const region_pos& pos) const {
-    return TerrainTileKey{pos.x, pos.z, pos.dim, viewportRequest_.blocksPerTexel, viewportRequest_.layer};
+    return TerrainTileKey{pos.x, pos.z, pos.dim, viewportRequest_.blocksPerTexel, viewportRequest_.layer, viewportRequest_.projection};
 }
 
 void TerrainDataProvider::appendScanRange(int minRegionX, int minRegionZ, int maxRegionX, int maxRegionZ) {
     const QRect requested(minRegionX, minRegionZ, maxRegionX - minRegionX + 1, maxRegionZ - minRegionZ + 1);
     const QRect clipped = requested.intersected(viewportRequest_.regions);
-    if (!clipped.isValid()) return;
+    if (clipped.isValid()) scan_ranges_.push_back({clipped});
+}
 
-    if (loader_ && loader_->chunkCoordsReady()) {
-        for (const auto& pos : loader_->chunkCoords().terrainRegions(viewportRequest_.dimension, clipped)) scan_queue_.push_back(pos);
-        return;
+void TerrainDataProvider::expandScanBatch() {
+    const auto [area, includeMissing] = scan_ranges_.front();
+    scan_ranges_.pop_front();
+    // Peel a small rectangle from the edge nearest the view centre. Keep
+    // the remaining strips lazy, including when an indexed page is empty.
+    constexpr int side = constant::COORDS_REGION_SIZE / constant::RW;
+    const QPoint center = viewportRequest_.regions.center();
+    const int w = std::min(side, area.width()), h = std::min(side, area.height());
+    const int x = std::clamp(center.x() - w / 2, area.left(), area.right() - w + 1);
+    const int z = std::clamp(center.y() - h / 2, area.top(), area.bottom() - h + 1);
+    const QRect batch(x, z, w, h);
+    if (area != batch) {
+        const auto rest = QRegion(area).subtracted(batch);
+        for (const QRect& part : rest) scan_ranges_.push_back({part, includeMissing});
     }
-    // Without the index, expand large windows incrementally in poll().
-    if (qint64(clipped.width()) * clipped.height() > terrain_render_config::max_requested_regions) {
-        scan_ranges_.push_back(clipped);
-        return;
+    const auto dimension = viewportRequest_.dimension;
+    if (!includeMissing && loader_->chunkCoordsReady()) {
+        for (const auto& pos : loader_->chunkCoords().terrainRegions(dimension, batch)) scan_queue_.push_back(pos);
+    } else {
+        for (int j = batch.top(); j <= batch.bottom(); ++j)
+            for (int i = batch.left(); i <= batch.right(); ++i) scan_queue_.push_back({i * constant::RW, j * constant::RW, dimension});
     }
-    for (int regionZ = clipped.top(); regionZ <= clipped.bottom(); ++regionZ) {
-        for (int regionX = clipped.left(); regionX <= clipped.right(); ++regionX) {
-            scan_queue_.push_back(region_pos{regionX * constant::RW, regionZ * constant::RW, viewportRequest_.dimension});
-        }
-    }
+    sortScanQueueByCenter();
 }
 
 void TerrainDataProvider::sortScanQueueByCenter() {
@@ -595,7 +553,6 @@ void TerrainDataProvider::sortScanQueueByCenter() {
 void TerrainDataProvider::rebuildFullScan() {
     scan_queue_.clear();
     scan_ranges_.clear();
-    scan_empty_ = 0;
     scan_complete_ = false;
     if (viewportRequest_.overview) return;
     if (!viewportRequest_.regions.isValid()) {
@@ -606,16 +563,15 @@ void TerrainDataProvider::rebuildFullScan() {
         std::min<qint64>(std::numeric_limits<int>::max(), qint64(viewportRequest_.regions.width()) * viewportRequest_.regions.height()));
     appendScanRange(viewportRequest_.regions.left(), viewportRequest_.regions.top(), viewportRequest_.regions.right(),
                     viewportRequest_.regions.bottom());
-    sortScanQueueByCenter();
 }
 
 void TerrainDataProvider::rebuildPendingScan() {
     scan_ranges_.clear();
     scan_queue_.clear();
-    scan_empty_ = 0;
     scan_complete_ = false;
     for (const auto& key : pending_bakes_) {
-        if (key.blocksPerTexel == viewportRequest_.blocksPerTexel && key.layer == viewportRequest_.layer) {
+        if (key.blocksPerTexel == viewportRequest_.blocksPerTexel && key.layer == viewportRequest_.layer &&
+            key.projection == viewportRequest_.projection) {
             scan_queue_.push_back(region_pos{key.regionX, key.regionZ, key.dimension});
         }
     }
@@ -624,146 +580,138 @@ void TerrainDataProvider::rebuildPendingScan() {
 
 void TerrainDataProvider::syncLoaderTileRequest() {
     if (loader_) {
-        loader_->setPendingTileRequest(
-            TerrainTileRequest{viewportRequest_.blocksPerTexel, viewportRequest_.layer, active_ && !viewportRequest_.overview});
+        loader_->setPendingTileRequest(TerrainTileRequest{viewportRequest_.blocksPerTexel, viewportRequest_.layer,
+                                                          active_ && !viewportRequest_.overview, viewportRequest_.projection});
     }
 }
 
-void TerrainDataProvider::storeSnapshot(const TerrainTileKey& key, quint64 sourceRevision, const QImage& color, const QImage& surface,
-                                        bool hasChunks) {
-    if (!sourceRevision || color.isNull() || surface.isNull()) return;
-    const qint64 bytes = static_cast<qint64>(color.sizeInBytes()) + static_cast<qint64>(surface.sizeInBytes());
+void TerrainDataProvider::storeSnapshot(const TerrainTileKey& key, quint64 sourceRevision, const TerrainTileSnapshot& tile) {
+    if (!sourceRevision || tile.color.isNull() || (key.projection == TerrainProjection::TopDown && tile.surface.isNull())) return;
+    const qint64 bytes = tile.color.sizeInBytes() + tile.surface.sizeInBytes() + sizeof(CachedTile) + sizeof(TerrainTileKey) +
+                         tile.areas.capacity() * sizeof(bl::hardcoded_spawn_area);
     ++snapshot_inserts_;
     snapshot_bytes_ += static_cast<quint64>(std::max<qint64>(bytes, 0));
-    snapshot_cache_.insert(key, new CachedTile{sourceRevision, color, surface, hasChunks},
+    snapshot_cache_.insert(key, new CachedTile{sourceRevision, tile},
                            static_cast<int>(std::min<qint64>(bytes, std::numeric_limits<int>::max())));
 }
 
-void TerrainDataProvider::deliverSnapshot(const TerrainTileKey& key, quint64 sourceRevision, const QImage& color, const QImage& surface,
-                                          bool hasChunks) {
+void TerrainDataProvider::deliverSnapshot(const TerrainTileKey& key, quint64 sourceRevision, const TerrainTileSnapshot& tile) {
     const auto existing = delivered_.find(key);
     if (!fullTileRefresh() && existing != delivered_.end() && !existing->second.empty &&
         existing->second.sourceRevision == sourceRevision) {
         return;
     }
-    delivered_[key] = DeliveredInfo{sourceRevision, false};
+    if (existing != delivered_.end() && existing->second.empty) --empty_regions_;
+    delivered_[key] = DeliveredInfo{sourceRevision, false, tile.areas};
     ++delivered_tiles_;
     const RenderTimingScope scope(timings_.get(), QStringLiteral("Tile delivery"));
-    emit tileReady(key.regionX, key.regionZ, key.dimension, key.blocksPerTexel, key.layer, color, surface, hasChunks);
+    emit tileReady(key.regionX, key.regionZ, key.dimension, key.blocksPerTexel, key.layer, tile.color, tile.surface, tile.has_chunks);
 }
 
-bool TerrainDataProvider::enqueueTile(const region_pos& pos) {
-    if (!active_ || !loader_ || !regionInWindow(pos)) return false;
-    const ChunkRegion* data = nullptr;
-    if (loader_->regionState(pos, &data) != AsyncLevelLoader::RegionState::Ready || !data) return false;
-    auto lease = loader_->regionLease(pos);
-    if (!lease) return false;
-
-    const auto key = currentKey(pos);
-    const auto delivered = delivered_.find(key);
-    if (!fullTileRefresh() && delivered != delivered_.end() && !delivered->second.empty &&
-        delivered->second.sourceRevision == lease->revision) {
-        return false;
-    }
-    if (in_flight_.find(key) != in_flight_.end()) return false;
-
-    if (auto* cached = snapshot_cache_.object(key); cached && !fullTileRefresh()) {
-        if (cached->sourceRevision == lease->revision) {
-            ++snapshot_hits_;
-            deliverSnapshot(key, lease->revision, cached->color, cached->surface, cached->hasChunks);
-            return false;
-        }
-        ++snapshot_stale_;
-    } else {
-        ++snapshot_misses_;
-    }
-
-    in_flight_.insert(key);
-    auto* task =
-        new TerrainTileTask(std::move(lease), pos, viewportRequest_.blocksPerTexel, viewportRequest_.layer, view_generation_, false);
-    connect(task, &TerrainTileTask::finished, this, &TerrainDataProvider::onTileFinished, Qt::QueuedConnection);
-    tile_pool_.start(task);
-    return true;
+void TerrainDataProvider::sampleTile(const TerrainTileKey& key, std::shared_ptr<const ChunkRegion> lease) {
+    const quint64 ticket = ++next_sample_id_;
+    if (!in_flight_.emplace(key, ticket).second) return;
+    // The provider drains this pool before destruction. Only immutable input
+    // crosses to the worker, and the queued callback is bound to the provider.
+    tile_pool_.start([this, key, ticket, lease = std::move(lease)] {
+        const auto tile =
+            TerrainTiles::buildSnapshot(*lease, {key.regionX, key.regionZ, key.dimension}, key.blocksPerTexel, key.layer, key.projection);
+        QMetaObject::invokeMethod(
+            this,
+            [this, key, ticket, revision = lease->revision, tile] {
+                const auto it = in_flight_.find(key);
+                if (it == in_flight_.end() || it->second != ticket) {
+                    ++stale_tile_tasks_;
+                    return;
+                }
+                in_flight_.erase(it);
+                // Edits revoke the ticket. LRU eviction alone does not invalidate pixels.
+                acceptSnapshot(key, revision, tile);
+                if (!scan_complete_) schedulePoll(1);
+                maybeCompleteCatchUp();
+            },
+            Qt::QueuedConnection);
+    });
 }
 
-void TerrainDataProvider::onRegionReady(const region_pos& pos) {
-    if (viewportRequest_.overview || !active_ || !regionInWindow(pos)) return;
-    const auto key = currentKey(pos);
+void TerrainDataProvider::acceptSnapshot(const TerrainTileKey& key, quint64 revision, const TerrainTileSnapshot& tile) {
+    const region_pos pos{key.regionX, key.regionZ, key.dimension};
+    const bool wanted = active_ && !viewportRequest_.overview && regionInWindow(pos) && key == currentKey(pos);
+    if (tile.color.isNull() || (key.projection == TerrainProjection::TopDown && tile.surface.isNull())) {
+        if (wanted) retryFailed(key);
+        return;
+    }
+    storeSnapshot(key, revision, tile);
+    if (wanted) {
+        pending_bakes_.erase(key);
+        failures_.erase(key);
+        deliverSnapshot(key, revision, tile);
+    }
+}
+
+void TerrainDataProvider::deliverEmpty(const TerrainTileKey& key) {
     pending_bakes_.erase(key);
-    if (enqueueTile(pos)) {
-        emit metricsChanged();
+    failures_.erase(key);
+    const auto it = delivered_.find(key);
+    if (it != delivered_.end() && it->second.empty) return;
+    delivered_[key] = DeliveredInfo{0, true, {}};
+    ++empty_regions_;
+    emit regionEmpty(key.regionX, key.regionZ, key.dimension, key.blocksPerTexel, key.layer);
+}
+
+void TerrainDataProvider::retryFailed(const TerrainTileKey& key) {
+    // A failed read is not evidence of an empty region. Limit retries until
+    // the viewport leaves this region or a content change resets its failure.
+    if (++failures_[key] <= 2) {
+        ++retries_;
+        pending_bakes_.insert(key);
+        schedulePoll(250);
+    } else {
+        pending_bakes_.erase(key);
     }
 }
 
-void TerrainDataProvider::onRegionSnapshot(const region_pos& pos, int blocksPerTexel, int layer, const QImage& color, const QImage& surface,
-                                           bool hasChunks) {
-    if (!loader_ || color.isNull() || surface.isNull()) return;
-    auto lease = loader_->regionLease(pos);
-    if (!lease) return;
-    const TerrainTileKey key{pos.x, pos.z, pos.dim, blocksPerTexel, layer};
-    const quint64 sourceRevision = lease->revision;
-    storeSnapshot(key, sourceRevision, color, surface, hasChunks);
-    if (!active_ || blocksPerTexel != viewportRequest_.blocksPerTexel || layer != viewportRequest_.layer || !regionInWindow(pos)) return;
-    deliverSnapshot(key, sourceRevision, color, surface, hasChunks);
+void TerrainDataProvider::onRegionReady(const RegionRenderResult& result) {
+    if (!active_ || viewportRequest_.overview || !regionInWindow(result.pos)) return;
+    if (!scan_complete_) schedulePoll(1);
+    const auto key = currentKey(result.pos);
+    pending_bakes_.erase(key);
+    if (delivered_.contains(key) && !fullTileRefresh()) {
+        maybeCompleteCatchUp();
+        return;
+    }
+    if (!result.region || !result.region->valid) {
+        if (loader_->chunkCoordsReady() &&
+            loader_->chunkCoords().containsAnyChunk(result.pos.x, result.pos.z, result.pos.dim, constant::RW))
+            retryFailed(key);
+        else
+            deliverEmpty(key);
+    } else if (result.tile.blocks_per_texel == key.blocksPerTexel && result.tile.layer == key.layer &&
+               result.tile.projection == key.projection) {
+        in_flight_.erase(key);
+        acceptSnapshot(key, result.region->revision, result.tile);
+    } else {
+        // The viewport changed LOD while LevelDB was being read.
+        scan_queue_.push_front(result.pos);
+        scan_complete_ = false;
+        schedulePoll();
+    }
     maybeCompleteCatchUp();
-}
-
-void TerrainDataProvider::onTileFinished(quint64 generation, int regionX, int regionZ, int dimension, int blocksPerTexel, int layer,
-                                         qulonglong sourceToken, bool cacheOnly, const QImage& color, const QImage& surface,
-                                         bool hasChunks) {
-    const TerrainTileKey key{regionX, regionZ, dimension, blocksPerTexel, layer};
-    in_flight_.erase(key);
-    if (!active_) return;
-    if (cacheOnly ? generation != world_generation_ : generation != view_generation_) return;
-    auto lease = loader_ ? loader_->regionLease({regionX, regionZ, dimension}) : std::shared_ptr<const ChunkRegion>{};
-    if (!lease || lease->revision != sourceToken || color.isNull() || surface.isNull()) {
-        if (lease && lease->revision != sourceToken) ++stale_tile_tasks_;
-        maybeCompleteCatchUp();
-        return;
-    }
-    storeSnapshot(key, lease->revision, color, surface, hasChunks);
-    if (blocksPerTexel == terrain_render_config::overview_blocks_per_texel && layer == viewportRequest_.layer &&
-        regionInWindow({regionX, regionZ, dimension})) {
-        deliverSnapshot(key, lease->revision, color, surface, hasChunks);
-    }
-    if (cacheOnly) {
-        const region_pos pos{regionX, regionZ, dimension};
-        if (blocksPerTexel == viewportRequest_.blocksPerTexel && layer == viewportRequest_.layer && regionInWindow(pos)) {
-            if (enqueueTile(pos)) emit metricsChanged();
-        }
-        maybeCompleteCatchUp();
-        return;
-    }
-    if (blocksPerTexel != viewportRequest_.blocksPerTexel || layer != viewportRequest_.layer ||
-        !regionInWindow({regionX, regionZ, dimension})) {
-        maybeCompleteCatchUp();
-        return;
-    }
-    deliverSnapshot(key, lease->revision, color, surface, hasChunks);
-    maybeCompleteCatchUp();
-    if (!metrics_clock_.isValid() || metrics_clock_.elapsed() >= 250) {
-        metrics_clock_.start();
-        emit metricsChanged();
-    }
 }
 
 void TerrainDataProvider::maybeCompleteCatchUp() {
     if (!catch_up_ || !scan_complete_ || !pending_bakes_.empty() || hasRelevantInFlight()) return;
     catch_up_ = false;
+    if (timings_) timings_->refillPrepared();
+    emit metricsChanged();
     emit windowRefilled(viewportRequest_.blocksPerTexel, catch_up_generation_, viewportRequest_.regions, viewportRequest_.dimension,
                         viewportRequest_.layer);
 }
 
 bool TerrainDataProvider::hasRelevantInFlight() const {
-    // Tasks started for an earlier, larger viewport still finish and store their
-    // snapshots, but they must not hold back the current window's catch-up. A
-    // fast zoom-out can leave thousands of those tasks behind, which used to keep
-    // the renderer on its old LOD for several seconds after the camera had already
-    // moved back in.
-    for (const auto& key : in_flight_) {
-        if (key.dimension == viewportRequest_.dimension && key.blocksPerTexel == viewportRequest_.blocksPerTexel &&
-            key.layer == viewportRequest_.layer && regionInWindow({key.regionX, key.regionZ, key.dimension}))
-            return true;
+    for (const auto& [key, ticket] : in_flight_) {
+        const region_pos pos{key.regionX, key.regionZ, key.dimension};
+        if (regionInWindow(pos) && key == currentKey(pos)) return true;
     }
     return false;
 }
@@ -771,30 +719,34 @@ bool TerrainDataProvider::hasRelevantInFlight() const {
 void TerrainDataProvider::processRegion(const region_pos& pos, int& submitted) {
     if (!regionInWindow(pos)) return;
     const RenderTimingScope regionScope(timings_.get(), QStringLiteral("Region"));
-    const ChunkRegion* data = nullptr;
-    const auto state = [&] {
-        const RenderTimingScope scope(timings_.get(), QStringLiteral("Lookup"));
-        return loader_->regionState(pos, &data);
-    }();
     const auto key = currentKey(pos);
+    if (in_flight_.contains(key)) return;
+    if (const auto failed = failures_.find(key); failed != failures_.end() && failed->second > 2) return;
+    if (!fullTileRefresh()) {
+        if (delivered_.contains(key)) return;
+        // Invalidations purge snapshots at all levels, independent of region LRU lifetime.
+        if (const auto* cached = snapshot_cache_.object(key)) {
+            ++snapshot_hits_;
+            pending_bakes_.erase(key);
+            deliverSnapshot(key, cached->sourceRevision, cached->tile);
+            return;
+        }
+    }
+    const auto state = loader_->terrainRegionState(pos);
     if (state == AsyncLevelLoader::RegionState::Empty) {
+        deliverEmpty(key);
+    } else if (state == AsyncLevelLoader::RegionState::Ready) {
         pending_bakes_.erase(key);
-        if (regionInWindow(pos)) ++scan_empty_;
-        auto delivered = delivered_.find(key);
-        if (delivered == delivered_.end() || !delivered->second.empty) {
-            delivered_[key] = DeliveredInfo{0, true};
-            emit regionEmpty(pos.x, pos.z, pos.dim, key.blocksPerTexel, key.layer);
-        }
-        return;
-    }
-    if (state == AsyncLevelLoader::RegionState::Ready) {
-        pending_bakes_.erase(key);
-        if (enqueueTile(pos)) {
+        ++snapshot_misses_;
+        if (auto lease = loader_->regionLease(pos)) {
+            sampleTile(key, std::move(lease));
             ++submitted;
+        } else {
+            retryFailed(key);
         }
-        return;
+    } else {
+        pending_bakes_.insert(key);
     }
-    pending_bakes_.insert(key);
 }
 
 void TerrainDataProvider::poll() {
@@ -823,28 +775,19 @@ void TerrainDataProvider::poll() {
     if (scan_complete_ && !pending_bakes_.empty() && scan_queue_.empty()) rebuildPendingScan();
 
     int submitted = 0;
-    int visited = 0;
+    const int bakeLimit = std::clamp(std::clamp(setting::current().threadCount, 1, 64) * 6, 32, 256);
+    bool backpressure = false;
     RenderTimingScope walk(timings_.get(), QStringLiteral("Visible regions"));
     while (!scan_queue_.empty() || !scan_ranges_.empty()) {
-        if (visited && (submitted >= terrain_render_config::max_tiles_per_poll || scan_timer.nsecsElapsed() > budget_ns)) {
+        if (submitted >= terrain_render_config::max_tiles_per_poll || scan_timer.nsecsElapsed() >= budget_ns) break;
+        if (in_flight_.size() >= terrain_render_config::max_tile_samples || loader_->pendingBakeCount() >= bakeLimit) {
+            backpressure = true;
             break;
         }
         if (scan_queue_.empty()) {
-            auto& range = scan_ranges_.front();
-            const int row = range.top();
-            const int end = std::min(range.right(), range.left() + 255);
-            for (int x = range.left(); x <= end; ++x)
-                scan_queue_.push_back({x * constant::RW, row * constant::RW, viewportRequest_.dimension});
-            if (end < range.right()) {
-                const QRect rest(end + 1, row, range.right() - end, 1);
-                range.setTop(row + 1);
-                scan_ranges_.push_front(rest);
-            } else {
-                range.setTop(row + 1);
-            }
-            while (!scan_ranges_.empty() && scan_ranges_.front().isEmpty()) scan_ranges_.pop_front();
+            expandScanBatch();
+            if (scan_queue_.empty()) continue;
         }
-        ++visited;
         const auto pos = scan_queue_.front();
         scan_queue_.pop_front();
         processRegion(pos, submitted);
@@ -858,7 +801,6 @@ void TerrainDataProvider::poll() {
 
     if (scan_queue_.empty() && scan_ranges_.empty()) {
         scan_complete_ = true;
-        empty_regions_ = scan_empty_;
     }
     walk.next(QStringLiteral("Notifications"));
     poll_time_ms_ = scan_timer.nsecsElapsed() / 1.0e6;
@@ -869,11 +811,11 @@ void TerrainDataProvider::poll() {
         emit metricsChanged();
     }
 
-    if (fullTileRefresh()) {
+    if (fullTileRefresh() && scan_complete_) {
         rebuildFullScan();
         schedulePoll(poll_interval_ms);
     } else if (!scan_complete_) {
-        schedulePoll(time_budget_used ? poll_interval_ms : 1);
+        schedulePoll(time_budget_used || backpressure ? poll_interval_ms : 1);
     } else if (!pending_bakes_.empty() || !in_flight_.empty()) {
         // Completion signals normally wake us first. This slow pass only
         // recovers from a missed or dropped notification.

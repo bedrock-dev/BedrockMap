@@ -4,10 +4,15 @@
 #include <cmath>
 
 #include "base/config.h"
+#include "render/oblique.h"
 
 MapViewState::MapViewState(QObject* parent) : QObject(parent) { world_to_view_.scale(DEFAULT_SCALE, DEFAULT_SCALE); }
 
 void MapViewState::applyConfiguredZoomLimits(bool chunk_index_available) {
+    if (obliqueView()) {
+        applyTerrainZoomLimits(chunk_index_available);
+        return;
+    }
     const qreal minimum =
         chunk_index_available ? static_cast<qreal>(constant::MINIMUM_ZOOM_SCALE) : static_cast<qreal>(setting::current().minimumScaleLevel);
     const qreal maximum = static_cast<qreal>(setting::current().maximumScaleLevel);
@@ -28,8 +33,19 @@ void MapViewState::setViewportSize(const QSize& size) {
     emit viewChanged();
 }
 
-void MapViewState::applyTerrainZoomLimits(bool overview_available) {
-    const qreal minimum = overview_available ? constant::MINIMUM_ZOOM_SCALE : constant::MINIMUM_TERRAIN_SCALE;
+void MapViewState::applyTerrainZoomLimits(bool overview_available, int available_layers) {
+    qreal minimum = overview_available ? constant::MINIMUM_ZOOM_SCALE : constant::MINIMUM_TERRAIN_SCALE;
+    if (obliqueView()) {
+        // Limit the footprint of full-resolution projected regions without
+        // changing projection when the wheel or a pinch reaches the limit.
+        minimum = std::max(18.0, (viewport_size_.width() + 2.0 * viewport_size_.height()) / 192.0);
+    } else if (!overview_available && available_layers >= 4 && !viewport_size_.isEmpty()) {
+        // At the last detailed level, reserve a partial slice per axis for
+        // arbitrary alignment and four chunks per edge for lighting and rounding.
+        constexpr int chunksPerSlice = constant::RW * constant::MAX_TERRAIN_BLOCKS_PER_TEXEL;
+        const auto slices = [&](int pixels) { return std::ceil((pixels / minimum + 8.0) / chunksPerSlice) + 1; };
+        while (slices(viewport_size_.width()) * slices(viewport_size_.height()) > available_layers) minimum *= 1.25;
+    }
     setMinScale(minimum);
     setMaxScale(std::max(minimum, qreal(setting::current().maximumScaleLevel)));
     if (scale() < minScale() || scale() > maxScale())
@@ -50,6 +66,8 @@ void MapViewState::setScale(qreal scale, const QPointF& anchorViewPos) {
         anchor = QPointF(viewport_size_.width() / 2.0, viewport_size_.height() / 2.0);
 
     // Keep the world point under the anchor pinned while the scale changes.
+    const QPointF center(viewport_size_.width() * 0.5, viewport_size_.height() * 0.5);
+    anchor = center + mapDragDelta(anchor - center);
     const QPointF world = world_to_view_.inverted().map(anchor);
     world_to_view_ = QTransform();
     world_to_view_.translate(anchor.x(), anchor.y());
@@ -159,8 +177,12 @@ QPointF MapViewState::centerWorldPos() const {
     return world_to_view_.inverted().map(QPointF(size.width() / 2.0, size.height() / 2.0));
 }
 
+bool MapViewState::obliqueView() const { return setting::current().gpuOrthographicView; }
+
+QPointF MapViewState::mapDragDelta(QPointF pixels) const { return obliqueView() ? oblique::inverse(pixels) : pixels; }
+
 MapCameraState MapViewState::cameraState() const {
-    return MapCameraState{centerWorldPos(), scaleLevel(), options_.dim, static_cast<int>(options_.layer)};
+    return MapCameraState{centerWorldPos(), scaleLevel(), options_.dim, static_cast<int>(options_.layer), obliqueView()};
 }
 
 QTransform MapViewState::transformForViewport(const QSize& size) const {

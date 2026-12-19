@@ -8,6 +8,7 @@ AppCard {
     id: root
 
     property var controller
+    property bool browseOnly: false
     property bool blockBlackMode: true
     property bool biomeBlackMode: true
     property bool actorBlackMode: true
@@ -164,6 +165,7 @@ AppCard {
 
             FilterEditor {
                 id: actorFilter
+                visible: !root.browseOnly
                 title: qsTr("Entities")
                 placeholderText: qsTr("Entity keys, separated by commas")
                 blackMode: root.actorBlackMode

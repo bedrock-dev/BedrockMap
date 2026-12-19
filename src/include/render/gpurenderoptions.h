@@ -12,6 +12,7 @@ struct GpuRenderOptions {
     float grass_height_range{128.0f};
 
     bool shadow_enabled{true};
+    bool shadow_gaps{false};
     int shadow_steps{48};
     // World-space distance between samples of the GPU shadow ray.
     float shadow_step{0.0625f};
@@ -19,7 +20,7 @@ struct GpuRenderOptions {
 
     float ao_strength{0.10f};
     int ao_steps{8};
-    float ao_radius{16.0f};
+    float ao_radius{2.0f};  // Maximum contact range in blocks.
 
     float bevel_strength{1.0f};
     float bevel_width{1.0f};

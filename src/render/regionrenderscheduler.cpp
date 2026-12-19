@@ -52,9 +52,14 @@ bool RegionRenderScheduler::contains(const region_pos& pos) const {
 void RegionRenderScheduler::pause() {
     assertOwnerThread();
     accepting_.store(false, std::memory_order_release);
-    pool_.clear();
-    pending_.clear();
-    queue_ = {};
+    reset();
+}
+
+void RegionRenderScheduler::invalidate(const region_pos& pos) {
+    assertOwnerThread();
+    pending_.erase(pos);
+    // Retire only this bake. Its callback cannot erase a newer bake for the same region.
+    active_.erase(pos);
 }
 
 void RegionRenderScheduler::resume() {
@@ -65,7 +70,6 @@ void RegionRenderScheduler::resume() {
 
 void RegionRenderScheduler::reset() {
     assertOwnerThread();
-    ++task_generation_;
     pool_.clear();
     pending_.clear();
     queue_ = {};
@@ -133,27 +137,27 @@ void RegionRenderScheduler::dispatch() {
         auto filter = std::move(next->filter);
         const auto tile_request = next->tile_request;
         pending_.erase(pos);
-        active_.insert(pos);
+        const auto version = next->version;
+        active_.emplace(pos, version);
 
         auto* task = new LoadRegionTask(loader_, pos, std::move(filter), tile_request);
-        const auto generation = task_generation_;
         connect(
-            task, &LoadRegionTask::finish, this,
-            [this, generation](RegionRenderResult result) {
-                if (generation != task_generation_) return;
-                onTaskFinished(std::move(result));
-            },
+            task, &LoadRegionTask::finish, this, [this, version](RegionRenderResult result) { onTaskFinished(std::move(result), version); },
             Qt::QueuedConnection);
         pool_.start(task);
     }
 }
 
-void RegionRenderScheduler::onTaskFinished(RegionRenderResult result) {
+void RegionRenderScheduler::onTaskFinished(RegionRenderResult result, quint64 version) {
     assertOwnerThread();
-    active_.erase(result.pos);
-    if (!accepting_.load(std::memory_order_acquire)) {
+    const auto active = active_.find(result.pos);
+    if (active == active_.end() || active->second != version) {
+        dispatch();
         return;
     }
+    active_.erase(active);
+    if (!accepting_.load(std::memory_order_acquire)) return;
+    if (result.region) result.region->revision = version;
     emit regionFinished(std::move(result));
     dispatch();
 }

@@ -28,42 +28,17 @@
 class AsyncLevelLoader;
 class ResourceManager;
 
-/// CPU-only worker used by the QML tile stream. It deliberately lives with the
-/// stream instead of forming another public rendering layer.
-class TerrainTileTask final : public QObject, public QRunnable {
-    Q_OBJECT
-
-   public:
-    /// Builds `blocks_per_texel`, then every coarser level through
-    /// `last_blocks_per_texel` (prefetch only).
-    TerrainTileTask(std::shared_ptr<const ChunkRegion> region, region_pos pos, int blocks_per_texel, int layer, quint64 generation,
-                    bool cache_only, int last_blocks_per_texel = 0);
-    void run() override;
-
-   signals:
-    void finished(quint64 generation, int regionX, int regionZ, int dimension, int blocks_per_texel, int layer, qulonglong sourceToken,
-                  bool cache_only, const QImage& color, const QImage& surface, bool hasChunks);
-
-   private:
-    std::shared_ptr<const ChunkRegion> region_;
-    region_pos pos_;
-    int blocks_per_texel_;
-    int last_blocks_per_texel_;
-    int layer_;
-    quint64 generation_;
-    bool cache_only_;
-};
-
 struct TerrainTileKey {
     int regionX{0};
     int regionZ{0};
     int dimension{0};
     int blocksPerTexel{1};
     int layer{0};
+    TerrainProjection projection{TerrainProjection::TopDown};
 
     [[nodiscard]] bool operator==(const TerrainTileKey& other) const {
         return regionX == other.regionX && regionZ == other.regionZ && dimension == other.dimension &&
-               blocksPerTexel == other.blocksPerTexel && layer == other.layer;
+               blocksPerTexel == other.blocksPerTexel && layer == other.layer && projection == other.projection;
     }
 };
 
@@ -74,6 +49,7 @@ struct TerrainTileKeyHash {
         value = value * 1315423911u + static_cast<std::uint32_t>(key.dimension);
         value = value * 1315423911u + static_cast<std::uint32_t>(key.blocksPerTexel);
         value = value * 1315423911u + static_cast<std::uint32_t>(key.layer);
+        value = value * 1315423911u + static_cast<std::uint32_t>(key.projection);
         return value;
     }
 };
@@ -125,15 +101,14 @@ class TerrainDataProvider final : public QObject {
     [[nodiscard]] QRect chunkCoordsBounds(int dimension) const;
 
     void setViewport(TerrainViewportRequest request);
+    [[nodiscard]] TerrainViewportRequest viewport() const { return viewportRequest_; }
     /// Resend every tile of the current window, e.g. after the renderer
     /// recreated its tile arrays. Snapshot caches are kept.
     void redeliver();
     /// Drop all cached tiles and refill the current window after source data
     /// has been regenerated, such as after changing the map filter.
     void reload();
-    /// Warm snapshots for the next one or two coarser LODs. Cache-only tasks do
-    /// not alter delivery/catch-up state, but become immediately deliverable if
-    /// the viewport switches to that level while they are running.
+    /// Sample cached regions at the next coarser levels while the view is idle.
     void prefetchCoarserLevels(int max_levels = 2);
     [[nodiscard]] int blocksPerTexel() const { return viewportRequest_.blocksPerTexel; }
     /// Actors and consolidated actor markers inside a chunk-space window. The
@@ -161,6 +136,9 @@ class TerrainDataProvider final : public QObject {
     [[nodiscard]] double memoryUsageMiB() const;
 
    signals:
+    /// Discard queued and resident patches at every LOD before accepting replacements.
+    void regionsInvalidated(const QRegion& chunks, int dimension);
+    void tilesReset();
     void overviewReady(const QImage& image, const QRect& chunkWindow, int dimension);
     void metricsChanged();
     /// One finished atlas tile for a region, already sampled at
@@ -169,10 +147,7 @@ class TerrainDataProvider final : public QObject {
     /// while the renderer is still drawing the previous one.
     void tileReady(int regionX, int regionZ, int dimension, int blocks_per_texel, int layer, const QImage& color, const QImage& surface,
                    bool hasChunks);
-    /// A catch-up pass finished: everything the loader had ready for the window
-    /// has been handed over at `blocks_per_texel`. The renderer switches levels on
-    /// its next frame, so it draws that frame from tiles it already holds instead
-    /// of from placeholders.
+    /// CPU delivery is complete. The renderer may still have uploads queued.
     void windowRefilled(int blocks_per_texel, quint64 catch_up_generation, const QRect& regions, int dimension, int layer);
     /// The region has no chunks. The renderer distinguishes this from a region
     /// that is still loading.
@@ -196,7 +171,6 @@ class TerrainDataProvider final : public QObject {
     void resetScan() {
         scan_queue_.clear();
         scan_ranges_.clear();
-        scan_empty_ = 0;
         scan_complete_ = false;
     }
     /// Order the scan queue nearest-the-viewport-centre first, so already-baked
@@ -204,40 +178,39 @@ class TerrainDataProvider final : public QObject {
     /// top-to-bottom sweep. Matches RegionRenderScheduler's bake priority so the
     /// whole pipeline fills in the same order.
     void sortScanQueueByCenter();
+    void expandScanBatch();
     void resetDelivery();
     void rebuildFullScan();
     void rebuildPendingScan();
     void appendScanRange(int minX, int minZ, int maxX, int maxZ);
     void processRegion(const region_pos& pos, int& submitted);
     void syncLoaderTileRequest();
-    void storeSnapshot(const TerrainTileKey& key, quint64 sourceRevision, const QImage& color, const QImage& surface, bool hasChunks);
-    void deliverSnapshot(const TerrainTileKey& key, quint64 sourceRevision, const QImage& color, const QImage& surface, bool hasChunks);
-    [[nodiscard]] bool enqueueTile(const region_pos& pos);
-    void onRegionReady(const region_pos& pos);
-    void onRegionSnapshot(const region_pos& pos, int blocksPerTexel, int layer, const QImage& color, const QImage& surface, bool hasChunks);
-    void onTileFinished(quint64 generation, int regionX, int regionZ, int dimension, int blocksPerTexel, int layer, qulonglong sourceToken,
-                        bool cache_only, const QImage& color, const QImage& surface, bool hasChunks);
+    void storeSnapshot(const TerrainTileKey& key, quint64 sourceRevision, const TerrainTileSnapshot& tile);
+    void deliverSnapshot(const TerrainTileKey& key, quint64 sourceRevision, const TerrainTileSnapshot& tile);
+    void sampleTile(const TerrainTileKey& key, std::shared_ptr<const ChunkRegion> lease);
+    void onRegionReady(const RegionRenderResult& result);
+    void acceptSnapshot(const TerrainTileKey& key, quint64 revision, const TerrainTileSnapshot& tile);
+    void deliverEmpty(const TerrainTileKey& key);
+    void retryFailed(const TerrainTileKey& key);
     void maybeCompleteCatchUp();
     [[nodiscard]] bool hasRelevantInFlight() const;
     [[nodiscard]] bool regionInWindow(const region_pos& pos) const;
     [[nodiscard]] TerrainTileKey currentKey(const region_pos& pos) const;
     /// Request completion notification after a whole window has been delivered.
     void requestCatchUp() {
+        if (timings_) timings_->beginRefill();
         catch_up_ = true;
         ++catch_up_generation_;
     }
-    /// Start a refill now; budgeted scans resume until the window is complete.
-    void refillWindow();
 
     struct DeliveredInfo {
         quint64 sourceRevision{0};
         bool empty{false};
+        QVector<bl::hardcoded_spawn_area> areas;
     };
     struct CachedTile {
         quint64 sourceRevision{0};
-        QImage color;
-        QImage surface;
-        bool hasChunks{false};
+        TerrainTileSnapshot tile;
     };
 
     AsyncLevelLoader* loader_{nullptr};
@@ -249,20 +222,26 @@ class TerrainDataProvider final : public QObject {
     int prefetch_region_z_{0};
     int prefetch_levels_{0};
     QThreadPool tile_pool_;
+    qsizetype snapshot_budget_{0};
     QCache<TerrainTileKey, CachedTile> snapshot_cache_{32 * 1024 * 1024};
     bool active_{false};
-    quint64 view_generation_{0};
+    quint64 next_sample_id_{0};
     quint64 world_generation_{0};
     TerrainViewportRequest viewportRequest_;
     std::unordered_map<TerrainTileKey, DeliveredInfo, TerrainTileKeyHash> delivered_;
     std::unordered_set<TerrainTileKey, TerrainTileKeyHash> pending_bakes_;
-    std::unordered_set<TerrainTileKey, TerrainTileKeyHash> in_flight_;
+    // Only a matching ticket may complete a sample. Edits retire affected tickets.
+    std::unordered_map<TerrainTileKey, quint64, TerrainTileKeyHash> in_flight_;
+    std::unordered_map<TerrainTileKey, int, TerrainTileKeyHash> failures_;
     QElapsedTimer metrics_clock_;
     /// Regions whose demand has not been resolved yet. Panning keeps the
     /// overlap and appends only the new edge strips.
     std::deque<region_pos> scan_queue_;
-    std::deque<QRect> scan_ranges_;
-    int scan_empty_{0};
+    struct ScanRange {
+        QRect area;
+        bool includeMissing{false};
+    };
+    std::deque<ScanRange> scan_ranges_;
     bool scan_complete_{false};
     /// Remains set until an entire scan confirms delivery at this level.
     bool catch_up_{false};
@@ -273,7 +252,7 @@ class TerrainDataProvider final : public QObject {
     double poll_time_ms_{0.0};
     quint64 snapshot_hits_{0};
     quint64 snapshot_misses_{0};
-    quint64 snapshot_stale_{0};
+    quint64 retries_{0};
     quint64 snapshot_inserts_{0};
     quint64 snapshot_bytes_{0};
     quint64 stale_tile_tasks_{0};

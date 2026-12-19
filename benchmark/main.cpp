@@ -10,7 +10,7 @@ void printUsage(const char* executable) {
     std::printf("Usage:\n");
     std::printf("  %s chunkcoords-read <world-path>\n", executable);
     std::printf("  %s mcworld-export <world-path>\n", executable);
-    std::printf("  %s region-bake <world-path>\n", executable);
+    std::printf("  %s region-bake <world-path> [blocks-per-texel] [layer]\n", executable);
     std::printf("\n");
     std::printf("Tests:\n");
     std::printf("  chunkcoords-read  Measure the production chunk-coordinate scan.\n");

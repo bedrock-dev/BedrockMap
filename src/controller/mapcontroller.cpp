@@ -268,15 +268,21 @@ void MapController::setLevelLoader(AsyncLevelLoader* loader) {
     emit worldStateChanged();
 }
 
+void MapController::setTerrainLayerBudget(int layers) {
+    if (terrain_layer_budget_ == layers) return;
+    terrain_layer_budget_ = layers;
+    applyZoomLimits();
+}
+
 void MapController::applyZoomLimits() {
     const bool overview = layer() != MapRenderOptions::Cave && loader_ && loader_->chunkOverviewEnabled() &&
                           setting::current().preloadAllChunkCoords && setting::current().chunkOverviewEnabled;
-    map_view_state_.applyTerrainZoomLimits(overview);
+    map_view_state_.applyTerrainZoomLimits(overview, terrain_layer_budget_);
 }
 
 void MapController::setViewportSize(const QSize& size) {
-    applyZoomLimits();
     map_view_state_.setViewportSize(size);
+    applyZoomLimits();
     centerOnInitialMapPosition();
 }
 
@@ -297,7 +303,7 @@ void MapController::transformGesture(qreal factor, const QPointF& previous, cons
     if (!std::isfinite(scale) || scale <= 0.0) return;
     // Move the old centroid onto the new one before zooming around it. Publish
     // only the combined transform so the renderer cannot observe half a pinch.
-    map_view_state_.translate((position - previous) / scale, false);
+    map_view_state_.translate(map_view_state_.mapDragDelta(position - previous) / scale, false);
     map_view_state_.zoomBy(factor, position);
 }
 
@@ -309,7 +315,7 @@ void MapController::zoomAdjacent(int direction, const QPointF& anchor) {
 void MapController::pan(qreal dx, qreal dy) {
     const qreal scale = std::abs(map_view_state_.scale());
     if (scale > 0.0) {
-        map_view_state_.translate(QPointF(dx, dy) / scale, false);
+        map_view_state_.translate(map_view_state_.mapDragDelta(QPointF(dx, dy)) / scale, false);
         emit cameraMoved();
     }
 }

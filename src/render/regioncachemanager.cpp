@@ -7,11 +7,11 @@
 #include "render/terraintiles.h"
 
 namespace {
-    constexpr double INACTIVE_CACHE_FRACTION = 0.25;
+    constexpr qsizetype mib = 1024 * 1024;
 }  // namespace
 
 RegionCacheManager::RegionCacheManager()
-    : region_cache_(regionCacheLimitEntries()),
+    : region_cache_(regionCacheBudget(true)),
       invalid_cache_(setting::current().emptyRegionCacheSize),
       owner_thread_(QThread::currentThread()) {
     slime_chunk_cache_ = std::make_unique<QCache<region_pos, QImage>>(slimeCacheLimit());
@@ -55,7 +55,9 @@ RegionCacheManager::RegionLease RegionCacheManager::findRegionLease(const region
 void RegionCacheManager::insertRegion(const region_pos& pos, std::shared_ptr<ChunkRegion> region) {
     assertOwnerThread();
     ++inserts_;
-    region_cache_.insert(pos, new CachedRegion{std::move(region)}, 1);
+    const auto bytes = region->estimatedBytes();
+    invalid_cache_.remove(pos);
+    region_cache_.insert(pos, new CachedRegion{std::move(region)}, bytes);
 }
 
 void RegionCacheManager::insertEmpty(const region_pos& pos) {
@@ -84,17 +86,29 @@ void RegionCacheManager::setActive(bool active) {
     assertOwnerThread();
     if (active_ == active) return;
     active_ = active;
-    region_cache_.setMaxCost(regionCacheLimitEntries());
+    region_cache_.setMaxCost(regionCacheBudget(active));
+    invalid_cache_.setMaxCost(active ? setting::current().emptyRegionCacheSize : std::min(4096, setting::current().emptyRegionCacheSize));
     slime_chunk_cache_->setMaxCost(slimeCacheLimit());
 }
 
-int RegionCacheManager::regionCacheLimitEntries() const {
-    const qint64 configured = std::max(1, setting::current().regionCacheSize);
-    const qint64 limit = active_ ? configured : static_cast<qint64>(configured * INACTIVE_CACHE_FRACTION);
-    return static_cast<int>(std::clamp<qint64>(limit, 1, std::numeric_limits<int>::max()));
+qsizetype RegionCacheManager::regionCacheBudget(bool active) {
+    const auto& config = setting::current();
+    // Every region costs at least sizeof(ChunkRegion), preserving the old
+    // entry limit even when the byte budget is set higher.
+    const qint64 byCount = (qint64(std::max(1, config.regionCacheSize)) + 1) * sizeof(ChunkRegion) - 1;
+    const qint64 bytes = std::min({byCount, qint64(config.regionCacheSizeMB) * mib, qint64(std::numeric_limits<qsizetype>::max())});
+    if (active) return static_cast<qsizetype>(bytes);
+    return std::min<qsizetype>(bytes / 4, 16 * mib);
 }
 
-int RegionCacheManager::slimeCacheLimit() const { return active_ ? 8192 : 512; }
+int RegionCacheManager::slimeCacheLimit() const {
+    if (!active_) return 128;
+#ifdef Q_OS_ANDROID
+    return 1024;
+#else
+    return 8192;
+#endif
+}
 
 QImage RegionCacheManager::slimeChunkImage(const region_pos& pos) {
     assertOwnerThread();
@@ -121,8 +135,11 @@ QImage RegionCacheManager::slimeChunkImage(const region_pos& pos) {
 std::vector<QString> RegionCacheManager::debugInfo() const {
     assertOwnerThread();
     std::vector<QString> result;
-    result.emplace_back(
-        QString("Region cache: %1/%2 entries").arg(region_cache_.size()).arg(region_cache_.maxCost()));
+    result.emplace_back(QString("Region cache: %1 entries, %2/%3 MiB estimated (%4)")
+                            .arg(region_cache_.size())
+                            .arg(region_cache_.totalCost() / double(mib), 0, 'f', 1)
+                            .arg(region_cache_.maxCost() / double(mib), 0, 'f', 1)
+                            .arg(active_ ? QStringLiteral("active") : QStringLiteral("background")));
     const quint64 lookups = cache_hits_ + cache_misses_;
     const double hit_rate = lookups ? 100.0 * static_cast<double>(cache_hits_) / static_cast<double>(lookups) : 0.0;
     result.emplace_back(

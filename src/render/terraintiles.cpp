@@ -1,16 +1,175 @@
 #include "render/terraintiles.h"
 
 #include <QColor>
+#include <QtEndian>
 #include <algorithm>
+#include <cmath>
 
 #include "color.h"
+#include "render/gpurenderoptions.h"
 
 namespace {
-    QRgb backgroundAt(const ChunkRegion& region, int block_x, int block_z, QRgb void_color) {
-        const int chunk_x = block_x / 16;
-        const int chunk_z = block_z / 16;
-        if (region.chunk_bit_map_.test(chunk_x * constant::RW + chunk_z)) return void_color;
-        return (((block_x / 64) ^ (block_z / 64)) & 1) ? qRgb(40, 40, 40) : qRgb(20, 20, 20);
+    static_assert(static_cast<int>(bl::biome_tint_kind::grass) == 3);
+    using Rgb = std::array<float, 3>;
+
+    struct ColorTables {
+        float linear[256];
+        uchar srgb[4097];
+        Rgb tint[4][256];
+
+        ColorTables() {
+            for (int i = 0; i < 256; ++i) {
+                const float x = i / 255.f;
+                linear[i] = x <= 0.04045f ? x / 12.92f : std::pow((x + 0.055f) / 1.055f, 2.4f);
+            }
+            for (int i = 0; i <= 4096; ++i) {
+                const float x = i / 4096.f;
+                const float encoded = x <= 0.0031308f ? x * 12.92f : 1.055f * std::pow(x, 1.f / 2.4f) - 0.055f;
+                srgb[i] = static_cast<uchar>(std::lround(255.f * encoded));
+            }
+            // Keep in sync with paletteTint in terrain_material.glsl.
+            const auto brighten = [](uchar c) { return std::min(1.f, c * (1.30f / 255.f)); };
+            for (int kind = 0; kind < 4; ++kind) {
+                for (int id = 0; id < 256; ++id) {
+                    const auto c = bl::get_biome_tint_color(static_cast<bl::biome>(id), static_cast<bl::biome_tint_kind>(kind));
+                    tint[kind][id] = {brighten(c.r), brighten(c.g), brighten(c.b)};
+                }
+            }
+        }
+    };
+
+    void writeTexel(uchar* color, uchar* surface, QRgb rgb, int coverage, unsigned lowerCode, int top, unsigned metadata, unsigned flags) {
+        color[0] = qRed(rgb);
+        color[1] = qGreen(rgb);
+        color[2] = qBlue(rgb);
+        color[3] = coverage;
+        const unsigned high = terrain_height_codec::encodeHeight(top);
+        const unsigned low = high ? lowerCode : terrain_height_codec::void_marker;
+        qToLittleEndian<quint32>(low | (high << 10) | (metadata << 20) | (flags << 28), surface);
+    }
+
+    QRgb biomeColor(bl::biome id) {
+        const auto c = bl::get_biome_color(id);
+        return qRgb(c.r, c.g, c.b);
+    }
+
+    void buildDetail(const ChunkRegion& region, TerrainTileSnapshot& tile, QRgb voidColor) {
+        const bool biome = tile.layer == 1;
+        const bool shadowGaps = tile.layer == 0 && setting::current().gpuShadowGaps;
+        for (int z = 0; z < tile.color.height(); ++z) {
+            auto* color = tile.color.scanLine(z);
+            auto* surface = tile.surface.scanLine(z);
+            for (int x = 0; x < tile.color.width(); ++x) {
+                const auto& info = region.tips_info_[x][z];
+                const bool missing = !region.chunk_bit_map_.test((x / 16) * constant::RW + z / 16);
+                const int grey = (((x / 64) ^ (z / 64)) & 1) ? 40 : 20;
+                QRgb rgb = missing ? qRgb(grey, grey, grey) : voidColor;
+                if (biome) {
+                    if (info.gpu_biome_visible && info.height > -128) rgb = biomeColor(info.biome);
+                } else if (info.gpu_base_color) {
+                    rgb = info.gpu_base_color;
+                }
+                unsigned flags = biome ? 0 : terrain_material_flags::forTips(info);
+                if (missing) flags |= terrain_material_flags::missing_chunk;
+                const unsigned lower =
+                    shadowGaps && !info.gpu_water_overlay ? info.shadow_gap : terrain_height_codec::encodeHeight(info.solid_height);
+                writeTexel(color + 4 * x, surface + 4 * x, rgb, 255, lower, info.height, info.biome, flags);
+            }
+        }
+    }
+
+    // Sum the leaves of the aligned 2x2 reductions directly. This gives each
+    // valid block equal weight even at void edges, without intermediate images
+    // or quantizing each level. Never blend categorical biome colours.
+    struct Footprint {
+        int valid{}, missing{}, heightSum{}, peak{-128}, peakCount{};
+        float light{};
+        float linear[3]{};
+
+        void addMaterial(const BlockTipsInfo& info, const GpuRenderOptions& gpu, const ColorTables& tables, QRgb fallback) {
+            const QRgb base = info.gpu_base_color ? info.gpu_base_color : fallback;
+            const auto& tint = tables.tint[info.gpu_tint_kind][info.biome];
+            float rgb[] = {qRed(base) * tint[0], qGreen(base) * tint[1], qBlue(base) * tint[2]};
+            if (info.gpu_tint_kind == static_cast<uchar>(bl::biome_tint_kind::grass) && gpu.grass_height_enabled) {
+                const float t = std::clamp((info.height - gpu.grass_height_base) / gpu.grass_height_range, 0.f, 1.f);
+                for (int i = 0; i < 3; ++i) rgb[i] += (255.f * gpu.grass_height_color[i] - rgb[i]) * t;
+            }
+            if (info.gpu_water_overlay) {
+                const auto& water = tables.tint[static_cast<int>(bl::biome_tint_kind::water)][info.biome];
+                const int depth = std::max(0, info.height - info.solid_height);
+                // Keep the depth curve in sync with surfaceMaterial in terrain_material.glsl.
+                const float shallow = std::clamp((5.f - depth) * 0.25f, 0.f, 1.f);
+                const float deep = std::clamp((depth - 3.f) / 18.f, 0.f, 1.f);
+                const float opacity = std::min(0.94f, 0.34f + 0.12f * depth);
+                constexpr Rgb shoreGain{0.02f, 0.16f, 0.10f}, absorption{0.38f, 0.42f, 0.08f};
+                for (int i = 0; i < 3; ++i) {
+                    const float tintScale = 1.f + shoreGain[i] * shallow - absorption[i] * deep;
+                    rgb[i] += (255.f * gpu.water_base_color[i] * water[i] * tintScale - rgb[i]) * opacity;
+                }
+                light += std::max(0.f, 1.f - 0.2f * depth);
+            } else {
+                light += 1.f;
+            }
+            for (int i = 0; i < 3; ++i) linear[i] += tables.linear[std::clamp(static_cast<int>(rgb[i] + 0.5f), 0, 255)];
+        }
+    };
+
+    void buildCoarse(const ChunkRegion& region, TerrainTileSnapshot& tile, QRgb voidColor) {
+        static const ColorTables tables;
+        const auto gpu = gpuRenderOptionsFromSettings();
+        const int bp = tile.blocks_per_texel;
+        const int area = bp * bp;
+        const bool biome = tile.layer == 1;
+        constexpr int filtered = 256;
+        for (int z = 0; z < tile.color.height(); ++z) {
+            auto* color = tile.color.scanLine(z);
+            auto* surface = tile.surface.scanLine(z);
+            for (int x = 0; x < tile.color.width(); ++x) {
+                Footprint f;
+                int votes[257];
+                if (biome) std::fill_n(votes, 257, 0);
+                int winner = filtered;
+                for (int i = x * bp; i < (x + 1) * bp; ++i) {
+                    for (int j = z * bp; j < (z + 1) * bp; ++j) {
+                        const auto& info = region.tips_info_[i][j];
+                        if (info.height <= -128) {
+                            if (!region.chunk_bit_map_.test((i / 16) * constant::RW + j / 16)) ++f.missing;
+                            continue;
+                        }
+                        ++f.valid;
+                        f.heightSum += info.height;
+                        if (info.height > f.peak) {
+                            f.peak = info.height;
+                            f.peakCount = 1;
+                        } else if (info.height == f.peak) {
+                            ++f.peakCount;
+                        }
+                        if (biome) {
+                            const int id = info.gpu_biome_visible ? static_cast<int>(info.biome) : filtered;
+                            ++votes[id];
+                            if (votes[id] > votes[winner]) winner = id;
+                        } else {
+                            f.addMaterial(info, gpu, tables, voidColor);
+                        }
+                    }
+                }
+                if (!f.valid) {
+                    writeTexel(color + 4 * x, surface + 4 * x, voidColor, 255, 0, -128, 0,
+                               f.missing == area ? terrain_material_flags::missing_chunk : 0);
+                    continue;
+                }
+                const float inv = 1.f / f.valid;
+                const auto channel = [&](int i) {
+                    return tables.srgb[std::min(4096, static_cast<int>(f.linear[i] * inv * 4096.f + 0.5f))];
+                };
+                const QRgb rgb = biome ? (winner == filtered ? voidColor : biomeColor(static_cast<bl::biome>(winner)))
+                                       : qRgb(channel(0), channel(1), channel(2));
+                const int coverage = std::max(1, (255 * f.valid + area / 2) / area);
+                const unsigned weight = biome ? 7u : static_cast<unsigned>(std::lround(f.light * inv * 7.f));
+                writeTexel(color + 4 * x, surface + 4 * x, rgb, coverage, terrain_height_codec::encodeHeight(f.peak),
+                           std::lround(f.heightSum * inv), (255 * f.peakCount + f.valid / 2) / f.valid, weight);
+            }
+        }
     }
 }  // namespace
 
@@ -18,68 +177,27 @@ int TerrainTiles::texelsPerRegion(int blocks_per_texel) {
     return std::max(1, terrain_render_config::region_blocks / std::max(1, blocks_per_texel));
 }
 
-TerrainTileSnapshot TerrainTiles::buildSnapshot(const ChunkRegion& region, const region_pos& pos, int blocks_per_texel, int layer) {
-    // Terrain and cave floors use block material tints. The biome layer draws
-    // categorical colours that must not be tinted again by the shader.
-    const bool biome_layer = layer == 1;
-    QImage surface = surfaceTile(region, blocks_per_texel, !biome_layer);
-    return TerrainTileSnapshot{pos,     std::max(1, blocks_per_texel), layer, colorTile(region, blocks_per_texel, biome_layer),
-                               surface, region.chunk_bit_map_.any()};
-}
-
-QImage TerrainTiles::colorTile(const ChunkRegion& region, int blocks_per_texel, bool biome_layer) {
-    const int texels = texelsPerRegion(blocks_per_texel);
-    const int bp = std::max(1, blocks_per_texel);
-    const QRgb void_color = QColor(setting::current().voidMapColor).rgb();
-    QImage tile(texels, texels, QImage::Format_RGBA8888);
-    for (int z = 0; z < texels; ++z) {
-        auto* row = tile.scanLine(z);
-        const int block_z = std::min(z * bp, terrain_render_config::region_blocks - 1);
-        for (int x = 0; x < texels; ++x) {
-            const int block_x = std::min(x * bp, terrain_render_config::region_blocks - 1);
-            const auto& info = region.tips_info_[block_x][block_z];
-            QRgb color = backgroundAt(region, block_x, block_z, void_color);
-            if (biome_layer) {
-                if (info.gpu_biome_visible && info.height > -128) {
-                    const auto biome = bl::get_biome_color(info.biome);
-                    color = qRgba(biome.r, biome.g, biome.b, biome.a);
-                }
-            } else if (info.gpu_base_color != 0) {
-                color = info.gpu_base_color;
-            }
-            row[x * 4] = static_cast<uchar>(qRed(color));
-            row[x * 4 + 1] = static_cast<uchar>(qGreen(color));
-            row[x * 4 + 2] = static_cast<uchar>(qBlue(color));
-            row[x * 4 + 3] = 255;
-        }
+TerrainTileSnapshot TerrainTiles::buildSnapshot(const ChunkRegion& region, const region_pos& pos, int blocks_per_texel, int layer,
+                                                TerrainProjection projection) {
+    if (projection == TerrainProjection::Oblique) {
+        if (region.obliqueLayer != layer) return {};
+        return {pos, 1, layer, region.obliqueImage, {}, region.chunk_bit_map_.any(), {}, projection};
     }
-    return tile;
-}
-
-QImage TerrainTiles::surfaceTile(const ChunkRegion& region, int blocks_per_texel, bool material_tint) {
-    const int texels = texelsPerRegion(blocks_per_texel);
-    const int bp = std::max(1, blocks_per_texel);
-    QImage tile(texels, texels, QImage::Format_RGBA8888);
-    for (int z = 0; z < texels; ++z) {
-        auto* row = tile.scanLine(z);
-        const int block_z = std::min(z * bp, terrain_render_config::region_blocks - 1);
-        for (int x = 0; x < texels; ++x) {
-            const int block_x = std::min(x * bp, terrain_render_config::region_blocks - 1);
-            const auto& info = region.tips_info_[block_x][block_z];
-            const int top = terrain_height_codec::encodeHeight(info.height);
-            const int solid = top == terrain_height_codec::void_code ? terrain_height_codec::void_marker
-                                                                     : terrain_height_codec::encodeHeight(info.solid_height);
-            unsigned char flags = material_tint ? terrain_material_flags::forTips(info) : 0;
-            if (!region.chunk_bit_map_.test((block_x / 16) * constant::RW + block_z / 16)) flags |= terrain_material_flags::missing_chunk;
-            const std::uint32_t packed = static_cast<std::uint32_t>(solid) | (static_cast<std::uint32_t>(top) << 10) |
-                                         (static_cast<std::uint32_t>(static_cast<unsigned char>(info.biome)) << 20) |
-                                         (static_cast<std::uint32_t>(flags) << 28);
-            row[x * 4] = static_cast<uchar>(packed & 0xFFu);
-            row[x * 4 + 1] = static_cast<uchar>((packed >> 8) & 0xFFu);
-            row[x * 4 + 2] = static_cast<uchar>((packed >> 16) & 0xFFu);
-            row[x * 4 + 3] = static_cast<uchar>((packed >> 24) & 0xFFu);
-        }
-    }
+    const int bp = std::clamp(blocks_per_texel, 1, terrain_render_config::max_blocks_per_texel);
+    const int side = texelsPerRegion(bp);
+    TerrainTileSnapshot tile{pos,
+                             bp,
+                             layer,
+                             QImage(side, side, QImage::Format_RGBA8888),
+                             QImage(side, side, QImage::Format_RGBA8888),
+                             region.chunk_bit_map_.any(),
+                             region.HSAs_};
+    if (tile.color.isNull() || tile.surface.isNull()) return tile;
+    const QRgb voidColor = QColor(setting::current().voidMapColor).rgb();
+    if (bp == 1)
+        buildDetail(region, tile, voidColor);
+    else
+        buildCoarse(region, tile, voidColor);
     return tile;
 }
 
