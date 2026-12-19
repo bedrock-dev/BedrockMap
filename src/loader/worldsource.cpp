@@ -172,7 +172,7 @@ WorldMetadata readWorldMetadata(const QString& path) {
     return readMetadata(normalized);
 }
 
-std::vector<WorldMetadata> scanWorldSource(const WorldSource& source, QString* error) {
+std::vector<WorldMetadata> scanWorldSource(const WorldSource& source, QString* error, const std::vector<WorldMetadata>& cachedWorlds) {
     if (error) error->clear();
     std::vector<WorldMetadata> result;
     if (source.path.isEmpty()) return result;
@@ -186,7 +186,12 @@ std::vector<WorldMetadata> scanWorldSource(const WorldSource& source, QString* e
         const QString path = QDir(source.path).filePath(name);
         const auto status = io::fileSystem().stat(fileUrl(path));
         if (!status.ok() || !status.info.isDirectory || status.info.isLink) continue;
-        auto world = readMetadata(path);
+        const auto normalized = io::canonicalLocalPath(path);
+        if (normalized.isEmpty()) continue;
+        const auto normalizedPath = normalized.toStdString();
+        const auto cached = std::find_if(cachedWorlds.begin(), cachedWorlds.end(),
+                                         [&normalizedPath](const auto& world) { return world.path == normalizedPath; });
+        auto world = cached != cachedWorlds.end() ? *cached : readMetadata(normalized);
         if (!world.isValid) continue;
         world.sourceKind = source.kind;
         result.push_back(std::move(world));

@@ -2,9 +2,10 @@
 
 #include <QDebug>
 #include <QElapsedTimer>
-#include <QHash>
+#include <QFileInfo>
 #include <QSet>
 #include <QtConcurrent>
+#include <algorithm>
 #include <exception>
 #include <functional>
 #include <iterator>
@@ -17,12 +18,15 @@
 
 namespace {
 
+    using PublishWorlds = std::function<void(std::vector<WorldMetadata>)>;
+
     WorldScanResult collectWorlds(const QStringList& customPaths, bool scanLeviPath, const QStringList& recentPaths, bool scanSources,
-                                  const std::function<void(std::vector<WorldMetadata>)>& publishPartials) {
+                                  std::vector<WorldSource> knownSources, const PublishWorlds& publishRecent,
+                                  const PublishWorlds& publishPartials) {
         QElapsedTimer timer;
         timer.start();
         WorldScanResult result;
-        if (scanSources) result.sources = makeWorldSources(customPaths, scanLeviPath);
+        result.sources = scanSources ? makeWorldSources(customPaths, scanLeviPath) : std::move(knownSources);
         qInfo() << "[WorldScan] Scan started: scanSources=" << scanSources << "sources=" << result.sources.size()
                 << "customPaths=" << customPaths.size() << "recentPaths=" << recentPaths.size();
 #ifdef Q_OS_ANDROID
@@ -30,27 +34,35 @@ namespace {
                           << "shizuku=" << platform::shizukuPermission();
 #endif
 
-        QHash<QString, std::size_t> seen;
-        for (auto& source : result.sources) {
-            std::vector<WorldMetadata> accepted;
-            for (auto& info : scanWorldSource(source, &source.scanError)) {
-                const auto path = io::canonicalLocalPath(QString::fromStdString(info.path));
-                if (path.isEmpty() || seen.contains(path)) continue;
-                seen.insert(path, result.worlds.size());
-                info.path = path.toStdString();
-                accepted.push_back(info);
-                result.worlds.push_back(std::move(info));
-            }
-            if (!accepted.empty()) publishPartials(std::move(accepted));
-        }
         QSet<QString> recent_seen;
         for (const auto& path : recentPaths) {
             const QString normalized = io::canonicalLocalPath(path);
             if (normalized.isEmpty() || recent_seen.contains(normalized)) continue;
             recent_seen.insert(normalized);
-            const auto found = seen.constFind(normalized);
-            auto info = found != seen.cend() ? result.worlds[found.value()] : readWorldMetadata(normalized);
-            if (info.isValid) result.recentWorlds.push_back(std::move(info));
+            auto info = readWorldMetadata(normalized);
+            if (!info.isValid) continue;
+            const QString parent = QFileInfo(normalized).absolutePath();
+            const auto source = std::find_if(result.sources.begin(), result.sources.end(),
+                                             [&parent](const WorldSource& source) { return source.path == parent; });
+            if (source != result.sources.end()) info.sourceKind = source->kind;
+            result.recentWorlds.push_back(std::move(info));
+        }
+        publishRecent(result.recentWorlds);
+        qInfo() << "[WorldScan] Recent worlds ready: count=" << result.recentWorlds.size() << "elapsedMs=" << timer.elapsed();
+
+        if (scanSources) {
+            QSet<QString> seen;
+            for (auto& source : result.sources) {
+                std::vector<WorldMetadata> accepted;
+                for (auto& info : scanWorldSource(source, &source.scanError, result.recentWorlds)) {
+                    const auto path = QString::fromStdString(info.path);
+                    if (seen.contains(path)) continue;
+                    seen.insert(path);
+                    accepted.push_back(info);
+                    result.worlds.push_back(std::move(info));
+                }
+                if (!accepted.empty()) publishPartials(std::move(accepted));
+            }
         }
         qInfo() << "[WorldScan] Scan complete: scanSources=" << scanSources << "worlds=" << result.worlds.size()
                 << "recentWorlds=" << result.recentWorlds.size() << "elapsedMs=" << timer.elapsed();
@@ -77,6 +89,7 @@ bool WorldScanService::start(const QStringList& recentPaths, bool scanSources, b
         return false;
     }
     setError({});
+    auto known_sources = scanSources ? std::vector<WorldSource>{} : std::move(result_.sources);
     result_ = {};
     setLoading(true);
     ++scan_generation_;
@@ -84,15 +97,26 @@ bool WorldScanService::start(const QStringList& recentPaths, bool scanSources, b
     active_scan_sources_ = scanSources;
     const QStringList custom_paths = setting::current().customWorldPaths;
     const bool scan_levi = setting::current().scanLeviPath;
+    const auto publishRecent = [this, generation](std::vector<WorldMetadata> worlds) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, generation, worlds = std::move(worlds)]() mutable {
+                if (!loading_ || generation != scan_generation_) return;
+                result_.recentWorlds = std::move(worlds);
+                emit recentWorldsChanged();
+            },
+            Qt::QueuedConnection);
+    };
     const auto publish = [this, generation, publishPartials](std::vector<WorldMetadata> worlds) {
         if (!publishPartials) return;
         QMetaObject::invokeMethod(
             this, [this, generation, worlds = std::move(worlds)]() mutable { appendPartialWorlds(generation, std::move(worlds)); },
             Qt::QueuedConnection);
     };
-    watcher_.setFuture(QtConcurrent::run([custom_paths, scan_levi, recentPaths, scanSources, publish] {
-        return collectWorlds(custom_paths, scan_levi, recentPaths, scanSources, publish);
-    }));
+    watcher_.setFuture(QtConcurrent::run(
+        [custom_paths, scan_levi, recentPaths, scanSources, known_sources = std::move(known_sources), publishRecent, publish]() mutable {
+            return collectWorlds(custom_paths, scan_levi, recentPaths, scanSources, std::move(known_sources), publishRecent, publish);
+        }));
     return true;
 }
 

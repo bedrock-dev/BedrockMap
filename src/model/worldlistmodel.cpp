@@ -100,6 +100,7 @@ WorldListModel::WorldListModel(QObject* parent)
     filtered_model_.setSortCaseSensitivity(Qt::CaseInsensitive);
     applyWorldSort();
     connect(&scan_service_, &WorldScanService::finished, this, &WorldListModel::updateWorldLists);
+    connect(&scan_service_, &WorldScanService::recentWorldsChanged, this, &WorldListModel::updateRecentWorlds);
     connect(&scan_service_, &WorldScanService::partialWorldsChanged, this, &WorldListModel::updatePartialWorlds);
     connect(&scan_service_, &WorldScanService::loadingChanged, this, &WorldListModel::loadingChanged);
     connect(&scan_service_, &WorldScanService::errorChanged, this, &WorldListModel::errorChanged);
@@ -152,10 +153,15 @@ void WorldListModel::recordRecentWorld(const QString& path) {
 }
 
 void WorldListModel::updateWorldLists(bool scannedSources) {
+    updateRecentWorlds();
     if (scannedSources) setWorlds(scan_service_.worlds());
-    recent_model_.setWorlds(scan_service_.recentWorlds());
-    emit recentWorldCountChanged();
     updateSourceLists(scannedSources, scannedSources);
+}
+
+void WorldListModel::updateRecentWorlds() {
+    const int previous_count = recent_model_.rowCount();
+    recent_model_.setWorlds(scan_service_.recentWorlds());
+    if (previous_count != recent_model_.rowCount()) emit recentWorldCountChanged();
 }
 
 void WorldListModel::updatePartialWorlds() {

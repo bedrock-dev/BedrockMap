@@ -10,7 +10,7 @@
 #include "loader/worldsource.h"
 
 struct WorldScanResult {
-    /// Empty when only recent worlds were scanned.
+    /// Last discovered sources, reused for classifying recent-only scans.
     std::vector<WorldSource> sources;
     std::vector<WorldMetadata> worlds;
     std::vector<WorldMetadata> recentWorlds;
@@ -37,6 +37,7 @@ class WorldScanService final : public QObject {
    signals:
     void loadingChanged();
     void errorChanged();
+    void recentWorldsChanged();
     void partialWorldsChanged();
     void finished(bool scannedSources);
 

@@ -49,8 +49,9 @@ struct WorldSource {
 /// Custom folders are passed in so the worker never reads mutable settings.
 /// Discovering launcher directories touches the filesystem; call on a worker.
 [[nodiscard]] std::vector<WorldSource> makeWorldSources(const QStringList& customPaths, bool scanLeviPath = true);
-/// Reads valid worlds from the source directory's direct child folders.
-[[nodiscard]] std::vector<WorldMetadata> scanWorldSource(const WorldSource& source, QString* error = nullptr);
+/// Reads valid worlds from the source directory's direct child folders, reusing metadata collected in the same scan.
+[[nodiscard]] std::vector<WorldMetadata> scanWorldSource(const WorldSource& source, QString* error,
+                                                         const std::vector<WorldMetadata>& cachedWorlds);
 /// Validates the world files and reads metadata; isValid is false on failure.
 [[nodiscard]] WorldMetadata readWorldMetadata(const QString& path);
 /// Stable translation source text; QML translates it when displaying a label.

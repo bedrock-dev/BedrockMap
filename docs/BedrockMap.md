@@ -12,6 +12,8 @@
 
 ## 打开与关闭
 
+[WorldScanService](../src/loader/worldscanservice.cpp) 在工作线程发现存档来源后优先读取并发布最近世界，随后扫描全部来源，并复用本次扫描中已读取的最近世界元数据。打开世界后仅刷新最近列表时，复用上次发现的来源分类。
+
 [AppController](../src/controller/appcontroller.cpp) 将会话管理交给 [SessionController](../src/controller/sessioncontroller.cpp)。打开期间由 WorkspaceSessionModel 独占会话对象。每个 [WorldSession](../src/controller/worldsession.cpp) 有自己的加载器、地图状态、编辑控制器和地形提供者。
 
 关闭标签页时，先发出 `sessionAboutToClose` 让页面解绑，再由 `takeSession()` 移出模型。控制器接管对象，调用 `prepareClose()` 停止接收新任务，等后台工作及在途保存结束后再释放资源。关闭中的世界路径暂时不能重开。直接调用世界会话的 `close()` 会同步等待任务结束。

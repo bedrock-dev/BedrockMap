@@ -85,6 +85,7 @@ class WorldListModel final : public WorldMetadataListModel {
 
    private:
     void updateWorldLists(bool scannedSources);
+    void updateRecentWorlds();
     void updatePartialWorlds();
     void updateSourceLists(bool updateScanSources, bool allowFilterReset);
     void applyWorldSort();
