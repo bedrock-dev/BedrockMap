@@ -1,3 +1,83 @@
+# BedrockMap 1.8.0-beta1 更新日志
+
+发布日期：2026-12-19
+
+## 新增功能
+
+- 大幅重做大地图渲染器，改善地形着色、阴影、环境光遮蔽（AO）和缩小时的光照效果，并新增悬空结构下方缝隙透光选项。
+- 新增固定斜视角（预览，仅浏览），支持维度切换、地图过滤器及生物群系显示。
+- 新增洞穴图层，可自动识别地下洞穴，支持俯视和斜视两种视角。
+- 大地图新增沉浸浏览模式，可以隐藏导航栏、工具栏和状态信息。
+- 新增世界数据管理器，可直接浏览 LevelDB 数据库的键、搜索记录、查看十六进制数据和导出原始值（实验性功能，目前仅支持只读操作）。
+- 设置新增过滤空地图物品的选项。
+- 优化设置生效机制，地图、渲染和缓存设置在新打开的会话中生效，无需重启应用。
+- 优化世界列表的启动扫描和刷新速度，优先显示最近打开的世界，并减少重复扫描。
+- 优化 mcworld 存档导出流程，减少重复压缩的开销。
+- 新增历史日志查看功能，桌面端可以从工具页面直接打开用户数据目录，更新窗口和设置页面增加历史更新日志入口。
+- 优化整体界面、设置页面、世界列表和 3D 视图布局，改善小窗口及移动端横竖屏体验，降低强调色饱和度，并更新应用图标。
+- 大幅优化3D视图和结构导入的内存占用、结构加载及导入速度，改善结构导入时的进度显示。
+
+## Android 专属更新
+
+- 重做 Shizuku 文件访问机制，现在有权限的minecraft外部存储的存档可以直接原地读写
+- 移除不完善的 Root 授权方式
+- 支持自定义存档扫描目录和网易版存档扫描
+- 优化大地图渲染性能，改善放大地图后拖动时的流畅度。
+- 修复部分 Android 文件访问、时间戳判断及存档导出问题。
+
+## Bug 修复
+
+- 修复Web端中文字体缺失的问题
+- 修复 3D 预览中体素错位、选区深度冲突等问题。
+- 修复批量区块操作、区块缓存刷新及坐标索引更新中的状态不一致以及可能导致的卡死的问题
+- 修复区块坐标索引构建失败导致无法打开整个世界的问题。
+- 修复受 Minecraft 市场内容加密保护的存档被错误提示为数据库锁定或无法读取的问题。
+- 修复村庄数据保存后原始键名变化、HSA 重复显示和大型地图 overlay 渲染问题。
+- 修复地图物品替换图片时未保留原始地图尺寸的问题。
+- 修复若干界面布局和交互异常。
+
+---
+
+# BedrockMap 1.8.0-beta1 Changelog
+
+Release date: 2026-12-19
+
+## New Features
+
+- Overhauled the map renderer, improving terrain shading, shadows, ambient occlusion (AO), and lighting when zoomed out, and added an option to let light pass through gaps beneath overhangs.
+- Added a fixed oblique view (preview, browsing only), with support for dimension switching, map filters, and biome display.
+- Added a cave layer that automatically detects underground caves, available in both top-down and oblique views.
+- Added an immersive map browsing mode that hides navigation bars, toolbars, and status information.
+- Added a world data manager for browsing LevelDB keys, searching records, viewing hexadecimal data, and exporting raw values (experimental, currently read-only).
+- Added a setting to filter out empty map items.
+- Improved how settings are applied. Map, rendering, and cache settings now take effect in newly opened sessions without requiring an application restart.
+- Improved world list scanning at startup and refresh performance, displaying recently opened worlds first and reducing redundant scans.
+- Optimized mcworld exports to reduce redundant compression overhead.
+- Added a historical log viewer, direct access to the user data directory from Tools on desktop, and changelog links in the update dialog and settings page.
+- Improved the overall interface and the layouts of the settings page, world list, and 3D view, with better support for small windows and mobile portrait and landscape orientations. Reduced accent color saturation and updated the application icon.
+- Significantly reduced memory usage for 3D views and structure imports, accelerated structure loading and importing, and improved structure import progress display.
+
+## Android-Specific Updates
+
+- Overhauled Shizuku file access, allowing worlds in Minecraft's external storage to be read and written directly in place when permission is granted.
+- Removed the incomplete root access method.
+- Added support for custom world scan folders and scanning worlds from the NetEase edition of Minecraft.
+- Improved map rendering performance for smoother panning when zoomed in.
+- Fixed several Android file access, timestamp comparison, and world export issues.
+
+## Bug Fixes
+
+- Fixed missing Chinese fonts in the web version.
+- Fixed voxel misalignment and selection depth fighting in the 3D preview.
+- Fixed inconsistencies and potential freezes during batch chunk operations, chunk cache refreshes, and chunk coordinate index updates.
+- Fixed worlds failing to open when the chunk coordinate index could not be built.
+- Fixed incorrect database-locked or unreadable errors when opening worlds encrypted by Minecraft Marketplace content.
+- Fixed original village keys changing after saving, duplicate HSA overlays, and rendering issues with large map overlays.
+- Fixed replacement images for map items failing to retain the original map dimensions.
+- Fixed several interface layout and interaction issues.
+
+---
+
 # BedrockMap 1.6.0 更新日志
 
 发布日期：2026-11-27
