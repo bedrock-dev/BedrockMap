@@ -26,7 +26,7 @@ PC 构建和 17 组现有测试已通过。尚未手动验证含缺失区块的�
   合并 [SessionController 与 WorkspaceSessionModel](src/controller/sessioncontroller.cpp) 的平行容器，两个关闭入口共用判断。关闭活动标签后，即使下一标签索引不变也要通知会话切换。页面解绑后再安全销毁对象。
 - [x] **一次提交完整地形请求**
 
-  由 [TerrainQuickItem](src/qml/terrainquickitem.cpp) 一次传入视口、维度、图层、LOD 和概览模式。[TerrainDataProvider](src/render/terraindataprovider.cpp) 对比完整请求后决定复用或重建。平移保留重叠区域，同时缩放与切层时不按旧视口重建，核实并移除无调用的独立设置入口。
+  由 [TerrainQuickItem](src/quick/render/terrainquickitem.cpp) 一次传入视口、维度、图层、LOD 和概览模式。[TerrainDataProvider](src/render/terraindataprovider.cpp) 对比完整请求后决定复用或重建。平移保留重叠区域，同时缩放与切层时不按旧视口重建，核实并移除无调用的独立设置入口。
 - [x] **简化区块读取和遍历**
 
   保留世界打开状态检查，让纯读取直接使用 [ChunkStorage](src/loader/chunkstorage.cpp)。合并 [ChunkOperator](src/loader/chunkoperator.cpp) 和 [BlockVolumeOperator](src/loader/blockvolumeoperator.cpp) 的区域遍历。读取仍能看到暂存修改，负坐标、非连续选区和不同维度的遍历结果保持一致。

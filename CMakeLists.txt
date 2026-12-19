@@ -150,9 +150,9 @@ target_compile_definitions(BedrockMapCore PUBLIC ${BEDROCKMAP_COMMON_DEFINITIONS
 file(GLOB_RECURSE QML_SOURCE_FILES CONFIGURE_DEPENDS
     "${PROJECT_SOURCE_DIR}/src/qml/*.qml"
 )
-file(GLOB_RECURSE BEDROCKMAP_QML_SOURCES CONFIGURE_DEPENDS
-    src/qml/*.cpp
-    src/qml/*.h
+file(GLOB_RECURSE BEDROCKMAP_QUICK_SOURCES CONFIGURE_DEPENDS
+    src/quick/*.cpp
+    src/quick/*.h
 )
 
 qt_add_executable(BedrockMap)
@@ -215,10 +215,14 @@ qt_add_qml_module(BedrockMap
     RESOURCE_PREFIX "/qt/qml"
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/BedrockMap"
     QML_FILES ${QML_SOURCE_FILES}
-    SOURCES ${BEDROCKMAP_QML_SOURCES}
+    SOURCES ${BEDROCKMAP_QUICK_SOURCES}
 )
 
-target_include_directories(BedrockMap PRIVATE "${PROJECT_SOURCE_DIR}/src/qml")
+target_include_directories(BedrockMap PRIVATE
+    "${PROJECT_SOURCE_DIR}/src/quick"
+    "${PROJECT_SOURCE_DIR}/src/quick/dialogs"
+    "${PROJECT_SOURCE_DIR}/src/quick/render"
+)
 
 if(WIN32)
     set_target_properties(BedrockMap PROPERTIES WIN32_EXECUTABLE TRUE)
@@ -299,7 +303,7 @@ endif()
 qt_add_shaders(BedrockMap terrain_shaders
     DEFINES ${_terrain_lighting_defines}
     PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
-    BASE "${PROJECT_SOURCE_DIR}/src/qml/shaders"
+    BASE "${PROJECT_SOURCE_DIR}/src/quick/shaders"
     # BATCHABLE lets Qt Quick's scene graph accept the vertex stage as a
     # batchable material; the keyword form is required here, not -b.
     BATCHABLE
@@ -311,9 +315,9 @@ qt_add_shaders(BedrockMap terrain_shaders
     GLSL "300 es,120,150"
     OPTIONS --qt6
     FILES
-        src/qml/shaders/terrainarray.vert
-        src/qml/shaders/terrainarray.frag
-        src/qml/shaders/oblique.frag
+        src/quick/shaders/terrainarray.vert
+        src/quick/shaders/terrainarray.frag
+        src/quick/shaders/oblique.frag
 )
 
 # Specialize the expensive loops at build time. Keep one source and the same
@@ -330,7 +334,7 @@ foreach(variant IN ITEMS lite shadow ao)
         GLSL "300 es,120,150"
         OPTIONS --qt6
         DEFINES ${_terrain_${variant}}
-        FILES src/qml/shaders/terrainarray.frag
+        FILES src/quick/shaders/terrainarray.frag
         OUTPUTS ${fragment}
     )
     list(APPEND _terrain_fragments "${CMAKE_CURRENT_BINARY_DIR}/.qsb/${fragment}")
@@ -338,14 +342,14 @@ endforeach()
 
 qt_add_shaders(BedrockMap voxel_rhi_shaders
     PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
-    BASE "${PROJECT_SOURCE_DIR}/src/qml/shaders"
+    BASE "${PROJECT_SOURCE_DIR}/src/quick/shaders"
     PRECOMPILE
     GLSL "300 es,120,150"
     OPTIONS --qt6
     FILES
-        src/qml/shaders/voxelrhi.vert
-        src/qml/shaders/voxeloverlay.vert
-        src/qml/shaders/voxelrhi.frag
+        src/quick/shaders/voxelrhi.vert
+        src/quick/shaders/voxeloverlay.vert
+        src/quick/shaders/voxelrhi.frag
 )
 
 if(WIN32)

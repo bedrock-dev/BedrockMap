@@ -4,7 +4,7 @@
 
 [MapCanvas](../src/qml/MapCanvas.qml) 处理手势、菜单和临时交互。[MapViewState](../src/model/mapviewstate.cpp) 保存相机与选区，[MapController](../src/controller/mapcontroller.cpp) 负责初始定位、坐标查询和业务操作。
 
-界面线程上，[TerrainQuickItem](../src/qml/terrainquickitem.cpp) 负责接收相机变化并延迟切换到更精细的 LOD。[TerrainViewport](../src/qml/terrainviewport.cpp) 计算可见区域和目标 LOD，生成包含维度、视角、图层和概览模式的 `TerrainViewportRequest`。瓦片请求、快照和缓存键分别记录视角 `projection` 和图层 `layer`。区域坐标以 8 × 8 个区块为单位。平移时保留重叠区域的有效工作，切换到不兼容的请求时重建可见任务。
+界面线程上，[TerrainQuickItem](../src/quick/render/terrainquickitem.cpp) 负责接收相机变化并延迟切换到更精细的 LOD。[TerrainViewport](../src/quick/render/terrainviewport.cpp) 计算可见区域和目标 LOD，生成包含维度、视角、图层和概览模式的 `TerrainViewportRequest`。瓦片请求、快照和缓存键分别记录视角 `projection` 和图层 `layer`。区域坐标以 8 × 8 个区块为单位。平移时保留重叠区域的有效工作，切换到不兼容的请求时重建可见任务。
 
 ## 从请求到绘制
 
@@ -16,7 +16,7 @@
 | 结果接收 | 界面线程 | 提供者先核对采样任务编号，再移除在途记录并向当前视口交付。概览按世界、维度、范围和索引版本复用。 |
 | 绘制 | Qt Quick 场景图同步与渲染阶段 | 同步期间界面线程暂停，`updatePaintNode()` 直接引用当前相机、请求和设置构造 `TerrainFrameState`，仅在本次同步中使用。场景图不读取 LevelDB。 |
 
-[TopDownRenderer](../src/qml/topdownrenderer.cpp) 管理俯视纹理数组、上传预算和页表。[ObliqueRenderer](../src/qml/obliquerenderer.cpp) 按远近顺序绘制投影图片，使用固定精度和独立的缩放下限。两者通过[帧快照和瓦片队列](../src/qml/terrainframe.h) 接收数据。下文的纹理数组和多级 LOD 仅适用于俯视。
+[TopDownRenderer](../src/quick/render/topdownrenderer.cpp) 管理俯视纹理数组、上传预算和页表。[ObliqueRenderer](../src/quick/render/obliquerenderer.cpp) 按远近顺序绘制投影图片，使用固定精度和独立的缩放下限。两者通过[帧快照和瓦片队列](../src/quick/render/terrainframe.h) 接收数据。下文的纹理数组和多级 LOD 仅适用于俯视。
 
 提供者的 `windowRefilled` 表示当前视口的 CPU 请求已处理完毕。待上传的瓦片由 TerrainQuickItem 管理，纹理层的驻留和已知空状态由 `ArrayTilePool::tileLayers` 记录。场景图或纹理数组重建后，渲染端通知界面线程调用 `redeliver()`，优先复用快照。
 
@@ -28,7 +28,7 @@
 
 ## 地形瓦片与光照
 
-[TerrainTiles](../src/render/terraintiles.cpp) 的每个纹素仍占颜色和表面各 4 字节。着色器按实际命中的 LOD 解码，目标层和临时回退层走同一条[绘制路径](../src/qml/shaders/terrainarray.frag)。
+[TerrainTiles](../src/render/terraintiles.cpp) 的每个纹素仍占颜色和表面各 4 字节。着色器按实际命中的 LOD 解码，目标层和临时回退层走同一条[绘制路径](../src/quick/shaders/terrainarray.frag)。
 
 | 纹素范围 | 颜色 | 表面低 10 位 / 次 10 位 | 接下来的 8 位 / 3 位 |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@
 
 各层都用最高位表示区块缺失，顶面编码为零表示虚空，整份表面编码为零表示尚未上传。生物群系图直接选择覆盖最多的类别，保留分类色。粗层按完整采样范围累加，无需缓存中间层。
 
-[地形光照](../src/qml/shaders/terrain_lighting.glsl) 按每区块的逻辑像素数调节。全分辨率瓦片在 32 像素以上使用精细倒角、AO 和投影，16 到 32 像素间平滑切换到中景算法。中景通过四邻域估计坡度和 AO。光照在 4 到 1 像素间渐隐。全局区块索引概览独立绘制，跳过地形采样和光照。
+[地形光照](../src/quick/shaders/terrain_lighting.glsl) 按每区块的逻辑像素数调节。全分辨率瓦片在 32 像素以上使用精细倒角、AO 和投影，16 到 32 像素间平滑切换到中景算法。中景通过四邻域估计坡度和 AO。光照在 4 到 1 像素间渐隐。全局区块索引概览独立绘制，跳过地形采样和光照。
 
 安卓和 PC 共用俯视基础着色，包括倒角、坡度、群系四点插值和水深着色。安卓默认关闭 AO 和投影。启用其中任一效果时，`TERRAIN_MOBILE_LIGHTING` 只调整相应的采样预算。近景投影沿太阳方向逐格检测，安卓最多追踪 16 格，PC 最多 48 格。中景投影在安卓和 PC 上分别连续检查至多 12 和 24 个纹素。预算截短投影时，末段逐渐淡出。
 
@@ -61,7 +61,7 @@
 
 近景投影沿太阳方向遍历方块列，按原阴影精度确定入列采样点。四个对角日照方向每前进一格最多跨两条边，同时跨边只访问一次。射线从空气进入时还要判断它在离开本列前是否撞到上层底面。16–32 像素每区块间与中景高度场平滑过渡。此算法依赖太阳步进两个分量都是 ±1，调整方向或精度档位时需复核边界采样。
 
-透明水根据水面与水底的高度差调整浅滩亮度、深水颜色和透明度。全分辨率由 [surfaceMaterial](../src/qml/shaders/terrain_material.glsl) 计算，粗层由 [Footprint::addMaterial](../src/render/terraintiles.cpp) 逐方块处理后再求面积平均。修改水色曲线时需要同步更新这两处。
+透明水根据水面与水底的高度差调整浅滩亮度、深水颜色和透明度。全分辨率由 [surfaceMaterial](../src/quick/shaders/terrain_material.glsl) 计算，粗层由 [Footprint::addMaterial](../src/render/terraintiles.cpp) 逐方块处理后再求面积平均。修改水色曲线时需要同步更新这两处。
 
 ## 资源预算与调试
 

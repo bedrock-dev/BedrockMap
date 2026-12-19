@@ -12,7 +12,7 @@ BedrockMap is a Qt Quick application. The former Qt Widgets frontend has been re
 
 - `bedrock-level/` is the standalone C++ data library for LevelDB, NBT, chunks, actors and palettes. It has no Qt dependency.
 - `src/base/`, `src/loader/`, `src/model/`, `src/controller/`, `src/io/` and `src/render/` build into `BedrockMapCore`. They contain configuration, world access, sessions, editing operations, platform file routing and CPU data preparation. Public headers mirror these directories under `src/include/`.
-- `src/qml/` contains the Qt Quick entry point, QML pages, controls, scene graph items and shaders. `BedrockMap` is the only GUI target.
+- `src/qml/` contains QML pages and controls. `src/quick/` contains the Qt Quick C++ entry point, QML type registration, navigation and file-open handling, with dialogs under `dialogs/`, scene graph renderers and items under `render/`, and GPU shaders under `shaders/`. Both directories build into `BedrockMap`, the only GUI target.
 - `AppController` manages application navigation and open sessions through `SessionController`. Each `WorldSession` owns its loader, `MapViewState`, `MapController`, terrain provider and world editing controllers.
 - `TerrainQuickItem` and `MapOverlayQuickItem` render data supplied by `TerrainDataProvider` and the world controllers. Keep camera, selection and map operations in `MapViewState`/`MapController`, not in a rendering item.
 - `WorkspaceSession` provides the common lifecycle and dirty state for world, NBT, mcstructure and data manager sessions.
