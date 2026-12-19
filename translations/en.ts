@@ -3933,6 +3933,10 @@ Continue?</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Could not open %1: worlds encrypted by Minecraft Marketplace content are not supported.</source>
+        <translation>Could not open %1: worlds encrypted by Minecraft Marketplace content are not supported.</translation>
+    </message>
+    <message>
         <source>Could not open %1: the world directory is not writable.</source>
         <translation>Could not open %1: the world directory is not writable.</translation>
     </message>

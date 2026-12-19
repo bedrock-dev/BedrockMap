@@ -3933,6 +3933,10 @@ Continue?</source>
         <translation>无法打开 %1：此位置需要 Shizuku 权限。</translation>
     </message>
     <message>
+        <source>Could not open %1: worlds encrypted by Minecraft Marketplace content are not supported.</source>
+        <translation>无法打开 %1：暂不支持受 Minecraft 市场内容加密保护的存档。</translation>
+    </message>
+    <message>
         <source>Could not open %1: the world directory is not writable.</source>
         <translation>无法打开 %1：世界目录不可写。</translation>
     </message>

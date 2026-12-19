@@ -14,7 +14,7 @@ namespace leveldb {
 // file Env, shared by every session that reads a world database.
 namespace world_database {
     /// Why opening a world database failed; None on success.
-    enum class OpenError { None, PathUnavailable, AccessUnavailable, WriteDenied, DatabaseUnavailable };
+    enum class OpenError { None, PathUnavailable, AccessUnavailable, MarketplaceEncrypted, WriteDenied, DatabaseUnavailable };
 
     /// XOR configuration captured on the GUI thread before work moves to a worker.
     struct XorSettings {
