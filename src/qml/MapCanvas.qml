@@ -31,6 +31,7 @@ Item {
     property bool showDimensionBorder: false
     property bool showTerrainOutline: false
     property bool showRenderDebug: true
+    property bool immersiveMode: false
     property bool selectionToolActive: false
     property real inputRightInset: 0
     property real bottomLeftReservedWidth: 0
@@ -784,7 +785,8 @@ Item {
 
     AppCard {
         id: mapStatusOverlay
-        visible: !canvas.browseOnly && !!canvas.controller && canvas.sessionSettings.showMapStatusBar
+        visible: !canvas.immersiveMode && !canvas.browseOnly && !!canvas.controller
+                 && canvas.sessionSettings.showMapStatusBar
         z: 6
         readonly property real edgeMargin: Theme.gapLarge
         readonly property real innerPadding: Theme.gapMedium
@@ -802,14 +804,13 @@ Item {
         readonly property real sameRowAvailableWidth: Math.max(0, parent.width - canvas.inputRightInset - canvas.bottomLeftReservedWidth
                                                                - edgeMargin * 2)
         readonly property string positionText: {
-            const dimension = canvas.controller.dimension
             if (positionActive) {
-                return "Dim: %1 Pos:%2,%3/%4,%5".arg(dimension).arg(positionInfo.blockX).arg(positionInfo.blockZ).arg(
-                            positionInfo.chunkX).arg(positionInfo.chunkZ)
+                return "%1,%2/%3,%4".arg(positionInfo.blockX).arg(positionInfo.blockZ).arg(positionInfo.chunkX).arg(
+                            positionInfo.chunkZ)
             }
             if (isAndroid && !canvas.crosshairEnabled)
-                return "Dim: %1 Pos:-,-/-,-".arg(dimension)
-            return "Dim: %1 Pos:--,--/--,--".arg(dimension)
+                return "-,-/-,-"
+            return "--,--/--,--"
         }
         readonly property string countsText: "Sel:%1 Modify:%2 Del:%3".arg(canvas.controller.selectionChunkCount).arg(
                                                  canvas.controller.modifiedChunkCount).arg(

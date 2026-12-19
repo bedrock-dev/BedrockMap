@@ -80,6 +80,8 @@ Window {
     readonly property var worldWorkspace: workspaceOpen && sessionHostLazy.item ? sessionHostLazy.item.worldWorkspace :
                                                                                   null
 
+    readonly property bool immersiveMode: !!worldWorkspace && worldWorkspace.immersiveMode
+
     readonly property var currentWorkspaceEntry: worldWorkspace ? worldWorkspace.currentWorkspaceEntry : null
 
     // Child-page stack of the visible page: the open world's workspace or the
@@ -96,6 +98,8 @@ Window {
     readonly property bool sessionTitleBarActions: workspaceOpen && Theme.showTopbar && !!activeSession &&
                                                    !childPageOpen
     onChildPageOpenChanged: if (childPageOpen)
+    workspaceNavigationPanel.close()
+    onImmersiveModeChanged: if (immersiveMode)
     workspaceNavigationPanel.close()
     readonly property bool canNavigateBack: childPageOpen || (!!worldWorkspace && worldWorkspace.canGoBack) || (Theme.showTopbar
                                                                                                                 && workspaceOpen)
@@ -349,7 +353,7 @@ Window {
     AppSidebar {
         id: sidebar
         navigation: window.navigation
-        visible: Theme.showSidebar
+        visible: Theme.showSidebar && !window.immersiveMode
         width: (window.sidebarCollapsed ? Theme.sidebarCollapsedWidth : Theme.sidebarWidth) + window.safeLeft
         collapsed: window.sidebarCollapsed
         topInset: window.safeTop
@@ -392,7 +396,7 @@ Window {
 
         Rectangle {
             id: topbar
-            visible: Theme.showTopbar
+            visible: Theme.showTopbar && !window.immersiveMode
             height: window.safeTop + Theme.topbarHeight
             anchors.top: parent.top
             anchors.left: parent.left
@@ -501,7 +505,7 @@ Window {
     BottomNavigation {
         id: mobileNav
         navigation: window.navigation
-        visible: Theme.showBottomNavigation
+        visible: Theme.showBottomNavigation && !window.immersiveMode
         readonly property real gestureBottomMargin: Theme.touch ? Theme.gapTiny : 0
         height: Theme.bottomNavigationHeight + window.safeBottom + mobileNav.gestureBottomMargin
         bottomInset: window.safeBottom + mobileNav.gestureBottomMargin

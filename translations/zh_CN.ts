@@ -4042,6 +4042,10 @@ Continue?</source>
         <translation>跳转到坐标</translation>
     </message>
     <message>
+        <source>Immersive mode</source>
+        <translation>沉浸浏览模式</translation>
+    </message>
+    <message>
         <source>Exit selection mode (%1 chunks)</source>
         <translation>退出选区模式（已选 %1 个区块）</translation>
     </message>

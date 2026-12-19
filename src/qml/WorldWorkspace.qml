@@ -49,18 +49,21 @@ Item {
     readonly property int selectionChunkCount: mapController ? mapController.selectionChunkCount : 0
     property bool layerPanelOpen: false
     property bool mapFilterPanelOpen: false
+    property bool immersiveMode: false
     property bool debugVisible: false
     property var pendingChunkOpen: null
     readonly property bool chunkEditorOpen: childPages.currentRoute === "chunk-editor"
     readonly property bool voxelViewOpen: childPages.currentRoute === "voxel"
     readonly property bool importPending: !!mapController && !!mapController.regionImport && (
                                               mapController.regionImport.active || mapController.regionImport.loading)
-    // Back first cancels a pending region import, then closes the child page.
-    readonly property bool canGoBack: importPending || childPages.isChildOpen
+    readonly property bool immersiveAvailable: section === 0 && !childPages.isChildOpen && !importPending
+    // Back exits immersive mode, cancels a pending import or closes the child page.
+    readonly property bool canGoBack: immersiveMode || importPending || childPages.isChildOpen
     readonly property bool textInputFocused: Window.activeFocusItem instanceof TextInput
                                              || Window.activeFocusItem instanceof TextEdit
-    readonly property bool mapShortcutsEnabled: section === 0 && !childPages.isChildOpen && !!mapController &&
-                                                !mapController.operationRunning && !importPending && !textInputFocused
+    readonly property bool mapShortcutsEnabled: section === 0 && !immersiveMode && !childPages.isChildOpen && !
+                                                !mapController && !mapController.operationRunning && !importPending &&
+                                                !textInputFocused
     property real sidePanelWidth: 0
     signal closeRequested
     signal saveRequested
@@ -428,6 +431,10 @@ Item {
         return Math.max(0, layerToolbar.y - navigationToolbar.y - navigationToolbar.height - Theme.gapSmall * 2)
     }
     function goBack() {
+        if (immersiveMode) {
+            immersiveMode = false
+            return true
+        }
         if (importPending) {
             mapController.cancelImport()
             return true
@@ -441,6 +448,7 @@ Item {
         restoringSection = false
     }
     function restoreSessionState() {
+        immersiveMode = false
         restoreSection()
         const route = session ? session.workspaceRoute : "root"
         childPages.reset(childPages.routeDefinition(route) ? route : "root")
@@ -451,6 +459,18 @@ Item {
 
     onSessionChanged: restoreSessionState()
     Component.onCompleted: restoreSessionState()
+    onImmersiveAvailableChanged: if (!immersiveAvailable)
+    immersiveMode = false
+    onVisibleChanged: if (!visible)
+    immersiveMode = false
+    onImmersiveModeChanged: {
+        if (!immersiveMode)
+        return
+        layerPanelOpen = false
+        mapFilterPanelOpen = false
+        canvas.selectionToolActive = false
+        canvas.releaseInputFocus()
+    }
     onGlobalSectionsChanged: if (session && section >= globalSections.length + 1)
     section = 0
     onSectionChanged: {
@@ -468,7 +488,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.left: parent.left
-        anchors.right: workspace.compact ? parent.right : desktopSidebar.left
+        anchors.right: desktopSidebar.visible ? desktopSidebar.left : parent.right
 
         Item {
             id: mapSection
@@ -483,6 +503,7 @@ Item {
                 bottomLeftReservedHeight: layerToolbar.visible ? layerToolbar.height + Theme.gapSmall : 0
                 controller: workspace.mapController
                 sessionSettings: workspace.sessionSettings
+                immersiveMode: workspace.immersiveMode
                 terrainData: workspace.terrainData
                 globalData: workspace.session ? workspace.session.globalData : null
                 chunkEditor: workspace.session ? workspace.session.chunkEditor : null
@@ -495,7 +516,8 @@ Item {
                 showDimensionBorder: !!(workspace.overlays.DimensionBorder
                                         && workspace.overlays.DimensionBorder.enabled)
                 showTerrainOutline: !!(workspace.overlays.TerrainOutline && workspace.overlays.TerrainOutline.enabled)
-                showRenderDebug: workspace.debugVisible && App.runtimeSettings.showMapDebugButton
+                showRenderDebug: workspace.debugVisible && App.runtimeSettings.showMapDebugButton &&
+                                 !workspace.immersiveMode
                 onChunkEditorRequested: (chunkX, chunkZ, dimension) => workspace.openChunkEditor(chunkX, chunkZ,
                                                                                                  dimension)
                 onVoxelViewRequested: function (chunkX, chunkZ, dimension) {
@@ -602,7 +624,7 @@ Item {
             MapLayerPanel {
                 id: layerPanel
                 browseOnly: canvas.browseOnly
-                visible: workspace.layerPanelOpen
+                visible: workspace.layerPanelOpen && !workspace.immersiveMode
                 z: 2
                 width: Math.max(0, Math.min(360, parent.width - Theme.gapMedium * 2))
                 height: Math.min(naturalHeight, workspace.maximumInspectorPanelHeight())
@@ -621,10 +643,21 @@ Item {
             AppCard {
                 id: navigationToolbar
                 z: 1
+                visible: !workspace.immersiveMode
                 readonly property real horizontalPadding: Theme.gapSmall
                 readonly property real verticalPadding: Theme.gapSmall
-                width: Math.min(navigationRow.width + horizontalPadding * 2, Math.max(0, parent.width - Theme.gapLarge
-                                                                                      * 2))
+                readonly property real availableWidth: {
+                    const reserved = immersiveToolbar.visible ? immersiveToolbar.width + Theme.gapSmall : 0
+                    return Math.max(0, parent.width - Theme.gapLarge * 2 - reserved)
+                }
+                readonly property real coordinateFieldWidth: {
+                    const buttonCount = Qt.platform.os === "android" ? 4 : 3
+                    const controlsWidth = buttonCount * zoomInButton.controlSize + (buttonCount + 1)
+                    * navigationRow.spacing
+                    const remaining = availableWidth - horizontalPadding * 2 - controlsWidth
+                    return Math.max(0, Math.min(Theme.ui(workspace.compact ? 64 : 88), Math.floor(remaining / 2)))
+                }
+                width: Math.min(navigationRow.width + horizontalPadding * 2, availableWidth)
                 height: navigationRow.height + verticalPadding * 2
                 clip: true
                 anchors.top: parent.top
@@ -637,6 +670,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.gapTiny
                     AppIconButton {
+                        id: zoomInButton
                         iconName: "zoom_in"
                         label: qsTr("Zoom in")
                         onClicked: canvas.zoomIn()
@@ -653,7 +687,7 @@ Item {
                     }
                     AppTextField {
                         id: xField
-                        width: workspace.compact ? Theme.ui(64) : Theme.ui(88)
+                        width: navigationToolbar.coordinateFieldWidth
                         height: navigationRow.height
                         leftPadding: Theme.gapSmall + Theme.gapTiny
                         rightPadding: Theme.gapSmall + Theme.gapTiny
@@ -665,7 +699,7 @@ Item {
                     }
                     AppTextField {
                         id: zField
-                        width: workspace.compact ? Theme.ui(64) : Theme.ui(88)
+                        width: navigationToolbar.coordinateFieldWidth
                         height: navigationRow.height
                         leftPadding: Theme.gapSmall + Theme.gapTiny
                         rightPadding: Theme.gapSmall + Theme.gapTiny
@@ -687,10 +721,32 @@ Item {
                 }
             }
 
+            AppCard {
+                id: immersiveToolbar
+                z: 3
+                visible: workspace.immersiveAvailable
+                width: immersiveButton.controlSize + Theme.gapSmall * 2
+                height: navigationToolbar.height
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: Theme.gapLarge
+
+                AppIconButton {
+                    id: immersiveButton
+                    anchors.centerIn: parent
+                    iconName: "visible"
+                    label: qsTr("Immersive mode")
+                    checkable: true
+                    checked: workspace.immersiveMode
+                    selected: checked
+                    onToggled: workspace.immersiveMode = checked
+                }
+            }
+
             MapFilterPanel {
                 id: mapFilterPanel
                 browseOnly: canvas.browseOnly
-                visible: workspace.mapFilterPanelOpen
+                visible: workspace.mapFilterPanelOpen && !workspace.immersiveMode
                 z: 2
                 width: Math.max(0, Math.min(360, parent.width - Theme.gapMedium * 2))
                 height: Math.min(naturalHeight, workspace.maximumInspectorPanelHeight())
@@ -704,6 +760,7 @@ Item {
             AppCard {
                 id: layerToolbar
                 z: 3
+                visible: !workspace.immersiveMode
                 readonly property real toolbarPadding: Theme.gapSmall
                 width: layerToolbarRow.width + toolbarPadding * 2
                 height: layerToolbarRow.height + toolbarPadding * 2
@@ -759,7 +816,7 @@ Item {
 
     WorkspaceSidebar {
         id: desktopSidebar
-        visible: !workspace.compact
+        visible: !workspace.compact && !workspace.immersiveMode
         z: 1
         anchors.top: parent.top
         anchors.right: parent.right

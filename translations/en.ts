@@ -4042,6 +4042,10 @@ Continue?</translation>
         <translation>Go to coordinates</translation>
     </message>
     <message>
+        <source>Immersive mode</source>
+        <translation>Immersive mode</translation>
+    </message>
+    <message>
         <source>Exit selection mode (%1 chunks)</source>
         <translation>Exit selection mode (%1 chunks)</translation>
     </message>
