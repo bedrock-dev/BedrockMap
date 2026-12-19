@@ -34,8 +34,11 @@ namespace {
     }
 }  // namespace
 
-AsyncLevelLoader::AsyncLevelLoader()
-    : region_scheduler_(this), edit_service_(storage_, chunk_coords_service_, loaded_, preload_all_chunk_coords_) {
+AsyncLevelLoader::AsyncLevelLoader(const setting::Settings& settings)
+    : settings_(settings),
+      cache_manager_(settings_),
+      region_scheduler_(this),
+      edit_service_(storage_, chunk_coords_service_, loaded_, preload_all_chunk_coords_) {
     connect(&chunk_coords_service_, &ChunkCoordsService::preloadProgress, this, &AsyncLevelLoader::chunkCoordsPreloadProgress,
             Qt::QueuedConnection);
     connect(&chunk_coords_service_, &ChunkCoordsService::preloadFinished, this, &AsyncLevelLoader::chunkCoordsPreloadFinished,
@@ -194,7 +197,7 @@ ChunkEditResult AsyncLevelLoader::publishEdit(ChunkEditResult result) {
     if (!result.changed) return result;
     std::map<int, QRegion> changed;
     auto regions = result.affectedRegions;
-    if (setting::current().gpuOrthographicView && oblique::shadowStrength() > 0.f) {
+    if (settings_.gpuOrthographicView && oblique::shadowStrength(settings_) > 0.f) {
         // The region immediately towards -Z can contain receivers of the
         // edited blocks. Keep the actual edit result limited to changed data.
         for (const auto& region : result.affectedRegions) regions.push_back({region.x, region.z - constant::RW, region.dim});
@@ -257,13 +260,13 @@ void AsyncLevelLoader::loadGlobalData(GlobalNBTLoadResult& result, std::atomic_b
             // Preserve the actual database key, including optional dimension segments.
             if (bl::village_key::parse(key).valid()) result.villageData.append_nbt(key, value);
         },
-        stop, setting::current().maxGlobalDataLoadCount);
+        stop, settings_.maxGlobalDataLoadCount);
 
     LOG_F(INFO, "Loading Global Data(Map)");
     storage_.level().foreach_key_with_prefix(
         "map_", [&result](const auto& key, const auto& value) { result.mapData.append_nbt(key, value); }, stop,
-        setting::current().maxGlobalDataLoadCount);
-    if (setting::current().filterEmptyMapItems) {
+        settings_.maxGlobalDataLoadCount);
+    if (settings_.filterEmptyMapItems) {
         std::erase_if(result.mapData.data(), [](const auto& record) {
             const auto* tag = record.second->get("colors");
             const auto* colors = tag ? tag->template as<const bl::nbt::byte_array_tag*>() : nullptr;
@@ -280,7 +283,7 @@ void AsyncLevelLoader::loadGlobalData(GlobalNBTLoadResult& result, std::atomic_b
         [&result](const auto& key, const auto& value) {
             result.structuresData.emplace_back(std::string(key), QByteArray(value.data(), static_cast<qsizetype>(value.size())));
         },
-        stop, setting::current().maxGlobalDataLoadCount);
+        stop, settings_.maxGlobalDataLoadCount);
 
     LOG_F(INFO, "Loading Global Data(Player)");
 
@@ -296,7 +299,7 @@ void AsyncLevelLoader::loadGlobalData(GlobalNBTLoadResult& result, std::atomic_b
             if (key.size() != 43 && key.size() != 50) return;
             result.playerData.append_nbt(key, value);
         },
-        stop, setting::current().maxGlobalDataLoadCount);
+        stop, settings_.maxGlobalDataLoadCount);
 }
 
 std::vector<QString> AsyncLevelLoader::debugInfo() {
@@ -306,7 +309,7 @@ std::vector<QString> AsyncLevelLoader::debugInfo() {
     res.insert(res.end(), cacheInfo.begin(), cacheInfo.end());
 
     res.emplace_back("Background thread pool:");
-    res.push_back(QString(" - Total threads: %1").arg(QString::number(setting::current().threadCount)));
+    res.push_back(QString(" - Total threads: %1").arg(QString::number(settings_.threadCount)));
 
     res.emplace_back("Chunk Modify Cache");
     auto [e, ne] = edit_service_.chunkModifyCounts();
@@ -329,7 +332,7 @@ AsyncLevelLoader::RegionState AsyncLevelLoader::terrainRegionState(const region_
     if (!cached) return state;
     const bool needsProjection = pending_tile_request_.projection == TerrainProjection::Oblique &&
                                  (cached->obliqueLayer != pending_tile_request_.layer || cached->obliqueImage.isNull());
-    const bool needsGaps = !cached->shadow_gaps_ready && pending_tile_request_.needsShadowGaps(map_filter_);
+    const bool needsGaps = !cached->shadow_gaps_ready && pending_tile_request_.needsShadowGaps(map_filter_, settings_);
     if (!needsProjection && !needsGaps) return state;
     // Reuse the scheduler to upgrade a region baked for a different view.
     if (!region_scheduler_.contains(rp)) region_scheduler_.request(rp, map_filter_, pending_tile_request_);

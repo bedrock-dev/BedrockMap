@@ -15,6 +15,7 @@
 #include <optional>
 #include <tuple>
 
+#include "base/config.h"
 #include "bedrock_key.h"
 #include "magic-enum/magic_enum.hpp"
 #include "model/chunkselection.h"
@@ -99,7 +100,8 @@ class MapViewState : public QObject {
    public:
     static constexpr qreal DEFAULT_SCALE = 64.0;  // pixels per chunk
 
-    explicit MapViewState(QObject* parent = nullptr);
+    explicit MapViewState(const setting::Settings& settings = setting::current(), QObject* parent = nullptr);
+    [[nodiscard]] const setting::Settings& settings() const { return settings_; }
 
     // --- viewport ---
 
@@ -230,6 +232,7 @@ class MapViewState : public QObject {
    private:
     static constexpr int ZOOM_SUBDIVISIONS_PER_OCTAVE = 4;
 
+    const setting::Settings& settings_;
     QTransform world_to_view_;
     QRect camera_;
     QSize viewport_size_;

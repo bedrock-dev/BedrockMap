@@ -16,6 +16,8 @@
 
 [AppController](../src/controller/appcontroller.cpp) 将会话管理交给 [SessionController](../src/controller/sessioncontroller.cpp)。打开期间由 WorkspaceSessionModel 独占会话对象。每个 [WorldSession](../src/controller/worldsession.cpp) 有自己的加载器、地图状态、编辑控制器和地形提供者。
 
+设置保存成功后更新新会话的默认配置。每个 [WorkspaceSession](../src/include/controller/workspacesession.h) 在创建时复制一份不可变的设置，加载器、缓存、瓦片烘焙、渲染器和会话 QML 都使用这一份配置。切换标签或后台加载不会改变已有会话的配置。界面主题等应用级设置仍实时更新，世界列表在保存扫描来源设置后刷新；渲染后端、GPU 调试环境和全局实体图标边框需要重启应用。
+
 关闭标签页时，先发出 `sessionAboutToClose` 让页面解绑，再由 `takeSession()` 移出模型。控制器接管对象，调用 `prepareClose()` 停止接收新任务，等后台工作及在途保存结束后再释放资源。关闭中的世界路径暂时不能重开。直接调用世界会话的 `close()` 会同步等待任务结束。
 
 ## 从编辑到保存

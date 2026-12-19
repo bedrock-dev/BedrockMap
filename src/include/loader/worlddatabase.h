@@ -6,6 +6,10 @@
 #include <memory>
 #include <string>
 
+namespace setting {
+    struct Settings;
+}
+
 namespace leveldb {
     class Env;
 }
@@ -21,7 +25,7 @@ namespace world_database {
         int mode{0};
         std::string key;
 
-        [[nodiscard]] static XorSettings current();
+        [[nodiscard]] static XorSettings fromSettings(const setting::Settings& settings);
     };
 
     using Opener = std::function<bool(const std::string& xor_key, std::shared_ptr<leveldb::Env> env)>;

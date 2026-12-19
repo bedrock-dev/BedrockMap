@@ -162,11 +162,10 @@ namespace setting {
     void load();
     /// Read settings from disk without changing the active process snapshot.
     [[nodiscard]] Settings read();
-    /// Persist settings without changing the active process snapshot.
+    /// Persist settings and update the defaults for newly created sessions.
     [[nodiscard]] QString save();
     [[nodiscard]] QString save(const Settings& settings);
-    /// World sources apply immediately: persist only the custom folders and
-    /// update the active snapshot so the next scan uses them.
+    /// World sources apply immediately: persist the custom folders in the saved defaults.
     [[nodiscard]] QString saveCustomWorldPaths(const QStringList& paths);
 
     /// Round down to a supported power of two, clamped to [2, 4096].
@@ -178,7 +177,10 @@ namespace setting {
 
     constexpr int normalizeAoSteps(int value) { return value <= 2 ? 2 : value <= 4 ? 4 : 8; }
 
-    /// Process-lifetime settings snapshot used by runtime consumers.
+    /// Latest successfully saved settings. Read on the GUI thread and copy into sessions or worker requests.
+    [[nodiscard]] const Settings& saved();
+
+    /// Process startup settings for resources shared by the entire application.
     [[nodiscard]] const Settings& current();
     void setResolvedLanguage(const QString& language);
 }  // namespace setting

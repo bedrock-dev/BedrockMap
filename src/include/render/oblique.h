@@ -11,6 +11,9 @@ namespace bl {
     class chunk;
     struct palette_entry;
 }  // namespace bl
+namespace setting {
+    struct Settings;
+}
 struct ChunkRegion;
 struct MapFilter;
 
@@ -21,11 +24,12 @@ namespace oblique {
     inline constexpr int minY = -64;
     inline constexpr int maxY = 319;
     inline constexpr int shadowReach = 48;
-    [[nodiscard]] float shadowStrength();
+    [[nodiscard]] float shadowStrength(const setting::Settings& settings);
 
     // Scratch space for one 16-block-wide strip, discarded after baking.
     class SunStrip {
        public:
+        explicit SunStrip(float strength) : strength_(strength) {}
         struct Shadow {
             float cap{}, left{};
         };
@@ -38,7 +42,7 @@ namespace oblique {
             std::uint8_t solid{}, leaves{};
         };
         std::vector<Ray> rays_;
-        float strength_{shadowStrength()};
+        float strength_;
     };
 
     inline QPointF project(QPointF p) { return {2 * (p.x() - p.y()), p.x() + p.y()}; }
@@ -47,6 +51,7 @@ namespace oblique {
     }
 
     [[nodiscard]] QRect regionWindow(QPointF centerChunks, QSize viewport, double pixelsPerChunk);
-    void drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, const MapFilter& filter);
+    void drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, const MapFilter& filter,
+                   float aoStrength);
     void crop(QImage& image, int originY);
 }  // namespace oblique

@@ -7,6 +7,7 @@ import "controls"
 Rectangle {
     id: root
     property var controller
+    property var sessionSettings: App.runtimeSettings
     property bool headerVisible: true
     readonly property string headerTitle: {
         if (!root.controller || !root.controller.hasChunk)
@@ -85,6 +86,7 @@ Rectangle {
             currentIndex: root.category
 
             VoxelView {
+                sessionSettings: root.sessionSettings
                 controller: root.controller
             }
             ChunkTerrainPage {
@@ -100,6 +102,7 @@ Rectangle {
                 document: root.controller ? root.controller.pendingTicksDocument : null
             }
             HsaEditorPage {
+                sessionSettings: root.sessionSettings
                 controller: root.controller
             }
             ChunkStatsPage {

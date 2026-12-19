@@ -6,7 +6,7 @@
 
 #include "base/config.h"
 
-/// Read-only settings loaded at process startup and consumed by the running UI.
+/// Read-only QML view of the application or a session settings snapshot.
 class RuntimeSettings final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool collapseSidebarOnStartup READ collapseSidebarOnStartup CONSTANT)
@@ -23,7 +23,7 @@ class RuntimeSettings final : public QObject {
     Q_PROPERTY(double gpuBrightness READ gpuBrightness CONSTANT)
 
    public:
-    explicit RuntimeSettings(QObject* parent = nullptr);
+    explicit RuntimeSettings(const setting::Settings& values, QObject* parent = nullptr);
 
     [[nodiscard]] bool collapseSidebarOnStartup() const { return values_.collapseSidebarOnStartup; }
     [[nodiscard]] bool showMapDebugButton() const { return values_.showMapDebugButton; }

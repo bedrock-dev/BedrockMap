@@ -275,7 +275,7 @@ void DataManagerSession::open() {
     stop_scan_.store(false, std::memory_order_release);
     setLoading(true);
 
-    const auto xor_settings = world_database::XorSettings::current();
+    const auto xor_settings = world_database::XorSettings::fromSettings(settings());
     scan_watcher_.setFuture(QtConcurrent::run([this, world_path = path(), xor_settings] {
         auto level = std::make_shared<bl::bedrock_level>();
         const auto error = world_database::open(world_path, xor_settings,

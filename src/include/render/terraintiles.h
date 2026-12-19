@@ -126,7 +126,8 @@ namespace terrain_material_flags {
 class TerrainTiles final {
    public:
     [[nodiscard]] static TerrainTileSnapshot buildSnapshot(const ChunkRegion& region, const region_pos& pos, int blocks_per_texel,
-                                                           int layer, TerrainProjection projection = TerrainProjection::TopDown);
+                                                           int layer, const setting::Settings& settings,
+                                                           TerrainProjection projection = TerrainProjection::TopDown);
     /// Three rows of tint colours indexed by biome id: water, leaves, grass.
     [[nodiscard]] static QImage biomePaletteImage();
     /// Texels one region occupies at a level, i.e. region_blocks / level.

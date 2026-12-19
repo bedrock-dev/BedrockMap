@@ -8,6 +8,7 @@ import QtQuick
 Item {
     id: root
     property var section
+    property var sessionSettings: App.runtimeSettings
     readonly property int kind: section ? section.kind : -1
 
     Component {
@@ -20,6 +21,7 @@ Item {
     Component {
         id: structurePage
         GlobalStructurePage {
+            sessionSettings: root.sessionSettings
             section: root.section
         }
     }

@@ -6,7 +6,9 @@
 #include "base/config.h"
 #include "render/oblique.h"
 
-MapViewState::MapViewState(QObject* parent) : QObject(parent) { world_to_view_.scale(DEFAULT_SCALE, DEFAULT_SCALE); }
+MapViewState::MapViewState(const setting::Settings& settings, QObject* parent) : QObject(parent), settings_(settings) {
+    world_to_view_.scale(DEFAULT_SCALE, DEFAULT_SCALE);
+}
 
 void MapViewState::applyConfiguredZoomLimits(bool chunk_index_available) {
     if (obliqueView()) {
@@ -14,8 +16,8 @@ void MapViewState::applyConfiguredZoomLimits(bool chunk_index_available) {
         return;
     }
     const qreal minimum =
-        chunk_index_available ? static_cast<qreal>(constant::MINIMUM_ZOOM_SCALE) : static_cast<qreal>(setting::current().minimumScaleLevel);
-    const qreal maximum = static_cast<qreal>(setting::current().maximumScaleLevel);
+        chunk_index_available ? static_cast<qreal>(constant::MINIMUM_ZOOM_SCALE) : static_cast<qreal>(settings_.minimumScaleLevel);
+    const qreal maximum = static_cast<qreal>(settings_.maximumScaleLevel);
     // setScale() clamps through std::clamp, which requires lo <= hi. An inverted
     // pair would otherwise pin the scale to one end and make zooming one-way.
     setMinScale(std::min(minimum, maximum));
@@ -47,7 +49,7 @@ void MapViewState::applyTerrainZoomLimits(bool overview_available, int available
         while (slices(viewport_size_.width()) * slices(viewport_size_.height()) > available_layers) minimum *= 1.25;
     }
     setMinScale(minimum);
-    setMaxScale(std::max(minimum, qreal(setting::current().maximumScaleLevel)));
+    setMaxScale(std::max(minimum, qreal(settings_.maximumScaleLevel)));
     if (scale() < minScale() || scale() > maxScale())
         setScale(scale(), QPointF(viewport_size_.width() / 2.0, viewport_size_.height() / 2.0));
 }
@@ -177,7 +179,7 @@ QPointF MapViewState::centerWorldPos() const {
     return world_to_view_.inverted().map(QPointF(size.width() / 2.0, size.height() / 2.0));
 }
 
-bool MapViewState::obliqueView() const { return setting::current().gpuOrthographicView; }
+bool MapViewState::obliqueView() const { return settings_.gpuOrthographicView; }
 
 QPointF MapViewState::mapDragDelta(QPointF pixels) const { return obliqueView() ? oblique::inverse(pixels) : pixels; }
 

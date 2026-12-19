@@ -10,6 +10,7 @@ import "controls"
 Item {
     id: page
     property var section
+    property var sessionSettings: App.runtimeSettings
     property string itemFilter: ""
     property bool itemFilterRegex: false
     readonly property var records: section ? section.records : null
@@ -106,6 +107,7 @@ Item {
             }
 
             VoxelView {
+                sessionSettings: page.sessionSettings
                 SplitView.fillWidth: true
                 SplitView.fillHeight: true
                 SplitView.minimumWidth: panes.sideBySide ? Theme.ui(240) : 0

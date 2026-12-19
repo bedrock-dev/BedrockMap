@@ -37,9 +37,10 @@ namespace {
 
 }  // namespace
 
-TerrainDataProvider::TerrainDataProvider(const ResourceManager& resources, QObject* parent) : QObject(parent), resources_(resources) {
+TerrainDataProvider::TerrainDataProvider(const ResourceManager& resources, const setting::Settings& settings, QObject* parent)
+    : QObject(parent), resources_(resources), settings_(settings) {
     overview_pool_.setMaxThreadCount(1);
-    const int cache_megabytes = std::clamp(setting::current().gpuTileSnapshotCacheSizeMB, 8, 512);
+    const int cache_megabytes = std::clamp(settings_.gpuTileSnapshotCacheSizeMB, 8, 512);
     snapshot_budget_ = static_cast<qsizetype>(cache_megabytes) * 1024 * 1024;
     snapshot_cache_.setMaxCost(snapshot_budget_);
     connect(&overview_watcher_, &QFutureWatcher<QImage>::finished, this, [this] {
@@ -67,8 +68,7 @@ void TerrainDataProvider::waitForBackgroundTasks() {
 }
 
 bool TerrainDataProvider::overviewEnabled() const {
-    return loader_ && setting::current().preloadAllChunkCoords && setting::current().chunkOverviewEnabled &&
-           loader_->chunkOverviewEnabled();
+    return loader_ && settings_.preloadAllChunkCoords && settings_.chunkOverviewEnabled && loader_->chunkOverviewEnabled();
 }
 
 bool TerrainDataProvider::chunkCoordsEnabled() const { return loader_ && loader_->preloadAllChunkCoords(); }
@@ -614,8 +614,8 @@ void TerrainDataProvider::sampleTile(const TerrainTileKey& key, std::shared_ptr<
     // The provider drains this pool before destruction. Only immutable input
     // crosses to the worker, and the queued callback is bound to the provider.
     tile_pool_.start([this, key, ticket, lease = std::move(lease)] {
-        const auto tile =
-            TerrainTiles::buildSnapshot(*lease, {key.regionX, key.regionZ, key.dimension}, key.blocksPerTexel, key.layer, key.projection);
+        const auto tile = TerrainTiles::buildSnapshot(*lease, {key.regionX, key.regionZ, key.dimension}, key.blocksPerTexel, key.layer,
+                                                      settings_, key.projection);
         QMetaObject::invokeMethod(
             this,
             [this, key, ticket, revision = lease->revision, tile] {
@@ -775,7 +775,7 @@ void TerrainDataProvider::poll() {
     if (scan_complete_ && !pending_bakes_.empty() && scan_queue_.empty()) rebuildPendingScan();
 
     int submitted = 0;
-    const int bakeLimit = std::clamp(std::clamp(setting::current().threadCount, 1, 64) * 6, 32, 256);
+    const int bakeLimit = std::clamp(std::clamp(settings_.threadCount, 1, 64) * 6, 32, 256);
     bool backpressure = false;
     RenderTimingScope walk(timings_.get(), QStringLiteral("Visible regions"));
     while (!scan_queue_.empty() || !scan_ranges_.empty()) {

@@ -100,11 +100,21 @@ namespace {
         static setting::Settings instance;
         return instance;
     }
+
+    setting::Settings& savedSettings() {
+        static setting::Settings instance;
+        return instance;
+    }
 }  // namespace
 
 const setting::Settings& setting::current() { return mutableSettings(); }
 
-void setting::setResolvedLanguage(const QString& language) { mutableSettings().language = language; }
+const setting::Settings& setting::saved() { return savedSettings(); }
+
+void setting::setResolvedLanguage(const QString& language) {
+    mutableSettings().language = language;
+    savedSettings().language = language;
+}
 
 // Utility functions
 void constant::initColorTable() {
@@ -131,7 +141,10 @@ void setting::init() {
     setting::load();
 }
 
-void setting::load() { mutableSettings() = read(); }
+void setting::load() {
+    mutableSettings() = read();
+    savedSettings() = mutableSettings();
+}
 
 setting::Settings setting::read() {
     QSettings s(app_paths::configFile(), QSettings::IniFormat);
@@ -278,14 +291,12 @@ setting::Settings setting::read() {
     return loaded;
 }
 
-QString setting::save() { return save(current()); }
+QString setting::save() { return save(saved()); }
 
 QString setting::saveCustomWorldPaths(const QStringList& paths) {
-    Settings persisted = read();
+    Settings persisted = saved();
     persisted.customWorldPaths = paths;
-    if (QString error = save(persisted); !error.isEmpty()) return error;
-    mutableSettings().customWorldPaths = paths;
-    return {};
+    return save(persisted);
 }
 
 QString setting::save(const Settings& values) {
@@ -378,6 +389,7 @@ QString setting::save(const Settings& values) {
         LOG_F(ERROR, "Can not save settings to %s", app_paths::configFile().toStdString().c_str());
         return QCoreApplication::translate("setting", "Could not save settings to %1.").arg(app_paths::configFile());
     }
+    savedSettings() = values;
     LOG_F(INFO, "Settings saved to %s", app_paths::configFile().toStdString().c_str());
     return {};
 }

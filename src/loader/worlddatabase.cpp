@@ -20,7 +20,9 @@ namespace {
 }  // namespace
 
 namespace world_database {
-    XorSettings XorSettings::current() { return {setting::current().leveldbXorMode, setting::current().leveldbXorKey.toStdString()}; }
+    XorSettings XorSettings::fromSettings(const setting::Settings& settings) {
+        return {settings.leveldbXorMode, settings.leveldbXorKey.toStdString()};
+    }
 
     OpenError open(const QString& world_path, const XorSettings& xor_settings, const Opener& open) {
         if (world_path.isEmpty()) return OpenError::PathUnavailable;

@@ -37,6 +37,7 @@ Item {
     }
 
     property var session
+    readonly property var sessionSettings: session ? session.runtimeSettings : App.runtimeSettings
     property var mapController: session ? session.mapController : null
     property var terrainData: session ? session.terrainData : null
     property var globalSections: session && session.globalData ? session.globalData.sections : []
@@ -481,6 +482,7 @@ Item {
                 bottomLeftReservedWidth: layerToolbar.visible ? layerToolbar.x + layerToolbar.width : 0
                 bottomLeftReservedHeight: layerToolbar.visible ? layerToolbar.height + Theme.gapSmall : 0
                 controller: workspace.mapController
+                sessionSettings: workspace.sessionSettings
                 terrainData: workspace.terrainData
                 globalData: workspace.session ? workspace.session.globalData : null
                 chunkEditor: workspace.session ? workspace.session.chunkEditor : null
@@ -539,6 +541,7 @@ Item {
                     visible: workspace.chunkEditorOpen
                     headerVisible: !workspace.compact
                     z: 1
+                    sessionSettings: workspace.sessionSettings
                     controller: workspace.session ? workspace.session.chunkEditor : null
                     onCloseRequested: workspace.childPages.pop()
                 }
@@ -549,6 +552,7 @@ Item {
                     visible: workspace.voxelViewOpen
                     headerVisible: !workspace.compact
                     z: 1
+                    sessionSettings: workspace.sessionSettings
                     controller: workspace.session ? workspace.session.voxelView : null
                     onCloseRequested: workspace.childPages.pop()
                 }
@@ -745,6 +749,7 @@ Item {
         }
 
         GlobalDataPage {
+            sessionSettings: workspace.sessionSettings
             anchors.fill: parent
             visible: workspace.section >= 1
             section: workspace.section >= 1 && workspace.section - 1 < workspace.globalSections.length

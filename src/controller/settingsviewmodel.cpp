@@ -44,7 +44,7 @@ namespace {
     }
 }  // namespace
 
-SettingsViewModel::SettingsViewModel(QObject* parent) : QObject(parent), values_(setting::current()) {
+SettingsViewModel::SettingsViewModel(QObject* parent) : QObject(parent), values_(setting::saved()) {
     QSettings settings(app_paths::configFile(), QSettings::IniFormat);
     startup_notice_required_ = !settings.value(QStringLiteral("Startup/notice_acknowledged"), false).toBool();
 }
@@ -60,11 +60,13 @@ void SettingsViewModel::emitAllChanged() {
 int SettingsViewModel::defaultFontSize() const { return constant::DEFAULT_FONT_POINT_SIZE; }
 
 bool SettingsViewModel::save() {
+    const bool sourcesChanged = values_.scanLeviPath != setting::saved().scanLeviPath;
     const QString error = setting::save(values_);
     if (!error.isEmpty()) {
         emit errorChanged(error);
         return false;
     }
+    if (sourcesChanged) emit worldSourcesChanged();
     emit settingsSaved();
     return true;
 }
@@ -294,7 +296,7 @@ void SettingsViewModel::setScanLeviPath(bool v) {
 }
 
 QString SettingsViewModel::addCustomWorldPath(const QString& path) {
-    const auto validation = validateCustomWorldPath(path, setting::current().scanLeviPath);
+    const auto validation = validateCustomWorldPath(path, setting::saved().scanLeviPath);
     if (!validation.error.isEmpty()) return validation.error;
     return saveCustomWorldPath({}, validation.path, false);
 }
@@ -303,7 +305,7 @@ void SettingsViewModel::setCustomWorldPath(const QString& existingPath, const QS
     if (custom_world_path_saving_) return;
     custom_world_path_saving_ = true;
     emit customWorldPathSavingChanged();
-    QtConcurrent::run([path, scan_levi = setting::current().scanLeviPath] { return validateCustomWorldPath(path, scan_levi); })
+    QtConcurrent::run([path, scan_levi = setting::saved().scanLeviPath] { return validateCustomWorldPath(path, scan_levi); })
         .then(this,
               [this, existingPath](const CustomWorldPathValidation& validation) {
                   finishCustomWorldPathSave(validation.error.isEmpty() ? saveCustomWorldPath(existingPath, validation.path, true)

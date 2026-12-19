@@ -64,9 +64,10 @@ class AsyncLevelLoader : public QObject {
    public:
     // AsyncLevelLoader and its region scheduler/cache are UI-thread owned.
     // Chunk tasks run on the scheduler pool while the loader remains open.
-    AsyncLevelLoader();
+    explicit AsyncLevelLoader(const setting::Settings& settings = setting::current());
 
     ~AsyncLevelLoader() override;
+    [[nodiscard]] const setting::Settings& settings() const { return settings_; }
 
     void setTimings(std::shared_ptr<RenderTimings> timings) {
         const std::lock_guard lock(timings_mutex_);
@@ -196,6 +197,7 @@ class AsyncLevelLoader : public QObject {
     ChunkRegion* peekRegion(const region_pos& p, bool& empty);
 
    private:
+    const setting::Settings& settings_;
     std::atomic_bool loaded_{false};
     ChunkStorage storage_;
     RegionCacheManager cache_manager_;

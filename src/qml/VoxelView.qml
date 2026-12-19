@@ -9,6 +9,7 @@ import "controls"
 Item {
     id: root
     property var controller: null
+    property var sessionSettings: App.runtimeSettings
     property alias camera: voxelItem
     property var hsaAreas: []
     property alias showAxes: voxelItem.showAxes
@@ -30,9 +31,9 @@ Item {
         anchors.fill: parent
         controller: root.controller
         hsaAreas: root.hsaAreas
-        selectionColor: App.runtimeSettings.voxelSelectionColor
-        saturation: App.runtimeSettings.gpuSaturation
-        brightness: App.runtimeSettings.gpuBrightness
+        selectionColor: root.sessionSettings.voxelSelectionColor
+        saturation: root.sessionSettings.gpuSaturation
+        brightness: root.sessionSettings.gpuBrightness
     }
 
     DragHandler {

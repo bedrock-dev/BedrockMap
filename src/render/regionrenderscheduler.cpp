@@ -9,7 +9,7 @@
 RegionRenderScheduler::RegionRenderScheduler(AsyncLevelLoader* loader, QObject* parent)
     : QObject(parent), loader_(loader), owner_thread_(QThread::currentThread()) {
     qRegisterMetaType<RegionRenderResult>();
-    pool_.setMaxThreadCount(setting::current().threadCount);
+    pool_.setMaxThreadCount(loader_->settings().threadCount);
 }
 
 void RegionRenderScheduler::assertOwnerThread() const {

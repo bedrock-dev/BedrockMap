@@ -91,7 +91,7 @@ struct TerrainTileRequest {
     bool enabled{false};
     TerrainProjection projection{TerrainProjection::TopDown};
 
-    [[nodiscard]] bool needsShadowGaps(const MapFilter& filter) const;
+    [[nodiscard]] bool needsShadowGaps(const MapFilter& filter, const setting::Settings& settings) const;
 };
 
 struct TerrainTileSnapshot {

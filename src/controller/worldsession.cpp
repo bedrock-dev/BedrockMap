@@ -17,7 +17,7 @@ WorldSession::WorldSession(QString path, QString title, AppContext& context, QOb
     : WorkspaceSession(QStringLiteral("world"), io::canonicalLocalPath(path),
                        title.isEmpty() ? QStringLiteral("World workspace") : std::move(title), parent),
       context_(context),
-      map_view_state_(this),
+      map_view_state_(settings(), this),
       map_controller_(map_view_state_, context, this),
       chunk_editor_(this),
       voxel_view_(std::make_unique<WorldVolumeSource>(), context, this),
@@ -66,7 +66,7 @@ void WorldSession::setActive(bool active) {
 
 void WorldSession::ensureTerrainData() {
     if (closing_ || terrain_data_) return;
-    terrain_data_ = std::make_unique<TerrainDataProvider>(context_.resources(), this);
+    terrain_data_ = std::make_unique<TerrainDataProvider>(context_.resources(), settings(), this);
     // The session may already be active when its renderer-independent provider
     // is created. In that case no later activeChanged signal will arrive.
     terrain_data_->setActive(active());
@@ -83,11 +83,11 @@ void WorldSession::open() {
     open_error_ = OpenError::None;
     setProgress(0);
     setIndexProgress(0, 0);
-    setIndexLoading(setting::current().preloadAllChunkCoords);
+    setIndexLoading(settings().preloadAllChunkCoords);
     setState(State::Running);
-    opening_loader_ = std::make_unique<AsyncLevelLoader>();
-    opening_loader_->setPreloadAllChunkCoords(setting::current().preloadAllChunkCoords);
-    opening_loader_->setChunkOverviewEnabled(setting::current().chunkOverviewEnabled);
+    opening_loader_ = std::make_unique<AsyncLevelLoader>(settings());
+    opening_loader_->setPreloadAllChunkCoords(settings().preloadAllChunkCoords);
+    opening_loader_->setChunkOverviewEnabled(settings().chunkOverviewEnabled);
     connect(opening_loader_.get(), &AsyncLevelLoader::chunkCoordsPreloadProgress, this, [this](qulonglong scannedKeys, qulonglong chunks) {
         if (!closing_) setIndexProgress(scannedKeys, chunks);
     });
@@ -105,10 +105,9 @@ void WorldSession::open() {
     });
     auto* loader = opening_loader_.get();
     const auto native_path = path().toStdString();
-    const auto xor_settings = world_database::XorSettings::current();
+    const auto xor_settings = world_database::XorSettings::fromSettings(settings());
     LOG_F(INFO, "World open started: path=%s, xorMode=%d, preloadChunkCoords=%d, chunkOverview=%d, loadGlobalData=%d", native_path.c_str(),
-          xor_settings.mode, setting::current().preloadAllChunkCoords, setting::current().chunkOverviewEnabled,
-          setting::current().loadGlobalData);
+          xor_settings.mode, settings().preloadAllChunkCoords, settings().chunkOverviewEnabled, settings().loadGlobalData);
     open_watcher_.setFuture(QtConcurrent::run([loader, native_path, xor_settings] {
         return world_database::open(QString::fromStdString(native_path), xor_settings,
                                     [loader, &native_path](const std::string& key, std::shared_ptr<leveldb::Env> env) {
@@ -178,7 +177,7 @@ void WorldSession::onOpenFinished() {
     // items to issue their initial viewport requests.
     map_controller_.setLevelLoader(loader_.get());
     connect(loader_.get(), &AsyncLevelLoader::dirtyChanged, this, &WorldSession::refreshDirty);
-    if (setting::current().loadGlobalData) {
+    if (settings().loadGlobalData) {
         auto* level_root = loader_->level().dat().root();
         global_data_.start(loader_.get(), level_root);
     }

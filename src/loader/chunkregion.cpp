@@ -43,7 +43,7 @@ namespace {
     }
 
     void readTerrainColumn(ChunkRegion& region, bl::chunk& chunk, const MapFilter& filter, int rw, int rh, int chx, int chz, int y,
-                           int y_solid) {
+                           int y_solid, bool transparentWater) {
         const int x = (rw << 4) + chx;
         const int z = (rh << 4) + chz;
         const auto* raw_info = chunk.get_block_entry(chx, y, chz);
@@ -60,7 +60,7 @@ namespace {
             }
         }
 
-        const bool transparent_water_overlay = setting::current().transparentWater && raw_info->is_water && solid_height < y;
+        const bool transparent_water_overlay = transparentWater && raw_info->is_water && solid_height < y;
         const auto& render_info = transparent_water_overlay ? solid_info : raw_info;
 
         auto& tips = region.tips_info_[x][z];
@@ -77,7 +77,8 @@ namespace {
         tips.gpu_biome_visible = (filter.biomes_list_.count(biome) == 0) == filter.biome_black_mode_;
     }
 
-    void readChunkCaves(bl::chunk& chunk, const MapFilter& filter, int rw, int rh, ChunkRegion& region, int min_y, int max_y) {
+    void readChunkCaves(bl::chunk& chunk, const MapFilter& filter, int rw, int rh, ChunkRegion& region, int min_y, int max_y,
+                        bool transparentWater) {
         for (int x = 0; x < 16; ++x) {
             for (int z = 0; z < 16; ++z) {
                 const auto [top_y, solid_y] = chunk.get_top_y(x, z, max_y);
@@ -109,18 +110,18 @@ namespace {
                     if (solid_burden < 3 || ceiling_has_leaves) continue;
 
                     if ((filter.blocks_list_.count(floor->name) == 0) == filter.block_black_mode_)
-                        readTerrainColumn(region, chunk, filter, rw, rh, x, z, y - 1, y - 1);
+                        readTerrainColumn(region, chunk, filter, rw, rh, x, z, y - 1, y - 1, transparentWater);
                     break;
                 }
             }
         }
     }
 
-    void readChunkTerrain(bl::chunk& chunk, const MapFilter& filter, int rw, int rh, ChunkRegion& region) {
+    void readChunkTerrain(bl::chunk& chunk, const MapFilter& filter, int rw, int rh, ChunkRegion& region, bool transparentWater) {
         auto [min_y, max_y] = chunk.get_y_range();
 
         if (filter.cave_mode_) {
-            readChunkCaves(chunk, filter, rw, rh, region, min_y, max_y);
+            readChunkCaves(chunk, filter, rw, rh, region, min_y, max_y, transparentWater);
             return;
         }
 
@@ -130,7 +131,7 @@ namespace {
                 for (int z = 0; z < 16; ++z) {
                     const auto& block = chunk.get_block_name(x, filter.layer, z);
                     if ((filter.blocks_list_.count(block) == 0) == filter.block_black_mode_)
-                        readTerrainColumn(region, chunk, filter, rw, rh, x, z, filter.layer, filter.layer);
+                        readTerrainColumn(region, chunk, filter, rw, rh, x, z, filter.layer, filter.layer, transparentWater);
                 }
             }
             return;
@@ -140,7 +141,7 @@ namespace {
             for (int x = 0; x < 16; ++x) {
                 for (int z = 0; z < 16; ++z) {
                     auto [top_y, solid_y] = chunk.get_top_y(x, z, max_y);
-                    if (top_y >= min_y) readTerrainColumn(region, chunk, filter, rw, rh, x, z, top_y, solid_y);
+                    if (top_y >= min_y) readTerrainColumn(region, chunk, filter, rw, rh, x, z, top_y, solid_y, transparentWater);
                 }
             }
             return;
@@ -171,7 +172,7 @@ namespace {
                     }
                     --y;
                 }
-                if (found) readTerrainColumn(region, chunk, filter, rw, rh, x, z, found_y, solid_y);
+                if (found) readTerrainColumn(region, chunk, filter, rw, rh, x, z, found_y, solid_y, transparentWater);
             }
         }
     }
@@ -231,8 +232,7 @@ qsizetype ChunkRegion::estimatedBytes() const {
     return bytes + obliqueImage.sizeInBytes();
 }
 
-bool TerrainTileRequest::needsShadowGaps(const MapFilter& filter) const {
-    const auto& settings = setting::current();
+bool TerrainTileRequest::needsShadowGaps(const MapFilter& filter, const setting::Settings& settings) const {
     return enabled && projection == TerrainProjection::TopDown && layer == 0 && blocks_per_texel == 1 && settings.gpuShadowGaps &&
            settings.gpuShadowStrength > 0.f && settings.cpuShadowLevel > 0 && !filter.cave_mode_ && filter.isBlockFilterDefault();
 }
@@ -248,9 +248,11 @@ void LoadRegionTask::run() {
         filter_.cave_mode_ = region->obliqueLayer == MapRenderOptions::Cave;
         if (filter_.cave_mode_) filter_.enable_layer_ = false;
     }
-    const bool shadows = preview && !filter_.cave_mode_ && oblique::shadowStrength() > 0.f;
-    oblique::SunStrip sun;
-    region->shadow_gaps_ready = tile_request_.needsShadowGaps(filter_);
+    const auto& settings = loader_->settings();
+    const float shadowStrength = oblique::shadowStrength(settings);
+    const bool shadows = preview && !filter_.cave_mode_ && shadowStrength > 0.f;
+    oblique::SunStrip sun(shadowStrength);
+    region->shadow_gaps_ready = tile_request_.needsShadowGaps(filter_, settings);
     const auto policy = bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Actor | bl::chunk_load_policy::HSA;
 
     int64_t raw_read_ns = 0, subchunk_decode_ns = 0, biome_decode_ns = 0, actor_decode_ns = 0, other_decode_ns = 0;
@@ -295,8 +297,9 @@ void LoadRegionTask::run() {
             phase.next(QStringLiteral("Read terrain data"));
             region->valid = true;
             region->chunk_bit_map_.set(index);
-            readChunkTerrain(*chunk, filter_, x, z, *region);
-            if (preview) oblique::drawChunk(region->obliqueImage, *region, *chunk, x, z, shadows ? &sun : nullptr, filter_);
+            readChunkTerrain(*chunk, filter_, x, z, *region, settings.transparentWater);
+            if (preview)
+                oblique::drawChunk(region->obliqueImage, *region, *chunk, x, z, shadows ? &sun : nullptr, filter_, settings.gpuAoStrength);
             phase.next(QStringLiteral("Read actor data"));
             readChunkActors(*chunk, filter_, *region);
             for (const auto& area : chunk->HSAs()) region->HSAs_.append(area);
@@ -310,8 +313,8 @@ void LoadRegionTask::run() {
     TerrainTileSnapshot tile;
     if (tile_request_.enabled && region->valid) {
         const RenderTimingScope scope(timings.get(), QStringLiteral("Build first tile"));
-        tile =
-            TerrainTiles::buildSnapshot(*region, this->pos_, tile_request_.blocks_per_texel, tile_request_.layer, tile_request_.projection);
+        tile = TerrainTiles::buildSnapshot(*region, this->pos_, tile_request_.blocks_per_texel, tile_request_.layer, settings,
+                                           tile_request_.projection);
     }
 
     auto total_end = std::chrono::steady_clock::now();

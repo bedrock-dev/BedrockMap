@@ -2,4 +2,4 @@
 
 #include "base/config.h"
 
-RuntimeSettings::RuntimeSettings(QObject* parent) : QObject(parent), values_(setting::current()) {}
+RuntimeSettings::RuntimeSettings(const setting::Settings& values, QObject* parent) : QObject(parent), values_(values) {}

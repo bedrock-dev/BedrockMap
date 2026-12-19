@@ -11,7 +11,8 @@ Item {
     // clip descendants by default.
     clip: true
     property var controller
-    readonly property bool browseOnly: App.runtimeSettings.gpuOrthographicView
+    property var sessionSettings: App.runtimeSettings
+    readonly property bool browseOnly: canvas.sessionSettings.gpuOrthographicView
     property var chunkEditor
     readonly property var regionImport: controller ? controller.regionImport : null
     readonly property bool importActive: !!regionImport && regionImport.active
@@ -42,7 +43,7 @@ Item {
     property var crosshairBlockInfo: ({})
     property point lastHoverPosition: Qt.point(0, 0)
     property bool hasLastHoverPosition: false
-    property real panInertia: App.runtimeSettings ? App.runtimeSettings.panInertia : 0
+    property real panInertia: canvas.sessionSettings.panInertia
     property point panVelocity: Qt.point(0, 0)
     property real lastPanSampleMs: 0
     property real lastPanMotionMs: 0
@@ -484,8 +485,8 @@ Item {
         provider: canvas.terrainData
         metricsEnabled: canvas.showRenderDebug
         terrainOutline: canvas.showTerrainOutline
-        checkerColor: Theme.mapCheckerBase
-        checkerAlternateColor: Theme.mapCheckerAlternate
+        checkerColor: canvas.sessionSettings.tileColorScheme === "light" ? "#ffffff" : "#141414"
+        checkerAlternateColor: canvas.sessionSettings.tileColorScheme === "light" ? "#eeeeee" : "#282828"
     }
 
     // Keeps publishing the camera actually applied by the terrain node so the
@@ -505,10 +506,10 @@ Item {
         villagesVisible: canvas.showVillages
         hsaVisible: canvas.showHsa
         dimensionBorderVisible: canvas.showDimensionBorder
-        actorRenderStyle: App.runtimeSettings ? App.runtimeSettings.actorRenderStyle : 0
+        actorRenderStyle: canvas.sessionSettings.actorRenderStyle
         gridVisible: canvas.showGrid
-        gridColor: App.runtimeSettings ? App.runtimeSettings.gridLineColor : "#bbbbbb"
-        selectionColor: App.runtimeSettings ? App.runtimeSettings.mapSelectionColor : "#50dafffb"
+        gridColor: canvas.sessionSettings.gridLineColor
+        selectionColor: canvas.sessionSettings.mapSelectionColor
     }
 
     MapCoordinateLabels {
@@ -783,7 +784,7 @@ Item {
 
     AppCard {
         id: mapStatusOverlay
-        visible: !canvas.browseOnly && !!canvas.controller && App.runtimeSettings.showMapStatusBar
+        visible: !canvas.browseOnly && !!canvas.controller && canvas.sessionSettings.showMapStatusBar
         z: 6
         readonly property real edgeMargin: Theme.gapLarge
         readonly property real innerPadding: Theme.gapMedium

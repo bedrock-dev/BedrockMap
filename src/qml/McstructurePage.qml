@@ -15,6 +15,7 @@ Item {
     }
 
     VoxelPreview {
+        sessionSettings: page.session ? page.session.runtimeSettings : App.runtimeSettings
         anchors.fill: parent
         objectName: "mcstructurePreview"
         controller: page.controller

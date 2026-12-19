@@ -276,7 +276,7 @@ void MapController::setTerrainLayerBudget(int layers) {
 
 void MapController::applyZoomLimits() {
     const bool overview = layer() != MapRenderOptions::Cave && loader_ && loader_->chunkOverviewEnabled() &&
-                          setting::current().preloadAllChunkCoords && setting::current().chunkOverviewEnabled;
+                          settings().preloadAllChunkCoords && settings().chunkOverviewEnabled;
     map_view_state_.applyTerrainZoomLimits(overview, terrain_layer_budget_);
 }
 
@@ -326,7 +326,7 @@ void MapController::centerOnInitialMapPosition() {
     if (initial_position_applied_ || !loader_ || !loader_->isOpen() || map_view_state_.viewportSize().isEmpty()) return;
 
     QPointF position{0.0, 0.0};
-    const QString mode = setting::current().initialMapPosition;
+    const QString mode = settings().initialMapPosition;
     if (mode == QStringLiteral("world_spawn")) {
         if (const auto spawn = loader_->worldSpawnPosition()) position = QPointF(spawn->x, spawn->z);
     } else if (mode == QStringLiteral("player")) {

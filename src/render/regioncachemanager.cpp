@@ -10,9 +10,10 @@ namespace {
     constexpr qsizetype mib = 1024 * 1024;
 }  // namespace
 
-RegionCacheManager::RegionCacheManager()
-    : region_cache_(regionCacheBudget(true)),
-      invalid_cache_(setting::current().emptyRegionCacheSize),
+RegionCacheManager::RegionCacheManager(const setting::Settings& settings)
+    : settings_(settings),
+      region_cache_(regionCacheBudget(true)),
+      invalid_cache_(settings_.emptyRegionCacheSize),
       owner_thread_(QThread::currentThread()) {
     slime_chunk_cache_ = std::make_unique<QCache<region_pos, QImage>>(slimeCacheLimit());
 }
@@ -87,12 +88,12 @@ void RegionCacheManager::setActive(bool active) {
     if (active_ == active) return;
     active_ = active;
     region_cache_.setMaxCost(regionCacheBudget(active));
-    invalid_cache_.setMaxCost(active ? setting::current().emptyRegionCacheSize : std::min(4096, setting::current().emptyRegionCacheSize));
+    invalid_cache_.setMaxCost(active ? settings_.emptyRegionCacheSize : std::min(4096, settings_.emptyRegionCacheSize));
     slime_chunk_cache_->setMaxCost(slimeCacheLimit());
 }
 
-qsizetype RegionCacheManager::regionCacheBudget(bool active) {
-    const auto& config = setting::current();
+qsizetype RegionCacheManager::regionCacheBudget(bool active) const {
+    const auto& config = settings_;
     // Every region costs at least sizeof(ChunkRegion), preserving the old
     // entry limit even when the byte budget is set higher.
     const qint64 byCount = (qint64(std::max(1, config.regionCacheSize)) + 1) * sizeof(ChunkRegion) - 1;

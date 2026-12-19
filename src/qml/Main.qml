@@ -321,7 +321,7 @@ Window {
         }
         function onSettingsSaved() {
             App.notifications.info(qsTr(
-                                       "Settings saved. All settings except language and font will take effect after restarting the application."))
+                                       "Settings saved. Map, rendering and cache settings apply to newly opened sessions. Graphics backend, map diagnostics and entity icon borders require an application restart."))
         }
         function onErrorChanged(message) {
             App.notifications.error(message)

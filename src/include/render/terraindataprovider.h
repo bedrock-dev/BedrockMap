@@ -85,7 +85,8 @@ class TerrainDataProvider final : public QObject {
     Q_PROPERTY(double memoryUsageMiB READ memoryUsageMiB NOTIFY metricsChanged)
 
    public:
-    TerrainDataProvider(const ResourceManager& resources, QObject* parent);
+    TerrainDataProvider(const ResourceManager& resources, const setting::Settings& settings, QObject* parent);
+    [[nodiscard]] const setting::Settings& settings() const { return settings_; }
     ~TerrainDataProvider() override;
     void waitForBackgroundTasks();
     [[nodiscard]] bool overviewEnabled() const;
@@ -157,6 +158,7 @@ class TerrainDataProvider final : public QObject {
 
    private:
     const ResourceManager& resources_;
+    const setting::Settings& settings_;
     void buildOverview();
     QThreadPool overview_pool_;
     QFutureWatcher<QImage> overview_watcher_;

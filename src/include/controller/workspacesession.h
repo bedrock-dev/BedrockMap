@@ -7,11 +7,14 @@
 #include <QUrl>
 #include <QVariantList>
 
+#include "controller/runtimesettings.h"
+
 /// Common lifecycle and presentation contract for every document tab in the
 /// application. Worlds, NBT files and future structures differ in their
 /// payloads, but the shell only needs this shared state.
 class WorkspaceSession : public QObject {
     Q_OBJECT
+    Q_PROPERTY(RuntimeSettings* runtimeSettings READ runtimeSettings CONSTANT)
     Q_PROPERTY(QString kind READ kind CONSTANT)
     Q_PROPERTY(QString path READ path NOTIFY pathChanged)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
@@ -28,6 +31,8 @@ class WorkspaceSession : public QObject {
     explicit WorkspaceSession(QString kind, QString path, QString title, QObject* parent = nullptr);
     ~WorkspaceSession() override = default;
 
+    [[nodiscard]] const setting::Settings& settings() const { return settings_; }
+    [[nodiscard]] RuntimeSettings* runtimeSettings() { return &runtime_settings_; }
     [[nodiscard]] QString kind() const { return kind_; }
     [[nodiscard]] QString path() const { return path_; }
     [[nodiscard]] QString title() const { return title_; }
@@ -72,6 +77,8 @@ class WorkspaceSession : public QObject {
     void setSaving(bool saving);
 
    private:
+    const setting::Settings settings_;
+    RuntimeSettings runtime_settings_;
     QString kind_;
     QString path_;
     QString title_;

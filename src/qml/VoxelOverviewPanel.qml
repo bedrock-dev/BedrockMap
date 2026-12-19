@@ -6,6 +6,7 @@ import "controls"
 Rectangle {
     id: root
     property var controller
+    property var sessionSettings: App.runtimeSettings
     property bool headerVisible: true
     readonly property string headerTitle: qsTr("Current area · 3D")
     signal closeRequested
@@ -45,6 +46,7 @@ Rectangle {
         }
 
         VoxelPreview {
+            sessionSettings: root.sessionSettings
             Layout.fillWidth: true
             Layout.fillHeight: true
             controller: root.controller

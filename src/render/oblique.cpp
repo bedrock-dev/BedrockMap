@@ -67,8 +67,7 @@ namespace {
     }
 }  // namespace
 
-float oblique::shadowStrength() {
-    const auto& settings = setting::current();
+float oblique::shadowStrength(const setting::Settings& settings) {
     return settings.gpuShadowStrength * std::clamp(settings.cpuShadowLevel, 0, 255) * (.75f / 255.f);
 }
 
@@ -127,8 +126,8 @@ QRect oblique::regionWindow(QPointF centerChunks, QSize viewport, double pixelsP
     return QRect(QPoint(index(center.x() + lo), index(center.y() + lo)), QPoint(index(center.x() + hi), index(center.y() + hi)));
 }
 
-void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun,
-                        const MapFilter& filter) {
+void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, const MapFilter& filter,
+                        float aoStrength) {
     if (image.isNull()) {
         image = QImage(width, height, QImage::Format_ARGB32_Premultiplied);
         if (image.isNull()) return;
@@ -138,7 +137,7 @@ void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chu
     const FilteredChunk voxels{chunk, filter};
     const bool caves = region.obliqueLayer == MapRenderOptions::Cave;
     const bool biomes = region.obliqueLayer == MapRenderOptions::Biome;
-    const float ao = setting::current().gpuAoStrength * (caves ? .65f : 1.f);
+    const float ao = aoStrength * (caves ? .65f : 1.f);
     // Keep a shallow cut below the detected floor. Deep solid columns
     // would hide passages behind the foreground edge of the cutaway.
     constexpr int cutDepth = 4;

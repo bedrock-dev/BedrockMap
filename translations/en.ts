@@ -1192,6 +1192,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Settings saved. Map, rendering and cache settings apply to newly opened sessions. Graphics backend, map diagnostics and entity icon borders require an application restart.</source>
+        <translation>Settings saved. Map, rendering and cache settings apply to newly opened sessions. Graphics backend, map diagnostics and entity icon borders require an application restart.</translation>
+    </message>
+    <message>
         <source>Save active session</source>
         <translation>Save active session</translation>
     </message>
@@ -1234,10 +1238,6 @@
     <message>
         <source>Copy and open</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Settings saved. All settings except language and font will take effect after restarting the application.</source>
-        <translation>Settings saved. All settings except language and font will take effect after restarting the application.</translation>
     </message>
     <message>
         <source>Save settings</source>

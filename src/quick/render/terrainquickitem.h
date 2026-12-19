@@ -100,6 +100,7 @@ class TerrainQuickItem : public QQuickItem {
 
    private:
     void syncViewState(bool settled = false);
+    void syncAttachedProvider();
     void queueArrayRegionPiece(int regionX, int regionZ, int dimension, int blocksPerTexel, int layer, const QImage& color,
                                const QImage& surface, bool empty);
     void connectFrameTimings(QQuickWindow* window);
@@ -126,7 +127,7 @@ class TerrainQuickItem : public QQuickItem {
     TopDownRenderer top_down_;
     bool showing_oblique_{false};
     TileDeliveryQueue tile_delivery_;
-    const TerrainRenderSettingsSnapshot render_settings_;
+    TerrainRenderSettingsSnapshot render_settings_;
     int candidate_blocks_per_texel_{1};
     QTimer lod_settle_timer_;
     /// Incremented whenever the renderer is attached to another world. The

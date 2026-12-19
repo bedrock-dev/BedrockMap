@@ -95,8 +95,8 @@ bool WorldScanService::start(const QStringList& recentPaths, bool scanSources, b
     ++scan_generation_;
     const quint64 generation = scan_generation_;
     active_scan_sources_ = scanSources;
-    const QStringList custom_paths = setting::current().customWorldPaths;
-    const bool scan_levi = setting::current().scanLeviPath;
+    const QStringList custom_paths = setting::saved().customWorldPaths;
+    const bool scan_levi = setting::saved().scanLeviPath;
     const auto publishRecent = [this, generation](std::vector<WorldMetadata> worlds) {
         QMetaObject::invokeMethod(
             this,

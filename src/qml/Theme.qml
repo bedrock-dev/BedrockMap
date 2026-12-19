@@ -169,8 +169,6 @@ QtObject {
     readonly property color warning: palette.warning
     readonly property color warningSoft: palette.warningSoft
     readonly property color map: palette.map
-    readonly property color mapCheckerBase: App.runtimeSettings.tileColorScheme === "light" ? "#ffffff" : "#141414"
-    readonly property color mapCheckerAlternate: App.runtimeSettings.tileColorScheme === "light" ? "#eeeeee" : "#282828"
     readonly property color overlay: palette.overlay
     readonly property color overlayTranslucent: palette.overlayTranslucent
     readonly property color overlayBorder: palette.overlayBorder

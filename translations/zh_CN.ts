@@ -1192,6 +1192,10 @@
         <translation>打开世界文件夹</translation>
     </message>
     <message>
+        <source>Settings saved. Map, rendering and cache settings apply to newly opened sessions. Graphics backend, map diagnostics and entity icon borders require an application restart.</source>
+        <translation>设置已保存。地图、渲染和缓存设置将在下次打开会话时生效，渲染后端、地图调试及实体图标边框需要重启应用。</translation>
+    </message>
+    <message>
         <source>Save active session</source>
         <translation>保存当前会话</translation>
     </message>
@@ -1234,10 +1238,6 @@
     <message>
         <source>Copy and open</source>
         <translation>复制并打开</translation>
-    </message>
-    <message>
-        <source>Settings saved. All settings except language and font will take effect after restarting the application.</source>
-        <translation>设置已保存。除语言和字体外，其他设置都将在重启软件后生效。</translation>
     </message>
     <message>
         <source>Save settings</source>

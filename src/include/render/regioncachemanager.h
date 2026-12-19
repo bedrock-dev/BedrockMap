@@ -15,7 +15,7 @@ class RegionCacheManager {
    public:
     using RegionLease = std::shared_ptr<const ChunkRegion>;
 
-    RegionCacheManager();
+    explicit RegionCacheManager(const setting::Settings& settings);
 
     // Region/image caches are UI-thread owned.
     ChunkRegion* findRegion(const region_pos& pos, bool& empty);
@@ -42,13 +42,14 @@ class RegionCacheManager {
 
    private:
     void assertOwnerThread() const;
-    [[nodiscard]] static qsizetype regionCacheBudget(bool active);
+    [[nodiscard]] qsizetype regionCacheBudget(bool active) const;
     [[nodiscard]] int slimeCacheLimit() const;
 
     struct CachedRegion {
         std::shared_ptr<ChunkRegion> region;
     };
 
+    const setting::Settings& settings_;
     QCache<region_pos, CachedRegion> region_cache_;
     QCache<region_pos, char> invalid_cache_;
     std::unique_ptr<QCache<region_pos, QImage>> slime_chunk_cache_;

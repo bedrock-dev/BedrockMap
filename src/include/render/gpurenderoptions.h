@@ -3,6 +3,10 @@
 
 #include <array>
 
+namespace setting {
+    struct Settings;
+}
+
 /// Shader tunables for TerrainQuickItem, kept independent of Qt Quick types.
 struct GpuRenderOptions {
     std::array<float, 3> water_base_color{0.64f, 0.64f, 0.64f};
@@ -33,7 +37,7 @@ struct GpuRenderOptions {
 
 /// Shader tunables exactly as configured in config.ini, so every GPU renderer
 /// starts from the same numbers.
-[[nodiscard]] GpuRenderOptions gpuRenderOptionsFromSettings();
+[[nodiscard]] GpuRenderOptions gpuRenderOptionsFromSettings(const setting::Settings& settings);
 
 /// One step of the shadow ray towards the sun, matching
 /// constant::SUN_DIRECTION. `stepX`/`stepZ` are world block offsets.

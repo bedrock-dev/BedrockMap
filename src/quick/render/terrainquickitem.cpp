@@ -24,9 +24,7 @@
 #include "render/terraindataprovider.h"
 #include "render/terraintiles.h"
 
-TerrainQuickItem::TerrainQuickItem(QQuickItem* parent)
-    : QQuickItem(parent),
-      render_settings_{gpuRenderOptionsFromSettings(), setting::current().cpuShadowLevel, setting::current().gpuHighDetailMap} {
+TerrainQuickItem::TerrainQuickItem(QQuickItem* parent) : QQuickItem(parent) {
     setFlag(ItemHasContents, true);
     connect(this, &QQuickItem::windowChanged, this, [this](QQuickWindow* newWindow) {
         connectFrameTimings(metricsEnabled() ? newWindow : nullptr);
@@ -253,7 +251,6 @@ void TerrainQuickItem::setController(MapController* controller) {
     if (controller_) disconnect(controller_, nullptr, this, nullptr);
     controller_ = controller;
     if (controller_) {
-        controller_->setTerrainLayerBudget(created_tile_layers_.load());
         connect(controller_, &MapController::stateChanged, this, [this] {
             syncViewState();
             update();
@@ -271,7 +268,7 @@ void TerrainQuickItem::setController(MapController* controller) {
             syncViewState();
             update();
         });
-        syncViewState();
+        syncAttachedProvider();
     }
     emit controllerChanged();
     requestWindowRepaint();
@@ -296,7 +293,12 @@ void TerrainQuickItem::setProvider(TerrainDataProvider* provider) {
         emit hasDataChanged();
     }
     provider_ = provider;
-    if (provider_) provider_->setTimings(metricsEnabled() ? timings_ : std::shared_ptr<RenderTimings>{});
+    created_tile_layers_.store(0);
+    if (provider_) {
+        const auto& settings = provider_->settings();
+        render_settings_ = {gpuRenderOptionsFromSettings(settings), settings.cpuShadowLevel, settings.gpuHighDetailMap};
+        provider_->setTimings(metricsEnabled() ? timings_ : std::shared_ptr<RenderTimings>{});
+    }
     request_.blocksPerTexel = 1;
     candidate_blocks_per_texel_ = 1;
     lod_settle_timer_.stop();
@@ -350,25 +352,29 @@ void TerrainQuickItem::setProvider(TerrainDataProvider* provider) {
                     queueArrayRegionPiece(regionX, regionZ, dimension, blocksPerTexel, layer, QImage(), QImage(), true);
                     update();
                 });
-        const auto previous = provider_->viewport();
-        syncViewState();
-        // A compatible pan retains deliveries the new consumer has never seen.
-        if (provider_->isActive() && (!controller_ || previous.canReuseWith(request_) || (previous.overview && request_.overview)))
-            provider_->redeliver();
+        syncAttachedProvider();
     }
     emit providerChanged();
     requestWindowRepaint();
 }
 
+void TerrainQuickItem::syncAttachedProvider() {
+    if (!controller_ || !provider_ || &controller_->settings() != &provider_->settings()) return;
+    controller_->setTerrainLayerBudget(created_tile_layers_.load());
+    const auto previous = provider_->viewport();
+    syncViewState();
+    // A reused viewport retains deliveries the new consumer has never seen.
+    if (provider_->isActive() && (previous.canReuseWith(request_) || (previous.overview && request_.overview))) provider_->redeliver();
+}
+
 void TerrainQuickItem::syncViewState(bool settled) {
     const RenderTimingScope timing(metricsEnabled() ? timings_.get() : nullptr, QStringLiteral("Camera / viewport GUI"));
-    if (!controller_) return;
+    if (!controller_ || !provider_ || &controller_->settings() != &provider_->settings()) return;
 
     const MapCameraState camera = controller_->cameraState();
     if (camera.oblique != camera_.oblique || (camera.oblique && (camera.dimension != camera_.dimension || camera.layer != camera_.layer)))
         tile_delivery_.clear();
     if (camera_ != camera) camera_ = camera;
-    if (!provider_) return;
     const int created = created_tile_layers_.load(std::memory_order_acquire);
     const int budget = render_settings_.tileLayers();
     const TerrainViewport viewport{camera_, size(), render_settings_, created > 0 ? std::min(created, budget) : budget,
@@ -443,7 +449,7 @@ void TerrainQuickItem::queueArrayRegionPiece(int regionX, int regionZ, int dimen
 
 QSGNode* TerrainQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     const RenderTimingScope timing(metricsEnabled() ? timings_.get() : nullptr, QStringLiteral("Map update"));
-    if (!provider_ || !controller_ || !window()) {
+    if (!provider_ || !controller_ || &controller_->settings() != &provider_->settings() || !window()) {
         delete oldNode;
         top_down_.reset();
         showing_oblique_ = false;
@@ -479,8 +485,10 @@ QSGNode* TerrainQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData
         QMetaObject::invokeMethod(
             this,
             [this, generation, budgetChanged, redeliver = result.redeliver] {
-                if (generation != render_reset_generation_.load() || !provider_) return;
-                if (budgetChanged && controller_) controller_->setTerrainLayerBudget(created_tile_layers_.load());
+                if (generation != render_reset_generation_.load() || !provider_ || !controller_ ||
+                    &controller_->settings() != &provider_->settings())
+                    return;
+                if (budgetChanged) controller_->setTerrainLayerBudget(created_tile_layers_.load());
                 syncViewState();
                 if (redeliver && provider_->isActive()) provider_->redeliver();
                 update();

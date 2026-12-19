@@ -10,6 +10,7 @@ Item {
     id: root
 
     property var controller: null
+    property var sessionSettings: App.runtimeSettings
     property int editingIndex: -1
     property var hiddenIndices: []
     readonly property int iconButtonSize: 28
@@ -183,6 +184,7 @@ Item {
 
         VoxelView {
             id: viewport
+            sessionSettings: root.sessionSettings
             SplitView.fillWidth: true
             SplitView.fillHeight: true
             SplitView.minimumHeight: Theme.ui(180)

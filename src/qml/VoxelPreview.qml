@@ -11,6 +11,7 @@ import "controls"
 Item {
     id: root
     property var controller: null
+    property var sessionSettings: App.runtimeSettings
     property bool controlsVisible: true
     property var exportTarget: null
     property vector3d exportMinimum
@@ -269,6 +270,7 @@ Item {
 
             VoxelView {
                 id: viewport
+                sessionSettings: root.sessionSettings
                 objectName: "voxelViewport"
                 anchors.fill: parent
                 controller: root.controller

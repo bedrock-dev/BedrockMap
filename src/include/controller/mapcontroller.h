@@ -52,6 +52,7 @@ class MapController final : public QObject {
     explicit MapController(MapViewState& map_view_state, AppContext& context, QObject* parent = nullptr);
     ~MapController() override;
 
+    [[nodiscard]] const setting::Settings& settings() const { return map_view_state_.settings(); }
     [[nodiscard]] int dimension() const;
     /// MapRenderOptions::LayerType the map is showing (0 = terrain, 1 = biomes, 2 = caves).
     [[nodiscard]] int layer() const;

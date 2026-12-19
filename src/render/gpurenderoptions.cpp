@@ -6,8 +6,7 @@
 #include "base/config.h"
 #include "color.h"
 
-GpuRenderOptions gpuRenderOptionsFromSettings() {
-    const setting::Settings& s = setting::current();
+GpuRenderOptions gpuRenderOptionsFromSettings(const setting::Settings& s) {
     GpuRenderOptions options;
     options.orthographic_view = s.gpuOrthographicView;
     options.ao_strength = std::clamp(s.gpuAoStrength, 0.0f, 1.0f);

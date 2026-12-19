@@ -53,9 +53,9 @@ namespace {
         return qRgb(c.r, c.g, c.b);
     }
 
-    void buildDetail(const ChunkRegion& region, TerrainTileSnapshot& tile, QRgb voidColor) {
+    void buildDetail(const ChunkRegion& region, TerrainTileSnapshot& tile, QRgb voidColor, bool enableShadowGaps) {
         const bool biome = tile.layer == 1;
-        const bool shadowGaps = tile.layer == 0 && setting::current().gpuShadowGaps;
+        const bool shadowGaps = tile.layer == 0 && enableShadowGaps;
         for (int z = 0; z < tile.color.height(); ++z) {
             auto* color = tile.color.scanLine(z);
             auto* surface = tile.surface.scanLine(z);
@@ -114,9 +114,8 @@ namespace {
         }
     };
 
-    void buildCoarse(const ChunkRegion& region, TerrainTileSnapshot& tile, QRgb voidColor) {
+    void buildCoarse(const ChunkRegion& region, TerrainTileSnapshot& tile, QRgb voidColor, const GpuRenderOptions& gpu) {
         static const ColorTables tables;
-        const auto gpu = gpuRenderOptionsFromSettings();
         const int bp = tile.blocks_per_texel;
         const int area = bp * bp;
         const bool biome = tile.layer == 1;
@@ -178,7 +177,7 @@ int TerrainTiles::texelsPerRegion(int blocks_per_texel) {
 }
 
 TerrainTileSnapshot TerrainTiles::buildSnapshot(const ChunkRegion& region, const region_pos& pos, int blocks_per_texel, int layer,
-                                                TerrainProjection projection) {
+                                                const setting::Settings& settings, TerrainProjection projection) {
     if (projection == TerrainProjection::Oblique) {
         if (region.obliqueLayer != layer) return {};
         return {pos, 1, layer, region.obliqueImage, {}, region.chunk_bit_map_.any(), {}, projection};
@@ -193,11 +192,11 @@ TerrainTileSnapshot TerrainTiles::buildSnapshot(const ChunkRegion& region, const
                              region.chunk_bit_map_.any(),
                              region.HSAs_};
     if (tile.color.isNull() || tile.surface.isNull()) return tile;
-    const QRgb voidColor = QColor(setting::current().voidMapColor).rgb();
+    const QRgb voidColor = QColor(settings.voidMapColor).rgb();
     if (bp == 1)
-        buildDetail(region, tile, voidColor);
+        buildDetail(region, tile, voidColor, settings.gpuShadowGaps);
     else
-        buildCoarse(region, tile, voidColor);
+        buildCoarse(region, tile, voidColor, gpuRenderOptionsFromSettings(settings));
     return tile;
 }
 

@@ -119,6 +119,7 @@ void MapOverlayQuickItem::setController(MapController* controller) {
         syncViewState();
     }
     syncSelectionState();
+    refreshOpenedChunk();
     clearSlimeChunks();
     emit controllerChanged();
     scheduleSlimeChunkRefresh();
@@ -179,14 +180,14 @@ void MapOverlayQuickItem::setChunkEditor(QObject* chunk_editor) {
 
 void MapOverlayQuickItem::refreshOpenedChunk() {
     MapOverlayOpenedChunkSnapshot next;
-    if (auto* editor = qobject_cast<ChunkEditorController*>(chunk_editor_.data()); editor && editor->hasChunk()) {
+    if (auto* editor = qobject_cast<ChunkEditorController*>(chunk_editor_.data()); editor && editor->hasChunk() && controller_) {
         next.visible = true;
         next.chunkX = editor->chunkX();
         next.chunkZ = editor->chunkZ();
         next.dimension = editor->dimension();
-        next.color = QColor(setting::current().chunkEditorHighlightColor);
+        next.color = QColor(controller_->settings().chunkEditorHighlightColor);
         if (!next.color.isValid()) next.color = QColor(QStringLiteral("#ffaa00"));
-        next.borderWidth = std::clamp(setting::current().chunkEditorHighlightWidth, 0, 64);
+        next.borderWidth = std::clamp(controller_->settings().chunkEditorHighlightWidth, 0, 64);
     }
     {
         const QMutexLocker lock(&opened_chunk_mutex_);
