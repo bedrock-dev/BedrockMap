@@ -81,6 +81,7 @@ Window {
                                                                                   null
 
     readonly property bool immersiveMode: !!worldWorkspace && worldWorkspace.immersiveMode
+    readonly property bool androidImmersive: Qt.platform.os === "android" && immersiveMode
 
     readonly property var currentWorkspaceEntry: worldWorkspace ? worldWorkspace.currentWorkspaceEntry : null
 
@@ -99,8 +100,16 @@ Window {
                                                    !childPageOpen
     onChildPageOpenChanged: if (childPageOpen)
     workspaceNavigationPanel.close()
-    onImmersiveModeChanged: if (immersiveMode)
-    workspaceNavigationPanel.close()
+    onImmersiveModeChanged: {
+        if (immersiveMode)
+        workspaceNavigationPanel.close()
+        if (Qt.platform.os === "android" && window.visible) {
+            if (immersiveMode)
+            window.showFullScreen()
+            else
+            window.showNormal()
+        }
+    }
     readonly property bool canNavigateBack: childPageOpen || (!!worldWorkspace && worldWorkspace.canGoBack) || (Theme.showTopbar
                                                                                                                 && workspaceOpen)
     readonly property string shellTitle: {
@@ -375,7 +384,7 @@ Window {
         id: content
         anchors.top: parent.top
         anchors.bottom: mobileNav.visible ? mobileNav.top : parent.bottom
-        anchors.bottomMargin: mobileNav.visible ? 0 : window.safeBottom
+        anchors.bottomMargin: mobileNav.visible || window.androidImmersive ? 0 : window.safeBottom
         anchors.left: sidebar.visible ? sidebar.right : parent.left
         anchors.right: parent.right
 
@@ -466,12 +475,12 @@ Window {
         StackLayout {
             id: pageStack
             anchors.top: topbar.visible ? topbar.bottom : parent.top
-            anchors.topMargin: topbar.visible ? 0 : window.safeTop
+            anchors.topMargin: topbar.visible || window.androidImmersive ? 0 : window.safeTop
             anchors.bottom: parent.bottom
             anchors.left: parent.left
-            anchors.leftMargin: sidebar.visible ? 0 : window.safeLeft
+            anchors.leftMargin: sidebar.visible || window.androidImmersive ? 0 : window.safeLeft
             anchors.right: parent.right
-            anchors.rightMargin: window.safeRight
+            anchors.rightMargin: window.androidImmersive ? 0 : window.safeRight
             currentIndex: window.workspaceOpen ? window.navigation.pageWorkspace : window.currentPage
 
             // Pages stay loaded after their first visit, so switching sections

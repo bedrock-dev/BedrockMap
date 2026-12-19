@@ -729,7 +729,10 @@ Item {
                 height: navigationToolbar.height
                 anchors.top: parent.top
                 anchors.right: parent.right
-                anchors.margins: Theme.gapLarge
+                anchors.topMargin: Theme.gapLarge + (Qt.platform.os === "android" && workspace.immersiveMode
+                                                     ? mapSection.SafeArea.margins.top : 0)
+                anchors.rightMargin: Theme.gapLarge + (Qt.platform.os === "android" && workspace.immersiveMode
+                                                       ? mapSection.SafeArea.margins.right : 0)
 
                 AppIconButton {
                     id: immersiveButton
