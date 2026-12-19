@@ -69,12 +69,15 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
       runtime_settings_(setting::current(), this),
       worlds_(this),
       notifications_(this),
+#ifndef Q_OS_WASM
       update_checker_(this),
+#endif
       sessions_(context, this) {
     if (applicationController) qFatal("Only one AppController can exist");
     if (!logs_) qFatal("AppController requires an initialized log model");
     applicationController = this;
     logs_->setParent(this);
+#ifndef Q_OS_WASM
     connect(&update_checker_, &UpdateChecker::updateAvailable, this,
             [this](const QString& version, const QString& notes, const QString& url) {
                 finishUpdateCheck();
@@ -91,6 +94,7 @@ AppController::AppController(std::unique_ptr<LogModel> logs, AppContext& context
             LOG_F(WARNING, "Update check failed: %s", message.toStdString().c_str());
         finishUpdateCheck();
     });
+#endif
     connect(&world_file_watcher_, &QFutureWatcher<QString>::finished, this, &AppController::finishWorldFileOperation);
     sessions_.setWorldListModel(&worlds_);
     connect(&settings_, &SettingsViewModel::worldSourcesChanged, &worlds_, &WorldListModel::refresh);
@@ -137,19 +141,25 @@ AppController* AppController::instance() { return applicationController; }
 ResourceManager& AppController::resources() const { return context_.resources(); }
 
 void AppController::checkForUpdates(bool manual) {
+#ifdef Q_OS_WASM
+    Q_UNUSED(manual);
+#else
     if (!manual && !settings_.checkUpdate()) return;
     if (manual) manual_update_check_ = true;
     if (checking_for_updates_) return;
     checking_for_updates_ = true;
     emit checkingForUpdatesChanged();
     update_checker_.checkForUpdates();
+#endif
 }
 
+#ifndef Q_OS_WASM
 void AppController::finishUpdateCheck() {
     checking_for_updates_ = false;
     manual_update_check_ = false;
     emit checkingForUpdatesChanged();
 }
+#endif
 
 void AppController::setWorldTask(const QString& title, const QString& detail) {
     if (world_task_title_ == title && world_task_detail_ == detail) return;

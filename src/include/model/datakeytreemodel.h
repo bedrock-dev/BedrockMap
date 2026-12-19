@@ -81,7 +81,7 @@ class DataKeyTreeModel final : public QAbstractListModel {
         std::vector<std::uint32_t> entry_order;
     };
 
-    static constexpr std::size_t PAGE_SIZE = 500;
+    static constexpr std::size_t CHILD_PAGE_SIZE = 500;
 
     [[nodiscard]] bool hasBranches(const Node* node) const;
     [[nodiscard]] std::size_t childCount(const Node* node) const;

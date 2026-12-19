@@ -43,6 +43,8 @@ namespace {
         // available as an explicit override because some Android drivers fail
         // to create the surface used by QQuickRhiItem.
         if (backend == QStringLiteral("automatic") || backend == QStringLiteral("d3d11")) backend = QStringLiteral("opengl");
+#elif defined(Q_OS_WASM)
+        backend = QStringLiteral("opengl");
 #elif !defined(Q_OS_WIN)
         if (backend == QStringLiteral("d3d11")) backend = QStringLiteral("automatic");
 #endif

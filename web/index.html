@@ -6,8 +6,10 @@
     <title>BedrockMap</title>
     <style>
         html, body { margin: 0; height: 100%; overflow: hidden; }
-        #screen { width: 100%; height: 100%; }
+        body { display: flex; flex-direction: column; }
+        #screen { flex: 1; min-height: 0; width: 100%; }
         #qtspinner { padding: 1rem; font-family: sans-serif; }
+        #fontActions { padding: 0.25rem 0.5rem; text-align: right; }
     </style>
     <script src="BedrockMap.js" defer></script>
     <script src="qtloader.js" defer></script>
@@ -18,15 +20,93 @@
         <p id="qtstatus">Loading...</p>
     </div>
     <div id="screen" hidden></div>
+    <div id="fontActions" hidden>
+        <button id="systemFont" type="button">Use system font</button>
+        <button id="dismissFont" type="button" aria-label="Dismiss">×</button>
+        <input id="fontFile" type="file" accept=".ttf,.otf,.ttc" hidden>
+    </div>
     <script>
         window.addEventListener('load', async () => {
             const spinner = document.getElementById('qtspinner');
             const screen = document.getElementById('screen');
             const status = document.getElementById('qtstatus');
+            const fontActions = document.getElementById('fontActions');
             const showStatus = message => {
                 status.textContent = message;
                 spinner.hidden = false;
                 screen.hidden = true;
+                fontActions.hidden = true;
+            };
+            const chinese = navigator.language.toLowerCase().startsWith('zh');
+            const preferredFamilies = [
+                'Microsoft YaHei', 'Microsoft YaHei UI', '微软雅黑', 'PingFang SC', '苹方-简',
+                'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC', '思源黑体', 'DengXian',
+                '等线', 'WenQuanYi Micro Hei', '文泉驿微米黑', 'Hiragino Sans GB', 'SimSun',
+                '宋体', 'SimHei', '黑体', 'Microsoft JhengHei', 'Arial Unicode MS'
+            ];
+            const systemFont = async () => {
+                const fonts = await window.queryLocalFonts();
+                for (const family of preferredFamilies) {
+                    const faces = fonts.filter(font => font.family.toLowerCase() === family.toLowerCase());
+                    const face = faces.find(font => /^(regular|normal|book|常规|標準)$/i.test(font.style)) || faces[0];
+                    if (face) return new Uint8Array(await (await face.blob()).arrayBuffer());
+                }
+                return null;
+            };
+            const canQuery = typeof window.queryLocalFonts === 'function';
+            const authorizedFont = async () => {
+                if (!canQuery) return null;
+                try {
+                    if ((await navigator.permissions.query({ name: 'local-fonts' })).state === 'granted')
+                        return await systemFont();
+                } catch (error) {
+                    console.warn('Could not load a local font automatically:', error);
+                }
+                return null;
+            };
+            const offerFont = instance => {
+                const system = document.getElementById('systemFont');
+                const dismiss = document.getElementById('dismissFont');
+                const file = document.getElementById('fontFile');
+                const useFilePicker = () => {
+                    system.textContent = chinese ? '选择字体文件' : 'Choose font file';
+                    system.onclick = () => file.click();
+                };
+                const load = async action => {
+                    system.disabled = true;
+                    try {
+                        const font = await action();
+                        if (!font) {
+                            useFilePicker();
+                            return;
+                        }
+                        instance.FS.writeFile('/bedrockmap-local-font.ttf', font);
+                        if (!instance._bedrockmapApplyLocalFont()) {
+                            useFilePicker();
+                            return;
+                        }
+                        fontActions.hidden = true;
+                    } catch (error) {
+                        console.warn('Local font unavailable:', error);
+                        useFilePicker();
+                    } finally {
+                        system.disabled = false;
+                    }
+                };
+                if (canQuery) {
+                    system.textContent = chinese ? '使用系统字体' : 'Use system font';
+                    system.onclick = () => load(systemFont);
+                } else {
+                    useFilePicker();
+                }
+                file.onchange = () => {
+                    const selected = file.files[0];
+                    if (selected) load(async () => new Uint8Array(await selected.arrayBuffer()));
+                    file.value = '';
+                };
+                dismiss.onclick = () => { fontActions.hidden = true; };
+                dismiss.setAttribute('aria-label', chinese ? '关闭' : 'Dismiss');
+                fontActions.hidden = false;
             };
             try {
                 const reloadKey = 'BedrockMap-isolation-reload:' + location.pathname;
@@ -60,7 +140,17 @@
                     return;
                 }
                 sessionStorage.removeItem(reloadKey);
+                let font = await authorizedFont();
+                const hasFont = !!font;
+                let module;
                 await qtLoad({
+                    preRun: [instance => {
+                        module = instance;
+                        if (font) {
+                            instance.FS.writeFile('/bedrockmap-local-font.ttf', font);
+                            font = null;
+                        }
+                    }],
                     qt: {
                         entryFunction: window.BedrockMap_entry,
                         containerElements: [screen],
@@ -68,6 +158,7 @@
                         onLoaded: () => {
                             spinner.hidden = true;
                             screen.hidden = false;
+                            if (!hasFont) offerFont(module);
                         },
                         onExit: result => showStatus('Application exited'
                             + (result.code !== undefined ? ' (' + result.code + ')' : '')

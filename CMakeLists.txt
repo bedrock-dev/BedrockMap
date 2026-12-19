@@ -50,6 +50,11 @@ find_package(Qt6 REQUIRED COMPONENTS
 qt_policy(SET QTP0001 NEW)
 qt_policy(SET QTP0004 NEW)
 
+if(EMSCRIPTEN)
+    # Optimize the project and its data library for download size in web releases.
+    add_compile_options("$<$<CONFIG:Release>:-Os>")
+endif()
+
 # Pure C++ data layer. Its standalone scripts own the unit-test builds, so keep
 # GoogleTest out of this tree while leaving its nbt benchmark available.
 set(BEDROCK_LEVEL_ROOT "${PROJECT_SOURCE_DIR}/bedrock-level")
@@ -122,6 +127,9 @@ file(GLOB_RECURSE BEDROCKMAP_CORE_SOURCES CONFIGURE_DEPENDS
     src/include/model/*.h
     src/include/render/*.h
 )
+if(EMSCRIPTEN)
+    list(FILTER BEDROCKMAP_CORE_SOURCES EXCLUDE REGEX "/updatechecker\\.(cpp|h)$")
+endif()
 
 add_library(BedrockMapCore STATIC
     ${BEDROCKMAP_CORE_SOURCES}
@@ -137,9 +145,11 @@ target_link_libraries(BedrockMapCore PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Concurrent
-    Qt6::Network
     bedrock-level
 )
+if(NOT EMSCRIPTEN)
+    target_link_libraries(BedrockMapCore PUBLIC Qt6::Network)
+endif()
 
 # QZipReader and QZipWriter are Qt Core private APIs in this Qt version.
 target_link_libraries(BedrockMapCore PRIVATE Qt6::CorePrivate)
@@ -165,7 +175,7 @@ if(EMSCRIPTEN)
     configure_file("${Qt6_DIR}/../../../plugins/platforms/qtloader.js"
         "${CMAKE_CURRENT_BINARY_DIR}/qtloader.js" COPYONLY)
     # Qt's native browser file engine suspends while awaiting File System Access.
-    target_link_options(BedrockMap PRIVATE -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=1048576)
+    target_link_options(BedrockMap PRIVATE "$<$<CONFIG:Release>:-Os>" -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=1048576)
 endif()
 
 set(BEDROCKMAP_ASSET_COMPRESSION_OPTIONS)

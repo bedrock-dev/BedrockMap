@@ -2,15 +2,47 @@
 
 #include <QColor>
 #include <QDirIterator>
+#include <QFileInfo>
 #include <QFont>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QStringList>
+#ifdef Q_OS_WASM
+#include <emscripten.h>
+#endif
 
 #include "base/config.h"
 #include "loguru/loguru.hpp"
 
 namespace {
+    void setUiFont(const QString& family) {
+        QFont font = QGuiApplication::font();
+        if (!family.isEmpty()) font.setFamily(family);
+        const QStringList fallback{font.family()};
+        if (!font.family().isEmpty()) {
+            for (const auto script : {QChar::Script_Han, QChar::Script_Common}) {
+                if (QFontDatabase::applicationFallbackFontFamilies(script) != fallback)
+                    QFontDatabase::setApplicationFallbackFontFamilies(script, fallback);
+            }
+        }
+        QGuiApplication::setFont(font);
+    }
+
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
+    QString loadUiFamily(const QString& path) {
+        const int id = QFontDatabase::addApplicationFont(path);
+        if (id == -1) LOG_F(ERROR, "Can not load UI font %s", path.toUtf8().constData());
+        const QStringList families = QFontDatabase::applicationFontFamilies(id);
+        if (families.isEmpty()) return {};
+        LOG_F(INFO, "UI font: %s", families.first().toUtf8().constData());
+        return families.first();
+    }
+#endif
+
+#ifdef Q_OS_WASM
+    const QString localFontPath = QStringLiteral("/bedrockmap-local-font.ttf");
+#endif
+
     QImage addBorder(const QImage& image, int border_width) {
         QImage result(image.width() + border_width * 2, image.height() + border_width * 2, QImage::Format_RGBA8888);
         result.fill(Qt::transparent);
@@ -40,6 +72,16 @@ namespace {
         return result;
     }
 }  // namespace
+
+#ifdef Q_OS_WASM
+extern "C" EMSCRIPTEN_KEEPALIVE int bedrockmapApplyLocalFont() {
+    if (!QGuiApplication::instance()) return 0;
+    const QString family = loadUiFamily(localFontPath);
+    if (family.isEmpty()) return 0;
+    setUiFont(family);
+    return 1;
+}
+#endif
 
 void ResourceManager::initialize() {
     if (fallback_image_) return;
@@ -72,39 +114,24 @@ std::vector<const QImage*> ResourceManager::markerIcons() const {
 void FontManager::initialize(const setting::Settings& settings) {
     if (initialized_) return;
 
-#if defined(Q_OS_ANDROID)
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
     static const QString uiFamily = [] {
-        const int regular_id = QFontDatabase::addApplicationFont(QString::fromLatin1(constant::ANDROID_UI_FONT_REGULAR_RESOURCE));
-        if (regular_id == -1) LOG_F(ERROR, "Can not load UI font %s", constant::ANDROID_UI_FONT_REGULAR_RESOURCE);
-
-        const QStringList regular_families = QFontDatabase::applicationFontFamilies(regular_id);
-        if (regular_families.isEmpty()) return QString{};
-        const QString family = regular_families.first();
-        LOG_F(INFO, "Bundled UI font: %s", family.toUtf8().constData());
-        return family;
+#ifdef Q_OS_WASM
+        return QFileInfo::exists(localFontPath) ? loadUiFamily(localFontPath) : QString{};
+#else
+        return loadUiFamily(QString::fromLatin1(constant::ANDROID_UI_FONT_REGULAR_RESOURCE));
+#endif
     }();
 #endif
 
     static const int monospaceFontId = QFontDatabase::addApplicationFont(QString::fromLatin1(constant::MONOSPACE_FONT_RESOURCE));
     if (monospaceFontId == -1) LOG_F(WARNING, "Can not load font %s", constant::MONOSPACE_FONT_RESOURCE);
 
-    QFont font = QGuiApplication::font();
-    QString fallbackFamily = font.family();
-#if defined(Q_OS_ANDROID)
-    if (!uiFamily.isEmpty()) {
-        font.setFamily(uiFamily);
-        fallbackFamily = uiFamily;
-    }
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
+    setUiFont(uiFamily);
+#else
+    setUiFont({});
 #endif
-    if (!fallbackFamily.isEmpty()) {
-        const QStringList fallback{fallbackFamily};
-        for (const auto script : {QChar::Script_Han, QChar::Script_Common}) {
-            if (QFontDatabase::applicationFallbackFontFamilies(script) != fallback)
-                QFontDatabase::setApplicationFallbackFontFamilies(script, fallback);
-        }
-    }
-
-    QGuiApplication::setFont(font);
     initialized_ = true;
     applySize(settings.fontSize);
 }

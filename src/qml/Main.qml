@@ -68,7 +68,7 @@ Window {
         Qt.callLater(function () {
             if (App.settings.startupNoticeRequired)
                 startupNoticeDialog.open()
-            else
+            else if (Qt.platform.os !== "wasm")
                 App.checkForUpdates()
         })
     }
@@ -267,7 +267,8 @@ Window {
     StartupNoticeDialog {
         id: startupNoticeDialog
         onAccepted: App.settings.acknowledgeStartupNotice()
-        onClosed: App.checkForUpdates()
+        onClosed: if (Qt.platform.os !== "wasm")
+        App.checkForUpdates()
     }
     Connections {
         target: App

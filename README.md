@@ -40,6 +40,8 @@ Grab the latest release from the [Releases page](https://github.com/bedrock-dev/
 | Mobile | Android 9 or newer (arm64-v8a) |
 | Web | Experimental WebAssembly demo in Chrome, Edge, or another Chromium browser with File System Access API support |
 
+The web version automatically uses a local system font for Chinese text when the browser has granted font access. On first use, an optional system-font button requests browser permission; a local font file can also be selected if necessary. The app starts immediately, and the font stays within the browser session. Web builds receive updates through the hosting site.
+
 ## Quick Start
 
 Open a world from the world list, or drag and drop a world folder or `.mcstructure` file onto the application. The map supports panning, zooming, selection, and a context menu.

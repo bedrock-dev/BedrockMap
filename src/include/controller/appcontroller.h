@@ -9,7 +9,9 @@
 #include <functional>
 #include <memory>
 
+#ifndef Q_OS_WASM
 #include "base/updatechecker.h"
+#endif
 #include "controller/runtimesettings.h"
 #include "controller/sessioncontroller.h"
 #include "controller/settingsviewmodel.h"
@@ -129,7 +131,9 @@ class AppController final : public QObject {
     enum class WorldExportKind { Mcworld, Folder };
     using WorldFileCompletion = std::function<void(const QString&)>;
 
+#ifndef Q_OS_WASM
     void finishUpdateCheck();
+#endif
     void setWorkspaceOpen(bool open);
     void setWorldTask(const QString& title, const QString& detail);
     void setWorldFileOperation(WorldFileOperation operation);
@@ -148,9 +152,11 @@ class AppController final : public QObject {
     RuntimeSettings runtime_settings_;
     WorldListModel worlds_;
     NotificationCenter notifications_;
-    UpdateChecker update_checker_;
     bool checking_for_updates_{false};
+#ifndef Q_OS_WASM
+    UpdateChecker update_checker_;
     bool manual_update_check_{false};
+#endif
     int current_page_{0};
     bool workspace_open_{false};
     QString last_shizuku_permission_;

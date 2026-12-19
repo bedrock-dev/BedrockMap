@@ -539,6 +539,7 @@ Item {
                     }
                     SettingGroup {
                         title: qsTr("Backend")
+                        visible: Qt.platform.os !== "wasm"
                         SettingComboRow {
                             label: qsTr("Graphics backend")
                             setting: "renderBackend"
@@ -715,6 +716,7 @@ Item {
                             Layout.preferredHeight: implicitHeight
                             spacing: Theme.gapSmall
                             AppButton {
+                                visible: Qt.platform.os !== "wasm"
                                 primary: true
                                 text: App.checkingForUpdates ? qsTr("Checking...") : qsTr("Check for updates")
                                 enabled: !App.checkingForUpdates
@@ -736,6 +738,7 @@ Item {
                         }
                         AppCheckBox {
                             id: startupUpdateCheck
+                            visible: Qt.platform.os !== "wasm"
                             Layout.fillWidth: true
                             text: qsTr("Don't check for updates on startup")
                             onToggled: App.settings.checkUpdate = !checked

@@ -43,21 +43,32 @@ try {
         Copy-Item -LiteralPath (Join-Path $BuildDir $name) -Destination $distDir -Force
     }
     Copy-Item -LiteralPath (Join-Path $sourceDir 'web/serve.py') -Destination $distDir -Force
-    # Static hosts that support precompressed assets serve these with Content-Encoding: gzip.
+    # Static hosts may serve the precompressed variants with Content-Encoding.
     Add-Type -AssemblyName System.IO.Compression
+    try { Add-Type -AssemblyName System.IO.Compression.Brotli -ErrorAction Stop } catch {}
+    $brotliType = 'System.IO.Compression.BrotliStream' -as [type]
     $levels = [Enum]::GetNames([IO.Compression.CompressionLevel])
     $level = if ($levels -contains 'SmallestSize') { 'SmallestSize' } else { 'Optimal' }
-    foreach ($name in @('BedrockMap.wasm', 'BedrockMap.js', 'qtloader.js')) {
-        $source = Join-Path $distDir $name
-        $sourceStream = [IO.File]::OpenRead($source)
+    function Write-CompressedAsset([string]$Path, [string]$Suffix, [type]$StreamType) {
+        $sourceStream = [IO.File]::OpenRead($Path)
         try {
-            $output = [IO.File]::Create("$source.gz")
+            $output = [IO.File]::Create("$Path.$Suffix")
             try {
-                $gzip = New-Object IO.Compression.GZipStream($output, [IO.Compression.CompressionLevel]$level)
-                try { $sourceStream.CopyTo($gzip) } finally { $gzip.Dispose() }
+                $compressed = [Activator]::CreateInstance($StreamType, @($output, [IO.Compression.CompressionLevel]$level))
+                try { $sourceStream.CopyTo($compressed) } finally { $compressed.Dispose() }
             } finally { $output.Dispose() }
         } finally { $sourceStream.Dispose() }
     }
+    foreach ($name in @('BedrockMap.wasm', 'BedrockMap.js', 'qtloader.js')) {
+        $source = Join-Path $distDir $name
+        Write-CompressedAsset $source 'gz' ([IO.Compression.GZipStream])
+        if ($brotliType) {
+            Write-CompressedAsset $source 'br' $brotliType
+        } elseif (Test-Path -LiteralPath "$source.br" -PathType Leaf) {
+            Remove-Item -LiteralPath "$source.br"
+        }
+    }
+    if (-not $brotliType) { Write-Host 'Brotli is unavailable in this PowerShell runtime. Gzip assets were generated.' }
     Write-Host "Distribution directory: $distDir"
     Write-Host "Serve with: python `"$(Join-Path $distDir 'serve.py')`""
 } finally {

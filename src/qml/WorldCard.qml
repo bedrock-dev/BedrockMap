@@ -268,7 +268,7 @@ AppCard {
             onTriggered: card.dataManagerRequested(card.pathText, card.title)
         }
         AppMenuItem {
-            visible: !Theme.touch
+            visible: !Theme.touch && Qt.platform.os !== "wasm"
             text: qsTr("Open containing folder")
             onTriggered: if (card.pathText.length > 0)
             App.revealPath(card.pathText)

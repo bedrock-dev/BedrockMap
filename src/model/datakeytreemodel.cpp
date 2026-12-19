@@ -193,7 +193,7 @@ void DataKeyTreeModel::appendPage(Node* node) {
     }
 
     const auto count = childCount(node);
-    const auto end = std::min(count, node->next_child + PAGE_SIZE);
+    const auto end = std::min(count, node->next_child + CHILD_PAGE_SIZE);
     const auto child_kind = node->kind == Kind::Category && hasHierarchy(node->category) ? Kind::Dimension
                             : node->kind == Kind::Dimension                              ? Kind::Group
                                                                                          : Kind::Entry;
