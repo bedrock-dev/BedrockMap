@@ -1,14 +1,21 @@
 # BedrockMap 架构与会话生命周期
 
+当前实现见下文。后续调整建议与验收条件见[世界访问与应用入口的架构评审](architecture-review.md)。
+
 ## 模块边界
 
 | 构建单元 | 职责与入口 |
 | --- | --- |
-| BedrockMap | [main.cpp](../src/quick/main.cpp) 启动 Qt Quick。[Main.qml](../src/qml/Main.qml) 管理窗口，[SessionHost](../src/qml/SessionHost.qml) 承载会话页面。界面位于 [qml](../src/qml)，Qt Quick C++ 实现位于 [quick](../src/quick)，其中 [render](../src/quick/render) 管理场景图与 GPU 绘制，[shaders](../src/quick/shaders) 保存着色器。 |
+| BedrockMap | [main.cpp](../src/quick/main.cpp) 启动 Qt Quick。[Main.qml](../src/qml/Main.qml) 管理窗口，[SessionHost](../src/qml/SessionHost.qml) 承载会话页面。界面位于 [qml](../src/qml)，Qt Quick C++ 实现位于 [quick](../src/quick)，其中 [render](../src/quick/render) 管理场景图与 GPU 绘制，[shaders](../src/quick/shaders) 保存体素视图着色器。 |
+| BedrockMapRender | [gpu](../src/gpu) 负责地形着色器、共享参数、页表编码与离屏 QRhi 绘制。[export](../src/export) 调度 PNG 条带、瓦片和静态网页输出。链接 BedrockMapCore，不依赖 Qt Quick 或 QML。 |
 | BedrockMapCore | [controller](../src/controller) 协调操作，[model](../src/model) 保存界面状态，[loader](../src/loader) 负责世界访问，[render](../src/render) 准备 CPU 数据。[base](../src/base) 和 [io](../src/io) 提供基础配置及文件访问。头文件位于 [include](../src/include)。 |
 | bedrock-level | [独立 C++ 库](../bedrock-level/src/include/bedrock_level.h) 处理 LevelDB、NBT 和区块格式，无 Qt 依赖。 |
 
 普通文件读写、枚举和元数据查询走 [io::fileSystem()](../src/include/io/vfs.h)，由文件系统选择平台实现。[DocumentIo](../src/include/io/documentio.h) 负责文档标识、另存为策略、格式识别和编码输出。世界数据库通过 LevelDB 环境访问。
+
+### 单独构建渲染库
+
+在已配置 Qt 与编译器的环境中，使用独立构建目录配置 `-DBEDROCKMAP_BUILD_GUI=OFF`，然后构建 `BedrockMapRender` 目标。默认构建仍包含 GUI。使用方通过 CMake 链接 `BedrockMapRender`，由 Qt 一起链接地形着色器、颜色表和离线网页资源。离屏渲染仍需要 Qt Gui 和可用的图形设备。调用方式见[离屏地图导出](qmlWorldRendering.md#离屏地图导出)。
 
 ## 打开与关闭
 

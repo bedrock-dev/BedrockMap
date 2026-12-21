@@ -28,7 +28,7 @@
 
 ## 地形瓦片与光照
 
-[TerrainTiles](../src/render/terraintiles.cpp) 的每个纹素仍占颜色和表面各 4 字节。着色器按实际命中的 LOD 解码，目标层和临时回退层走同一条[绘制路径](../src/quick/shaders/terrainarray.frag)。
+[TerrainTiles](../src/render/terraintiles.cpp) 的每个纹素仍占颜色和表面各 4 字节。着色器按实际命中的 LOD 解码，目标层和临时回退层走同一条[绘制路径](../src/gpu/shaders/terrainarray.frag)。
 
 | 纹素范围 | 颜色 | 表面低 10 位 / 次 10 位 | 接下来的 8 位 / 3 位 |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@
 
 各层都用最高位表示区块缺失，顶面编码为零表示虚空，整份表面编码为零表示尚未上传。生物群系图直接选择覆盖最多的类别，保留分类色。粗层按完整采样范围累加，无需缓存中间层。
 
-[地形光照](../src/quick/shaders/terrain_lighting.glsl) 按每区块的逻辑像素数调节。全分辨率瓦片在 32 像素以上使用精细倒角、AO 和投影，16 到 32 像素间平滑切换到中景算法。中景通过四邻域估计坡度和 AO。光照在 4 到 1 像素间渐隐。全局区块索引概览独立绘制，跳过地形采样和光照。
+[地形光照](../src/gpu/shaders/terrain_lighting.glsl) 按每区块的逻辑像素数调节。全分辨率瓦片在 32 像素以上使用精细倒角、AO 和投影，16 到 32 像素间平滑切换到中景算法。中景通过四邻域估计坡度和 AO。光照在 4 到 1 像素间渐隐。全局区块索引概览独立绘制，跳过地形采样和光照。
 
 安卓和 PC 共用俯视基础着色，包括倒角、坡度、群系四点插值和水深着色。安卓默认关闭 AO 和投影。启用其中任一效果时，`TERRAIN_MOBILE_LIGHTING` 只调整相应的采样预算。近景投影沿太阳方向逐格检测，安卓最多追踪 16 格，PC 最多 48 格。中景投影在安卓和 PC 上分别连续检查至多 12 和 24 个纹素。预算截短投影时，末段逐渐淡出。
 
@@ -61,7 +61,7 @@
 
 近景投影沿太阳方向遍历方块列，按原阴影精度确定入列采样点。四个对角日照方向每前进一格最多跨两条边，同时跨边只访问一次。射线从空气进入时还要判断它在离开本列前是否撞到上层底面。16–32 像素每区块间与中景高度场平滑过渡。此算法依赖太阳步进两个分量都是 ±1，调整方向或精度档位时需复核边界采样。
 
-透明水根据水面与水底的高度差调整浅滩亮度、深水颜色和透明度。全分辨率由 [surfaceMaterial](../src/quick/shaders/terrain_material.glsl) 计算，粗层由 [Footprint::addMaterial](../src/render/terraintiles.cpp) 逐方块处理后再求面积平均。修改水色曲线时需要同步更新这两处。
+透明水根据水面与水底的高度差调整浅滩亮度、深水颜色和透明度。全分辨率由 [surfaceMaterial](../src/gpu/shaders/terrain_material.glsl) 计算，粗层由 [Footprint::addMaterial](../src/render/terraintiles.cpp) 逐方块处理后再求面积平均。修改水色曲线时需要同步更新这两处。
 
 ## 资源预算与调试
 
@@ -92,3 +92,36 @@
 加载器先撤销受影响区域的任务并移除缓存。[WorldSession](../src/controller/worldsession.cpp) 将 `MapController::mapDataChanged` 转给 `TerrainDataProvider::invalidateRegions()`，使对应维度的采样任务、CPU 快照和待上传瓦片失效。渲染端同步清除所有驻留 LOD 中对应的颜色和表面数据，保留同层相邻区域。新增编辑入口应复用[编辑结果通知](BedrockMap.md)。
 
 视图停用时暂停可见区域请求。关闭世界时先停止地形工作，再释放加载器。排查旧画面时，依次检查编辑结果的维度与区域、区域版本、任务所属的视图或世界，以及帧数据是否已发布。
+
+
+## 渲染风格与应用设置
+
+[RenderStyle](../src/include/render/renderstyle.h) 定义地形外观和平台默认值。GUI 通过 `setting::Settings::renderStyle` 持有它，仍使用现有 config.ini 键名。读取旧配置时先完成 Android 默认值迁移，再调用 `RenderStyle::normalize()`。CPU 烘焙直接读取风格，实时地图和离屏渲染共用 `gpuRenderOptionsFromStyle()` 转换着色器参数。
+
+导出请求按值保存 `style`，通过 `execution` 单独传入线程数和瓦片缓存预算。独立调用方可以直接使用默认风格，不需要加载 GUI 配置。维度、投影、图层和过滤器由本次请求指定，不随风格保存。
+
+## 离屏地图导出
+
+GUI 通过 [MapController](../src/controller/mapcontroller.cpp) 固定维度、图层、过滤器、投影、范围和分辨率，只提供单张 PNG 入口。调用方通过 [MapExportJob](../src/include/render/mapexportrequest.h) 组织一个或多个地图条目。每个条目的 [MapContent](../src/include/render/mapcontent.h) 指定维度、图层、投影和过滤器，可单独覆盖任务的渲染风格。
+
+`MapExportArea` 默认取整个维度的已索引区块包围盒。`rectangle` 接受世界方块坐标，仅 GUI 使用 `selection` 和 `viewport`。前者接受区块坐标的 QRegion，后者接受以区块为单位的中心点、视口像素尺寸、相机分辨率和投影。`imageSize()` 与 `prepare()` 共享投影和尺寸计算。导出前会校验全部条目。
+
+`MapOutputConfig` 统一指定输出位置、分辨率和格式。单图 PNG 直接指定文件。多图 PNG 或 XYZ 指定父目录，成功后发布一个带时间戳的目录。多图使用唯一的地图 ID 作为 PNG 文件名或 XYZ 子目录名。XYZ 支持 256、512、1024（默认）、2048 像素瓦片，可分别启用多级缩放和每张地图的离线 Leaflet 页面。
+
+在 `QGuiApplication` 所在线程创建 [MapExporter](../src/include/export/mapexporter.h) 并检查 `isValid()`。在工作线程调用 `exporter(loader, job, progress)`，任务完成前保持加载器和进度对象有效。每次任务使用独立的 `MapExportProgress`。调用方可将 `canceled` 设为 true 来取消。结束时先检查取消标记，再读取返回的错误字符串。整个过程无需创建 WorldSession 或 MapController。
+
+[OffscreenRenderer](../src/gpu/offscreenrenderer.cpp) 在工作线程持有独立的 QRhi，复用地形烘焙和着色器，不绘制界面和叠加层。单张 PNG 按水平条带编码。[TileWriter](../src/export/maptilewriter.cpp) 直接渲染最高精度瓦片，按深度优先顺序将四个子瓦片缩小合成父瓦片。合成父瓦片时直接读取子瓦片内存，不需要等待子瓦片写入磁盘。
+
+瓦片 PNG 编码、写入和地形烘焙共用工作线程池，受 `--threads` 限制。渲染线程继续持有 QRhi。队列中的瓦片和正在编码的瓦片合计最多为线程数的两倍，并按未压缩像素数据限制在 32 MiB 内。这个上限不含合成用的父瓦片、地形缓存或 PNG 编码器的内部缓冲。队列满时，渲染线程等待空位。文件提交成功后才计入写入数。写完所有瓦片后再生成元数据和网页，中途取消或出错时等待工作线程结束并丢弃临时目录。
+
+瓦片导出需要可写的本地文件夹。每次导出生成独立的 `BedrockMap-日期-时间-毫秒` 子目录。启用网页时，可直接打开 `index.html` 或将整个子目录部署至静态服务器。模板位于 [res/mapviewer](../res/mapviewer)，使用随应用打包的 Leaflet 1.9.4 和 `CRS.Simple`。`map.js` 内嵌与 `map.json` 相同的配置，离线浏览不依赖网络请求读取 JSON。
+
+### 地图导出命令与风格文件
+
+参见 [export-map 使用手册](export-map.md)，包含命令行选项、风格 JSON 字段、批量示例与性能计时说明。
+
+### 瓦片坐标与元数据
+
+- `tiles/{z}/{x}/{y}.png` 以导出区域左上角为原点，列向右、行向下，从零编号。缺失瓦片视为透明，右侧和下侧的边缘瓦片补透明像素。
+- `map.json` 中的 `width`、`height` 是最高精度下补边前的像素尺寸。`tileSize` 是瓦片边长。`maxZoom` 为最小的非负整数，使 `tileSize × 2^maxZoom` 可以容纳长边。多级导出从 `minZoom = 0` 开始，单级导出只保存 `minZoom = maxZoom`。
+- 在层级 `z`，一像素对应 `2^(maxZoom - z) / pixelsPerBlock` 个投影单位。俯视图从 `originX`、`originZ` 起算。斜视图从投影平面上的 `originX`、`originY` 起算，网页用 `projectionScale` 反推 `referenceY` 平面上的 X、Z。仅靠二维图片无法确定建筑表面的实际高度。

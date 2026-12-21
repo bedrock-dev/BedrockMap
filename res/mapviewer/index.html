@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{WORLD_NAME}}</title>
+  <link rel="stylesheet" href="leaflet/leaflet.css">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <main id="map" aria-label="World map"></main>
+  <header><strong>{{WORLD_NAME}}</strong><span id="dimension"></span></header>
+  <button id="fit" type="button">Fit map</button>
+  <output id="position"></output>
+  <script src="leaflet/leaflet.js"></script>
+  <script src="map.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

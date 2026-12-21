@@ -3,11 +3,11 @@
 #include <algorithm>
 #include <cmath>
 
-#include "base/config.h"
 #include "color.h"
 #include "loader/mapfilter.h"
 #include "model/mapviewstate.h"
 #include "palette.h"
+#include "render/renderstyle.h"
 #include "render/terraintiles.h"
 
 namespace {
@@ -22,12 +22,14 @@ namespace {
     struct FilteredChunk {
         bl::chunk& chunk;
         const MapFilter& filter;
+        QRect clip;
         const bool checkBlocks = !filter.isBlockFilterDefault();
         const bool checkBiomes = !filter.biome_black_mode_ || !filter.biomes_list_.empty();
         const int bottom = std::max({oblique::minY, chunk.get_y_range().first, filter.enable_layer_ ? filter.layer : oblique::minY});
         const int top = std::min({oblique::maxY, chunk.get_y_range().second, filter.enable_layer_ ? filter.layer : oblique::maxY});
 
         const bl::palette_entry* at(int x, int y, int z) const {
+            if (!clip.contains(x, z)) return nullptr;
             if (y < bottom || y > top) return nullptr;
             const auto* entry = chunk.get_block_entry(x, y, z);
             if (!entry || entry->is_air || entry->is_unknown) return nullptr;
@@ -67,8 +69,8 @@ namespace {
     }
 }  // namespace
 
-float oblique::shadowStrength(const setting::Settings& settings) {
-    return settings.gpuShadowStrength * std::clamp(settings.cpuShadowLevel, 0, 255) * (.75f / 255.f);
+float oblique::shadowStrength(const RenderStyle& style) {
+    return style.shadow.strength * std::clamp(style.shadow.level, 0, 255) * (.75f / 255.f);
 }
 
 void oblique::SunStrip::reset() { rays_.assign(16 * raysPerColumn, Ray{}); }
@@ -103,8 +105,8 @@ oblique::SunStrip::Shadow oblique::SunStrip::sampleAndCast(int x, int y, int z, 
     return result;
 }
 
-void oblique::SunStrip::seed(bl::chunk& chunk, int rz, const MapFilter& filter) {
-    const FilteredChunk voxels{chunk, filter};
+void oblique::SunStrip::seed(bl::chunk& chunk, int rz, const MapFilter& filter, QRect clip) {
+    const FilteredChunk voxels{chunk, filter, clip};
     for (int x = 0; x < 16; ++x) {
         for (int z = 15; z >= 0; --z) {
             for (int y = voxels.top; y >= voxels.bottom; --y) {
@@ -114,6 +116,24 @@ void oblique::SunStrip::seed(bl::chunk& chunk, int rz, const MapFilter& filter) 
             }
         }
     }
+}
+
+oblique::Projection oblique::projection(const MapFilter& filter, bool caves) {
+    if (caves) return {minY, maxY, 16};
+    if (filter.enable_layer_) return {filter.layer, filter.layer, filter.layer + 1};
+    return {minY, maxY, referenceY};
+}
+
+QRectF oblique::Projection::bounds(QRectF blocks) const {
+    const QPointF lo(project(blocks.bottomLeft()).x(), project(blocks.topLeft()).y() - 2.0 * (top + 1 - origin));
+    const QPointF hi(project(blocks.topRight()).x(), project(blocks.bottomRight()).y() + 2.0 * (origin - bottom));
+    return {lo * pixelScale, hi * pixelScale};
+}
+
+QRectF oblique::Projection::sourceBounds(QRectF projected) const {
+    const double low = bottom - origin, high = top + 1 - origin;
+    return {QPointF(inverse(projected.topLeft()).x() + low, inverse(projected.topRight()).y() + low),
+            QPointF(inverse(projected.bottomRight()).x() + high, inverse(projected.bottomLeft()).y() + high)};
 }
 
 QRect oblique::regionWindow(QPointF centerChunks, QSize viewport, double pixelsPerChunk) {
@@ -127,14 +147,14 @@ QRect oblique::regionWindow(QPointF centerChunks, QSize viewport, double pixelsP
 }
 
 void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, const MapFilter& filter,
-                        float aoStrength) {
+                        float aoStrength, QRect clip) {
     if (image.isNull()) {
         image = QImage(width, height, QImage::Format_ARGB32_Premultiplied);
         if (image.isNull()) return;
         image.fill(0);
     }
     auto* pixels = reinterpret_cast<QRgb*>(image.bits());
-    const FilteredChunk voxels{chunk, filter};
+    const FilteredChunk voxels{chunk, filter, clip};
     const bool caves = region.obliqueLayer == MapRenderOptions::Cave;
     const bool biomes = region.obliqueLayer == MapRenderOptions::Biome;
     const float ao = aoStrength * (caves ? .65f : 1.f);

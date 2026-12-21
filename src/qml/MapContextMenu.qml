@@ -25,7 +25,6 @@ AppMenu {
     signal pasteRequested
     signal importRequested
     signal copyTextRequested(string text)
-    signal screenshotRequested
     signal voxelViewRequested
     signal chunkEditorRequested
 
@@ -111,19 +110,6 @@ AppMenu {
             text: qsTr("TP command") + " " + (root.blockInfo.tpCommand || "")
             onTriggered: root.copyTextRequested(root.blockInfo.tpCommand || "")
         }
-    }
-
-    AppMenuSeparator {}
-
-    AppMenuItem {
-        visible: root.insideSelection
-        text: qsTr("Save selection screenshot")
-        onTriggered: root.screenshotRequested()
-    }
-    AppMenuItem {
-        visible: !root.insideSelection
-        text: qsTr("Save screenshot")
-        onTriggered: root.screenshotRequested()
     }
 
     AppMenuSeparator {}

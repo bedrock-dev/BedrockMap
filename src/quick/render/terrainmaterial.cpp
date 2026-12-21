@@ -115,15 +115,9 @@ void TerrainAtlasTexture::commitTextureOperations(QRhi* rhi, QRhiResourceUpdateB
 namespace {
     class TerrainArrayMaterialShader final : public QSGMaterialShader {
        public:
-        explicit TerrainArrayMaterialShader(TerrainArrayMaterial::Lighting lighting) {
-            setShaderFileName(VertexStage, QStringLiteral(":/bedrockmap/shaders/terrainarray.vert.qsb"));
-            if (lighting.ao) {
-                setShaderFileName(FragmentStage, lighting.shadows ? QStringLiteral(":/bedrockmap/shaders/terrainarray.frag.qsb")
-                                                                  : QStringLiteral(":/bedrockmap/shaders/terrainarray_ao.frag.qsb"));
-            } else {
-                setShaderFileName(FragmentStage, lighting.shadows ? QStringLiteral(":/bedrockmap/shaders/terrainarray_shadow.frag.qsb")
-                                                                  : QStringLiteral(":/bedrockmap/shaders/terrainarray_lite.frag.qsb"));
-            }
+        explicit TerrainArrayMaterialShader(TerrainLighting lighting) {
+            setShaderFileName(VertexStage, terrainVertexShader());
+            setShaderFileName(FragmentStage, terrainFragmentShader(lighting));
         }
 
         bool updateUniformData(RenderState& state, QSGMaterial* newMaterial, QSGMaterial*) override {
@@ -151,7 +145,7 @@ namespace {
 }  // namespace
 
 TerrainArrayMaterial::TerrainArrayMaterial(QSGTexture* color, QSGTexture* surface, QSGTexture* page_table, QSGTexture* overview,
-                                           QSGTexture* palette, Lighting lighting)
+                                           QSGTexture* palette, TerrainLighting lighting)
     : color_(color), surface_(surface), page_table_(page_table), overview_(overview), palette_(palette), lighting_(lighting) {
     setFlag(Blending, false);
 }

@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "loader/chunkregion.h"
+#include "render/renderstyle.h"
 
 /// Tunables shared by every terrain renderer: atlas layout, region footprint,
 /// request budget and tile-generation budget.
@@ -126,7 +127,7 @@ namespace terrain_material_flags {
 class TerrainTiles final {
    public:
     [[nodiscard]] static TerrainTileSnapshot buildSnapshot(const ChunkRegion& region, const region_pos& pos, int blocks_per_texel,
-                                                           int layer, const setting::Settings& settings,
+                                                           int layer, const RenderStyle& style,
                                                            TerrainProjection projection = TerrainProjection::TopDown);
     /// Three rows of tint colours indexed by biome id: water, leaves, grass.
     [[nodiscard]] static QImage biomePaletteImage();

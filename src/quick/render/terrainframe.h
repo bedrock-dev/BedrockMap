@@ -8,8 +8,8 @@
 #include <memory>
 #include <utility>
 
+#include "gpu/terrainshader.h"
 #include "model/mapviewstate.h"
-#include "render/gpurenderoptions.h"
 #include "render/rendertimings.h"
 #include "render/terraintiles.h"
 
@@ -18,20 +18,6 @@ inline int terrainFloorDiv(int value, int divisor) {
     const int quotient = value / divisor;
     return (value % divisor < 0) ? quotient - 1 : quotient;
 }
-
-inline int shadowReachBlocks(const GpuRenderOptions& gpu) {
-    return gpu.shadow_enabled && gpu.shadow_strength > 0.0f ? gpu.shadow_steps : 0;
-}
-
-struct TerrainRenderSettingsSnapshot {
-    GpuRenderOptions gpu;
-    int cpuShadowLevel{150};
-    bool highDetailMap{false};
-    /// Requested tile-array slices; the render thread clamps to the device limit.
-    [[nodiscard]] int tileLayers() const {
-        return highDetailMap ? terrain_render_config::high_detail_tile_array_layers : terrain_render_config::tile_array_layers;
-    }
-};
 
 class QQuickWindow;
 struct TileDeliveryQueue;

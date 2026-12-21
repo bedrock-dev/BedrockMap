@@ -29,14 +29,14 @@ class RuntimeSettings final : public QObject {
     [[nodiscard]] bool showMapDebugButton() const { return values_.showMapDebugButton; }
     [[nodiscard]] bool gpuOrthographicView() const { return values_.gpuOrthographicView; }
     [[nodiscard]] bool showMapStatusBar() const { return values_.showMapStatusBar; }
-    [[nodiscard]] QString tileColorScheme() const { return values_.tileColorScheme; }
+    [[nodiscard]] QString tileColorScheme() const { return values_.renderStyle.tileColorScheme; }
     [[nodiscard]] double panInertia() const { return values_.panInertia; }
     [[nodiscard]] QString gridLineColor() const { return values_.gridLineColor; }
     [[nodiscard]] QString mapSelectionColor() const { return values_.mapSelectionColor; }
     [[nodiscard]] int actorRenderStyle() const { return values_.actorRenderStyle; }
     [[nodiscard]] QString voxelSelectionColor() const { return values_.voxelSelectionColor; }
-    [[nodiscard]] double gpuSaturation() const { return values_.gpuSaturation; }
-    [[nodiscard]] double gpuBrightness() const { return values_.gpuBrightness; }
+    [[nodiscard]] double gpuSaturation() const { return values_.renderStyle.color.saturation; }
+    [[nodiscard]] double gpuBrightness() const { return values_.renderStyle.color.brightness; }
 
    private:
     const setting::Settings& values_;

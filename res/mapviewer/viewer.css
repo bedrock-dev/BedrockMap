@@ -1,0 +1,18 @@
+body { margin: 0; font: 14px system-ui, sans-serif; color: #edf7f7; }
+#map { position: fixed; inset: 0; background: #151e25; }
+header, output, button { position: fixed; z-index: 1000; background: #202f39; padding: 10px 14px;
+  border-radius: 9px; box-shadow: 0 2px 12px #0004; border: 1px solid #ffffff24; }
+header { top: 12px; left: 12px; pointer-events: none; }
+header strong { display: inline-block; max-width: min(42vw, 480px); overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; vertical-align: middle; color: #83e7c0; }
+#dimension { margin-left: 12px; }
+#dimension select { pointer-events: auto; cursor: pointer; font: inherit; color: #83e7c0;
+  background: #151e25; border: 1px solid #ffffff40; border-radius: 5px; padding: 4px 6px; max-width: 40vw; }
+output { bottom: 22px; left: 12px; font: 13px monospace; pointer-events: none; }
+button { top: 88px; right: 10px; cursor: pointer; color: inherit; font: inherit; }
+button:hover { background: #355062; }
+.leaflet-tile { image-rendering: pixelated; }
+@media(max-width: 640px) {
+  #dimension { display: block; margin: 3px 0 0; }
+  header strong { max-width: calc(100vw - 110px); }
+}

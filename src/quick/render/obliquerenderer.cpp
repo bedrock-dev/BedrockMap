@@ -25,8 +25,8 @@ namespace {
 
     struct ObliqueShader final : QSGMaterialShader {
         ObliqueShader() {
-            setShaderFileName(VertexStage, QStringLiteral(":/bedrockmap/shaders/terrainarray.vert.qsb"));
-            setShaderFileName(FragmentStage, QStringLiteral(":/bedrockmap/shaders/oblique.frag.qsb"));
+            setShaderFileName(VertexStage, terrainVertexShader());
+            setShaderFileName(FragmentStage, obliqueFragmentShader());
         }
         bool updateUniformData(RenderState& state, QSGMaterial* material, QSGMaterial*) override {
             const QSize size = static_cast<ObliqueMaterial*>(material)->colors->textureSize();

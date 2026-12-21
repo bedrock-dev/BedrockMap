@@ -2,7 +2,6 @@
 #define BEDROCKMAP_APPCONTROLLER_H
 
 #include <QFutureWatcher>
-#include <QImage>
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -82,7 +81,6 @@ class AppController final : public QObject {
     Q_INVOKABLE void openWorldFolder(const QUrl& url);
     /// Copies a world to the app's internal directory and opens it.
     Q_INVOKABLE void copyWorldToInternal(const QUrl& url);
-    Q_INVOKABLE bool saveImage(const QUrl& destination, const QImage& image);
     Q_INVOKABLE void openMcworldFile(const QUrl& url);
     /// Called after the frontend confirms permanent deletion of an internal world.
     Q_INVOKABLE void deleteWorld(const QString& path);

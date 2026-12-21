@@ -154,6 +154,7 @@ setting::Settings setting::read() {
     }
 
     Settings loaded;
+    auto& style = loaded.renderStyle;
 
     s.beginGroup("Gui");
     loaded.colorTheme = s.value("theme", loaded.colorTheme).toString();
@@ -187,12 +188,10 @@ setting::Settings setting::read() {
     loaded.actorBorderColor = s.value("actor_border_color", loaded.actorBorderColor).toString();
     loaded.chunkEditorHighlightColor = s.value("chunk_editor_highlight_color", loaded.chunkEditorHighlightColor).toString();
     loaded.chunkEditorHighlightWidth = s.value("chunk_editor_highlight_width", loaded.chunkEditorHighlightWidth).toInt();
-    loaded.tileColorScheme = s.value("tile_color_scheme", loaded.tileColorScheme).toString() == QStringLiteral("light")
-                                 ? QStringLiteral("light")
-                                 : QStringLiteral("dark");
-    loaded.voidMapColor = loaded.tileColorScheme == QStringLiteral("light") ? QStringLiteral("#141414") : QStringLiteral("#dddddd");
+    style.tileColorScheme = s.value("tile_color_scheme", style.tileColorScheme).toString();
+    style.voidColor = style.tileColorScheme == QStringLiteral("light") ? QStringLiteral("#141414") : QStringLiteral("#dddddd");
     loaded.voxelSelectionColor = s.value("voxel_selection_color", loaded.voxelSelectionColor).toString();
-    loaded.transparentWater = s.value("transparent_water", loaded.transparentWater).toBool();
+    style.transparentWater = s.value("transparent_water", style.transparentWater).toBool();
     s.endGroup();
 
     s.beginGroup("Rendering");
@@ -207,50 +206,41 @@ setting::Settings setting::read() {
     if (loaded.renderBackend == QStringLiteral("d3d11")) loaded.renderBackend = QStringLiteral("automatic");
 #endif
     loaded.gpuOrthographicView = s.value("gpu_orthographic_view", loaded.gpuOrthographicView).toBool();
-    // Match the QML label's double precision rounding for legacy continuous sliders.
-    // Even a tiny positive strength that displays as 0.00 would enable all samples.
-    const auto strength = [](float value) { return value >= 0.005 ? std::min(value, 1.0f) : 0.0f; };
-    const float stored_ao_strength = s.value("gpu_ao_strength", loaded.gpuAoStrength).toFloat();
-    loaded.gpuAoStrength = strength(stored_ao_strength);
-    loaded.gpuAoSteps = normalizeAoSteps(s.value("gpu_ao_steps", loaded.gpuAoSteps).toInt());
-    loaded.gpuBevelStrength = strength(s.value("gpu_bevel_strength", loaded.gpuBevelStrength).toFloat());
-    loaded.gpuBevelWidth = std::clamp(s.value("gpu_bevel_width", loaded.gpuBevelWidth).toFloat(), 0.25f, 2.0f);
-    loaded.gpuSaturation = std::clamp(s.value("gpu_saturation", loaded.gpuSaturation).toFloat(), 0.0f, 2.0f);
-    loaded.gpuBrightness = std::clamp(s.value("gpu_brightness", loaded.gpuBrightness).toFloat(), 0.0f, 2.0f);
-    loaded.gpuGrassHeightEnabled = s.value("gpu_grass_height_enabled", loaded.gpuGrassHeightEnabled).toBool();
-    loaded.gpuGrassHeightBase = s.value("gpu_grass_height_base", loaded.gpuGrassHeightBase).toFloat();
-    loaded.gpuGrassHeightColor = s.value("gpu_grass_height_color", loaded.gpuGrassHeightColor).toString();
-    loaded.gpuGrassHeightRange = std::clamp(s.value("gpu_grass_height_range", loaded.gpuGrassHeightRange).toFloat(), 1.0f, 4096.0f);
-    const float stored_shadow_strength = s.value("gpu_shadow_strength", loaded.gpuShadowStrength).toFloat();
-    loaded.gpuShadowStrength = strength(stored_shadow_strength);
+    style.ao.strength = s.value("gpu_ao_strength", style.ao.strength).toFloat();
+    style.ao.steps = s.value("gpu_ao_steps", style.ao.steps).toInt();
+    style.bevel.strength = s.value("gpu_bevel_strength", style.bevel.strength).toFloat();
+    style.bevel.width = s.value("gpu_bevel_width", style.bevel.width).toFloat();
+    style.color.saturation = s.value("gpu_saturation", style.color.saturation).toFloat();
+    style.color.brightness = s.value("gpu_brightness", style.color.brightness).toFloat();
+    style.grass.enabled = s.value("gpu_grass_height_enabled", style.grass.enabled).toBool();
+    style.grass.base = s.value("gpu_grass_height_base", style.grass.base).toFloat();
+    style.grass.color = s.value("gpu_grass_height_color", style.grass.color).toString();
+    style.grass.range = s.value("gpu_grass_height_range", style.grass.range).toFloat();
+    style.shadow.strength = s.value("gpu_shadow_strength", style.shadow.strength).toFloat();
 #ifdef Q_OS_ANDROID
     // Existing Android installs may have the old desktop defaults persisted.
     // Migrate only those untouched defaults once; explicit user values remain.
     if (!s.value("android_ao_shadow_defaults_migrated", false).toBool()) {
-        if (qAbs(stored_ao_strength - 0.15f) < 0.0001f) {
-            loaded.gpuAoStrength = 0.0f;
+        if (qAbs(style.ao.strength - 0.15f) < 0.0001f) {
+            style.ao.strength = 0.0f;
             s.setValue("gpu_ao_strength", 0.0f);
         }
-        if (qAbs(stored_shadow_strength - 0.7f) < 0.0001f) {
-            loaded.gpuShadowStrength = 0.0f;
+        if (qAbs(style.shadow.strength - 0.7f) < 0.0001f) {
+            style.shadow.strength = 0.0f;
             s.setValue("gpu_shadow_strength", 0.0f);
         }
         s.setValue("android_ao_shadow_defaults_migrated", true);
         s.sync();
     }
 #endif
-    loaded.gpuShadowGaps = s.value("gpu_shadow_gaps", loaded.gpuShadowGaps).toBool();
-    const int requested_gpu_shadow_step = std::clamp(s.value("gpu_shadow_step", loaded.gpuShadowStep).toInt(), 4, 32);
-    loaded.gpuShadowStep = requested_gpu_shadow_step <= 4    ? 4
-                           : requested_gpu_shadow_step <= 8  ? 8
-                           : requested_gpu_shadow_step <= 16 ? 16
-                                                             : 32;
-    const float blend = s.value("gpu_biome_blend_blocks", loaded.gpuBiomeBlendBlocks).toFloat();
-    loaded.gpuBiomeBlendBlocks = blend >= 0.05 ? std::min(blend, 16.0f) : 0.0f;
+    style.shadow.gaps = s.value("gpu_shadow_gaps", style.shadow.gaps).toBool();
+    style.shadow.step = s.value("gpu_shadow_step", style.shadow.step).toInt();
+    style.color.biomeBlendBlocks = s.value("gpu_biome_blend_blocks", style.color.biomeBlendBlocks).toFloat();
     loaded.gpuTileSnapshotCacheSizeMB =
         std::clamp(s.value("gpu_tile_snapshot_cache_mb", loaded.gpuTileSnapshotCacheSizeMB).toInt(), 8, 512);
     loaded.gpuHighDetailMap = s.value("gpu_high_detail_map", loaded.gpuHighDetailMap).toBool();
-    loaded.cpuShadowLevel = s.value("cpu_shadow_level", loaded.cpuShadowLevel).toInt();
+    style.shadow.level = s.value("cpu_shadow_level", style.shadow.level).toInt();
+    style.normalize();
     s.endGroup();
 
     s.beginGroup("Cache");
@@ -300,6 +290,7 @@ QString setting::saveCustomWorldPaths(const QStringList& paths) {
 }
 
 QString setting::save(const Settings& values) {
+    const auto& style = values.renderStyle;
     QSettings s(app_paths::configFile(), QSettings::IniFormat);
 
     s.beginGroup("Gui");
@@ -317,23 +308,23 @@ QString setting::save(const Settings& values) {
     s.beginGroup("Rendering");
     s.setValue("qsg_rhi_backend", values.renderBackend);
     s.setValue("gpu_orthographic_view", values.gpuOrthographicView);
-    s.setValue("gpu_ao_strength", values.gpuAoStrength);
-    s.setValue("gpu_ao_steps", normalizeAoSteps(values.gpuAoSteps));
-    s.setValue("gpu_bevel_strength", values.gpuBevelStrength);
-    s.setValue("gpu_bevel_width", values.gpuBevelWidth);
-    s.setValue("gpu_saturation", values.gpuSaturation);
-    s.setValue("gpu_brightness", values.gpuBrightness);
-    s.setValue("gpu_grass_height_enabled", values.gpuGrassHeightEnabled);
-    s.setValue("gpu_grass_height_base", values.gpuGrassHeightBase);
-    s.setValue("gpu_grass_height_color", values.gpuGrassHeightColor);
-    s.setValue("gpu_grass_height_range", values.gpuGrassHeightRange);
-    s.setValue("gpu_shadow_strength", values.gpuShadowStrength);
-    s.setValue("gpu_shadow_gaps", values.gpuShadowGaps);
-    s.setValue("gpu_shadow_step", values.gpuShadowStep);
-    s.setValue("gpu_biome_blend_blocks", values.gpuBiomeBlendBlocks);
+    s.setValue("gpu_ao_strength", style.ao.strength);
+    s.setValue("gpu_ao_steps", RenderStyle::normalizeAoSteps(style.ao.steps));
+    s.setValue("gpu_bevel_strength", style.bevel.strength);
+    s.setValue("gpu_bevel_width", style.bevel.width);
+    s.setValue("gpu_saturation", style.color.saturation);
+    s.setValue("gpu_brightness", style.color.brightness);
+    s.setValue("gpu_grass_height_enabled", style.grass.enabled);
+    s.setValue("gpu_grass_height_base", style.grass.base);
+    s.setValue("gpu_grass_height_color", style.grass.color);
+    s.setValue("gpu_grass_height_range", style.grass.range);
+    s.setValue("gpu_shadow_strength", style.shadow.strength);
+    s.setValue("gpu_shadow_gaps", style.shadow.gaps);
+    s.setValue("gpu_shadow_step", style.shadow.step);
+    s.setValue("gpu_biome_blend_blocks", style.color.biomeBlendBlocks);
     s.setValue("gpu_tile_snapshot_cache_mb", values.gpuTileSnapshotCacheSizeMB);
     s.setValue("gpu_high_detail_map", values.gpuHighDetailMap);
-    s.setValue("cpu_shadow_level", values.cpuShadowLevel);
+    s.setValue("cpu_shadow_level", style.shadow.level);
     s.endGroup();
 
     s.beginGroup("Map");
@@ -351,10 +342,10 @@ QString setting::save(const Settings& values) {
     s.setValue("actor_border_color", values.actorBorderColor);
     s.setValue("chunk_editor_highlight_color", values.chunkEditorHighlightColor);
     s.setValue("chunk_editor_highlight_width", values.chunkEditorHighlightWidth);
-    s.setValue("void_color", values.voidMapColor);
-    s.setValue("tile_color_scheme", values.tileColorScheme);
+    s.setValue("void_color", style.voidColor);
+    s.setValue("tile_color_scheme", style.tileColorScheme);
     s.setValue("voxel_selection_color", values.voxelSelectionColor);
-    s.setValue("transparent_water", values.transparentWater);
+    s.setValue("transparent_water", style.transparentWater);
     s.endGroup();
 
     s.beginGroup("Cache");

@@ -118,8 +118,8 @@ void SettingsViewModel::setColorTheme(const QString& v) {
     emit colorThemeChanged();
 }
 void SettingsViewModel::setTileColorScheme(const QString& v) {
-    if ((v != QStringLiteral("dark") && v != QStringLiteral("light")) || values_.tileColorScheme == v) return;
-    values_.tileColorScheme = v;
+    if ((v != QStringLiteral("dark") && v != QStringLiteral("light")) || values_.renderStyle.tileColorScheme == v) return;
+    values_.renderStyle.tileColorScheme = v;
     emit settingsChanged();
 }
 void SettingsViewModel::setInitialMapPosition(const QString& v) {
@@ -233,25 +233,25 @@ BM_SET_INT(setFontSize, fontSize, fontSizeChanged, 6, 96)
 BM_SET_DOUBLE(setBackgroundImageOpacity, backgroundImageOpacity, settingsChanged, 0.0, 1.0)
 BM_SET_BOOL(setGpuOrthographicView, gpuOrthographicView, settingsChanged)
 BM_SET_BOOL(setChunkOverviewEnabled, chunkOverviewEnabled, settingsChanged)
-BM_SET_DOUBLE(setGpuShadowStrength, gpuShadowStrength, settingsChanged, 0.0, 1.0)
-BM_SET_DOUBLE(setGpuAoStrength, gpuAoStrength, settingsChanged, 0.0, 1.0)
+BM_SET_DOUBLE(setGpuShadowStrength, renderStyle.shadow.strength, settingsChanged, 0.0, 1.0)
+BM_SET_DOUBLE(setGpuAoStrength, renderStyle.ao.strength, settingsChanged, 0.0, 1.0)
 void SettingsViewModel::setGpuAoSteps(int value) {
-    value = setting::normalizeAoSteps(value);
-    if (values_.gpuAoSteps == value) return;
-    values_.gpuAoSteps = value;
+    value = RenderStyle::normalizeAoSteps(value);
+    if (values_.renderStyle.ao.steps == value) return;
+    values_.renderStyle.ao.steps = value;
     emit settingsChanged();
 }
 
-BM_SET_DOUBLE(setGpuBevelStrength, gpuBevelStrength, settingsChanged, 0.0, 1.0)
-BM_SET_DOUBLE(setGpuBevelWidth, gpuBevelWidth, settingsChanged, 0.25, 2.0)
-BM_SET_DOUBLE(setGpuSaturation, gpuSaturation, settingsChanged, 0.0, 2.0)
-BM_SET_DOUBLE(setGpuBrightness, gpuBrightness, settingsChanged, 0.0, 2.0)
-BM_SET_DOUBLE(setGpuBiomeBlendBlocks, gpuBiomeBlendBlocks, settingsChanged, 0.0, 16.0)
-BM_SET_BOOL(setGpuShadowGaps, gpuShadowGaps, settingsChanged)
-BM_SET_INT(setGpuShadowStep, gpuShadowStep, settingsChanged, 4, 32)
+BM_SET_DOUBLE(setGpuBevelStrength, renderStyle.bevel.strength, settingsChanged, 0.0, 1.0)
+BM_SET_DOUBLE(setGpuBevelWidth, renderStyle.bevel.width, settingsChanged, 0.25, 2.0)
+BM_SET_DOUBLE(setGpuSaturation, renderStyle.color.saturation, settingsChanged, 0.0, 2.0)
+BM_SET_DOUBLE(setGpuBrightness, renderStyle.color.brightness, settingsChanged, 0.0, 2.0)
+BM_SET_DOUBLE(setGpuBiomeBlendBlocks, renderStyle.color.biomeBlendBlocks, settingsChanged, 0.0, 16.0)
+BM_SET_BOOL(setGpuShadowGaps, renderStyle.shadow.gaps, settingsChanged)
+BM_SET_INT(setGpuShadowStep, renderStyle.shadow.step, settingsChanged, 4, 32)
 BM_SET_INT(setGpuTileSnapshotCacheSizeMB, gpuTileSnapshotCacheSizeMB, settingsChanged, 8, 512)
 BM_SET_BOOL(setGpuHighDetailMap, gpuHighDetailMap, settingsChanged)
-BM_SET_INT(setCpuShadowLevel, cpuShadowLevel, settingsChanged, 0, 255)
+BM_SET_INT(setCpuShadowLevel, renderStyle.shadow.level, settingsChanged, 0, 255)
 BM_SET_DOUBLE(setPanInertia, panInertia, settingsChanged, 0.0, 1.0)
 void SettingsViewModel::setMapSelectionColor(const QString& value) {
     const QColor color(value.trimmed());
@@ -263,7 +263,7 @@ void SettingsViewModel::setMapSelectionColor(const QString& value) {
 }
 
 BM_SET_STRING(setGridLineColor, gridLineColor, settingsChanged)
-BM_SET_STRING(setVoidMapColor, voidMapColor, settingsChanged)
+BM_SET_STRING(setVoidMapColor, renderStyle.voidColor, settingsChanged)
 BM_SET_INT(setActorRenderStyle, actorRenderStyle, settingsChanged, 0, 1)
 BM_SET_INT(setActorBorderWidth, actorBorderWidth, settingsChanged, 0, 32)
 BM_SET_STRING(setActorBorderColor, actorBorderColor, settingsChanged)
@@ -275,11 +275,11 @@ BM_SET_INT(setEmptyRegionCacheSize, emptyRegionCacheSize, settingsChanged, 0, 10
 BM_SET_BOOL(setLoadGlobalData, loadGlobalData, settingsChanged)
 BM_SET_BOOL(setFilterEmptyMapItems, filterEmptyMapItems, settingsChanged)
 BM_SET_INT(setMaxGlobalDataLoadCount, maxGlobalDataLoadCount, settingsChanged, 0, 10000000)
-BM_SET_BOOL(setTransparentWater, transparentWater, settingsChanged)
-BM_SET_BOOL(setGpuGrassHeightEnabled, gpuGrassHeightEnabled, settingsChanged)
-BM_SET_DOUBLE(setGpuGrassHeightBase, gpuGrassHeightBase, settingsChanged, -128.0, 512.0)
-BM_SET_DOUBLE(setGpuGrassHeightRange, gpuGrassHeightRange, settingsChanged, 1.0, 512.0)
-BM_SET_STRING(setGpuGrassHeightColor, gpuGrassHeightColor, settingsChanged)
+BM_SET_BOOL(setTransparentWater, renderStyle.transparentWater, settingsChanged)
+BM_SET_BOOL(setGpuGrassHeightEnabled, renderStyle.grass.enabled, settingsChanged)
+BM_SET_DOUBLE(setGpuGrassHeightBase, renderStyle.grass.base, settingsChanged, -128.0, 512.0)
+BM_SET_DOUBLE(setGpuGrassHeightRange, renderStyle.grass.range, settingsChanged, 1.0, 512.0)
+BM_SET_STRING(setGpuGrassHeightColor, renderStyle.grass.color, settingsChanged)
 BM_SET_BOOL(setCheckUpdate, checkUpdate, settingsChanged)
 
 void SettingsViewModel::setBorderWidth(double value) {

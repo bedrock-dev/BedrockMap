@@ -3,9 +3,11 @@
 #include <QImage>
 #include <QMetaType>
 #include <QObject>
+#include <QRegion>
 #include <QRunnable>
 #include <QVector>
 #include <algorithm>
+#include <atomic>
 #include <bitset>
 #include <deque>
 #include <map>
@@ -16,7 +18,8 @@
 #include "bedrock_key.h"
 #include "chunk.h"
 #include "data_3d.h"
-#include "loader/mapfilter.h"
+#include "render/mapcontent.h"
+#include "render/renderstyle.h"
 class AsyncLevelLoader;
 
 namespace bl {
@@ -83,15 +86,13 @@ struct RegionTimer {
     void push(int64_t value);
 };
 
-enum class TerrainProjection { TopDown, Oblique };
-
 struct TerrainTileRequest {
     int blocks_per_texel{0};
     int layer{0};
     bool enabled{false};
     TerrainProjection projection{TerrainProjection::TopDown};
 
-    [[nodiscard]] bool needsShadowGaps(const MapFilter& filter, const setting::Settings& settings) const;
+    [[nodiscard]] bool needsShadowGaps(const MapFilter& filter, const RenderStyle& style) const;
 };
 
 struct TerrainTileSnapshot {
@@ -121,6 +122,14 @@ struct RegionRenderResult {
 };
 
 Q_DECLARE_METATYPE(RegionRenderResult)
+
+enum class RegionBakeMode { Interactive, TerrainOnly };
+
+struct MapExportTimings;
+// Terrain-only workers skip actors and spawn areas. Both modes can stop between chunk reads.
+[[nodiscard]] RegionRenderResult bakeRegion(AsyncLevelLoader& loader, region_pos pos, MapFilter filter, TerrainTileRequest request,
+                                            const RenderStyle& style, RegionBakeMode mode, const std::atomic_bool* cancel = nullptr,
+                                            const QRegion& selection = {}, QRect blockClip = {}, MapExportTimings* metrics = nullptr);
 
 class LoadRegionTask : public QObject, public QRunnable {
     Q_OBJECT

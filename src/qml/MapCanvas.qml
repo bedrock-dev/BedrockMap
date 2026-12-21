@@ -91,15 +91,6 @@ Item {
         }
     }
 
-    FileUrlDialog {
-        id: screenshotDialog
-        title: qsTr("Save screenshot")
-        fileMode: FileDialog.SaveFile
-        defaultSuffix: "png"
-        nameFilters: FileDialogSupport.pngFilters
-        onAccepted: canvas.saveScreenshot(selectedUrl)
-    }
-
     MapBiomeDialog {
         id: biomeDialog
         parent: Overlay.overlay
@@ -129,7 +120,6 @@ Item {
             if (canvas.controller)
                 canvas.controller.copyText(text)
         }
-        onScreenshotRequested: canvas.openScreenshotDialog()
         onVoxelViewRequested: canvas.requestVoxelView()
         onChunkEditorRequested: canvas.requestChunkEditor()
     }
@@ -369,19 +359,6 @@ Item {
         exportDialog.selectedFile = FileDialogSupport.selectedUrl(exportDialog, "chunkregion.bchks")
         exportDialog.open()
     }
-    function openScreenshotDialog() {
-        screenshotDialog.selectedFile = FileDialogSupport.selectedUrl(screenshotDialog, "map-screenshot.png")
-        screenshotDialog.open()
-    }
-    function saveScreenshot(targetFile) {
-        canvas.grabToImage(function (result) {
-            if (!result || !App.saveImage(targetFile, result.image)) {
-                App.notifications.error(qsTr("Save failed"))
-                return
-            }
-            App.notifications.info(qsTr("Save successful"))
-        })
-    }
     function openMapContextMenu(position) {
         if (browseOnly || inputBlocked || importActive)
             return
@@ -522,10 +499,76 @@ Item {
         labelsVisible: !canvas.browseOnly && canvas.showCoordinates
     }
 
+    function choosePng(area, pixelsPerChunk, transparent) {
+        stopPanInertia()
+        pngFile.area = area
+        pngFile.pixelsPerChunk = pixelsPerChunk
+        pngFile.transparent = transparent
+        pngFile.selectedFile = FileDialogSupport.selectedUrl(pngFile, "map.png")
+        pngFile.open()
+    }
+
+    FileUrlDialog {
+        id: pngFile
+        property int area
+        property int pixelsPerChunk
+        property bool transparent
+        title: qsTr("Export PNG")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "png"
+        nameFilters: FileDialogSupport.pngFilters
+        onAccepted: {
+            if (!png.start(canvas.controller, selectedUrl, area, pixelsPerChunk, transparent,
+                           canvas.showTerrainOutline))
+                App.notifications.error(qsTr("Could not start the map export."))
+        }
+    }
+
+    MapPngExport {
+        id: png
+    }
+
+    readonly property bool exportingMap: !!controller && controller.exportingMap
+    Timer {
+        id: exportTimer
+        property real percent: 0
+        interval: 100
+        repeat: true
+        triggeredOnStart: true
+        running: canvas.exportingMap
+        onTriggered: percent = canvas.controller ? canvas.controller.mapExportProgress() : 0
+    }
+
+    Popup {
+        parent: Overlay.overlay
+        width: parent ? parent.width : 0
+        height: parent ? parent.height : 0
+        visible: canvas.exportingMap
+        padding: 0
+        modal: true
+        focus: true
+        closePolicy: Popup.NoAutoClose
+        background: Rectangle {
+            color: Theme.background
+        }
+        contentItem: AppBusyOverlay {
+            active: canvas.exportingMap
+            text: canvas.controller ? canvas.controller.operationText : ""
+            progress: exportTimer.percent
+            detail: Math.floor(exportTimer.percent) + "%"
+            AppButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Math.min(parent.height - height, parent.height / 2 + Theme.ui(80))
+                text: qsTr("Cancel")
+                onClicked: canvas.controller.cancelMapExport()
+            }
+        }
+    }
+
     AppBusyOverlay {
         anchors.fill: parent
         z: 20
-        active: canvas.inputBlocked && !canvas.biomeDialogOpen && !!canvas.controller
+        active: canvas.inputBlocked && !canvas.exportingMap && !canvas.biomeDialogOpen && !!canvas.controller
         text: canvas.regionImport && canvas.regionImport.loading ? qsTr("Loading region…") : (canvas.controller ? canvas.controller.operationText :
                                                                                                                   "")
     }
@@ -761,7 +804,7 @@ Item {
                     event.accepted = false
                     return
                 }
-                canvas.stopPanInertia()
+                canvas.stopPanInertia();
                 // A leftover fraction from the other direction would swallow the
                 // first notch of a reversal, so a change of direction starts clean.
                 if (wheelDelta !== 0 && (wheelAmount > 0) !== (wheelDelta > 0))
@@ -770,7 +813,7 @@ Item {
                 let steps = Math.trunc(wheelDelta / notchSize)
                 if (steps !== 0) {
                     wheelDelta -= steps * notchSize
-                    steps = Math.max(-maxStepsPerEvent, Math.min(maxStepsPerEvent, steps))
+                    steps = Math.max(-maxStepsPerEvent, Math.min(maxStepsPerEvent, steps));
                     // WheelEvent exposes x/y (in this item's coordinates); it has no
                     // `position` property, and passing undefined would anchor the
                     // zoom at the view's top-left corner instead of the cursor.

@@ -439,6 +439,145 @@
     </message>
 </context>
 <context>
+    <name>CLI</name>
+    <message>
+        <source>Failed to index chunks.</source>
+        <translation>建立区块索引失败。</translation>
+    </message>
+    <message>
+        <source>Indexing: %1 keys, %2 chunks</source>
+        <translation>正在建立索引：%1 个键，%2 个区块</translation>
+    </message>
+    <message>
+        <source>Export maps from a Bedrock world</source>
+        <translation>从基岩版世界导出地图</translation>
+    </message>
+    <message>
+        <source>World directory containing level.dat and db</source>
+        <translation>包含 level.dat 和 db 的世界目录</translation>
+    </message>
+    <message>
+        <source>Print live throughput and the final average</source>
+        <translation>显示实时速度和最终平均速度</translation>
+    </message>
+    <message>
+        <source>PNG file or output directory</source>
+        <translation>PNG 文件或输出目录</translation>
+    </message>
+    <message>
+        <source>Empty output path.</source>
+        <translation>输出路径为空。</translation>
+    </message>
+    <message>
+        <source>[benchmark] Wall time (ms): world open=%1, index wait=%2, renderer init=%3</source>
+        <translation>[benchmark] Wall time (ms): world open=%1, index wait=%2, renderer init=%3</translation>
+    </message>
+    <message>
+        <source>[benchmark] Bake workers (ms, summed): LevelDB read=%1, decode=%2, other load=%3, terrain bake=%4, chunks=%5</source>
+        <translation>[benchmark] Bake workers (ms, summed): LevelDB read=%1, decode=%2, other load=%3, terrain bake=%4, chunks=%5</translation>
+    </message>
+    <message>
+        <source>[benchmark] Render thread (ms): bake wait=%1, draw commands=%2, submit + readback=%3</source>
+        <translation>[benchmark] Render thread (ms): bake wait=%1, draw commands=%2, submit + readback=%3</translation>
+    </message>
+    <message>
+        <source>[benchmark] Tiles (ms): combine=%1, queue wait=%2</source>
+        <translation>[benchmark] Tiles (ms): combine=%1, queue wait=%2</translation>
+    </message>
+    <message>
+        <source>[benchmark] PNG (ms, summed): encode=%1, file I/O=%2</source>
+        <translation>[benchmark] PNG (ms, summed): encode=%1, file I/O=%2</translation>
+    </message>
+    <message>
+        <source>[benchmark] Encoder (ms): waiting for strips=%1</source>
+        <translation>[benchmark] Encoder (ms): waiting for strips=%1</translation>
+    </message>
+    <message>
+        <source>Render style JSON file</source>
+        <translation>渲染样式 JSON 文件</translation>
+    </message>
+    <message>
+        <source>Space-separated dimension IDs, or -1 for all</source>
+        <translation>用空格分隔维度 ID，-1 表示全部维度</translation>
+    </message>
+    <message>
+        <source>Inclusive block corners X1 Z1 X2 Z2</source>
+        <translation>矩形的两个对角方块坐标 X1 Z1 X2 Z2，包含边界</translation>
+    </message>
+    <message>
+        <source>Write only the highest zoom level</source>
+        <translation>仅写入最高精度的瓦片层</translation>
+    </message>
+    <message>
+        <source>Omit the offline viewer</source>
+        <translation>不生成离线地图网页</translation>
+    </message>
+    <message>
+        <source>Use an opaque background</source>
+        <translation>使用不透明背景</translation>
+    </message>
+    <message>
+        <source>Tile options require --format tile.</source>
+        <translation>瓦片选项需要指定 --format tile。</translation>
+    </message>
+    <message>
+        <source>Area exceeds the supported coordinate range.</source>
+        <translation>选区超出支持的坐标范围。</translation>
+    </message>
+    <message>
+        <source>Invalid dimension. Use -1 alone for all dimensions.</source>
+        <translation>维度无效。导出全部维度时请单独使用 -1。</translation>
+    </message>
+    <message>
+        <source>[benchmark] Average over %1 s</source>
+        <translation>[benchmark] 总耗时 %1 秒，平均速度</translation>
+    </message>
+    <message>
+        <source>[benchmark] %1% · Last %2 s</source>
+        <translation>[benchmark] %1% · 最近 %2 秒</translation>
+    </message>
+    <message>
+        <source> · %1 keys/s</source>
+        <translation> · %1 个键/秒</translation>
+    </message>
+    <message>
+        <source> · %1 tiles/s · %2 tiles written</source>
+        <translation> · %1 张/秒 · 已写入 %2 张瓦片</translation>
+    </message>
+    <message>
+        <source> · %1 MPix/s · %2 pixels rendered</source>
+        <translation> · %1 百万像素/秒 · 已渲染 %2 个像素</translation>
+    </message>
+    <message>
+        <source>No dimensions with indexed chunks.</source>
+        <translation>没有找到包含已索引区块的维度。</translation>
+    </message>
+    <message>
+        <source>Invalid world directory: %1</source>
+        <translation>世界目录无效：%1</translation>
+    </message>
+    <message>
+        <source>Unsafe output file: %1</source>
+        <translation>输出文件可能覆盖存档或配置：%1</translation>
+    </message>
+    <message>
+        <source>Cannot initialize the offscreen renderer.</source>
+        <translation>无法初始化离屏渲染器。</translation>
+    </message>
+    <message>
+        <source>Map %1/%2 · %3%</source>
+        <translation>地图 %1/%2 · %3%</translation>
+    </message>
+    <message>
+        <source> · %1 tiles written</source>
+        <translation> · 已写入 %1 张瓦片</translation>
+    </message>
+    <message>
+        <source>Export complete. Output path:</source>
+        <translation>导出完成。输出路径如下</translation>
+    </message>
+</context>
+<context>
     <name>ChunkEditService</name>
     <message>
         <source>The world database is not open.</source>
@@ -861,6 +1000,10 @@
         <source>The image or destination is invalid.</source>
         <translation>图片或目标位置无效。</translation>
     </message>
+    <message>
+        <source>Could not write the PNG image.</source>
+        <translation>无法写入 PNG 图片。</translation>
+    </message>
 </context>
 <context>
     <name>FileDialogSupport</name>
@@ -1274,10 +1417,6 @@
         <translation>导入区块</translation>
     </message>
     <message>
-        <source>Save screenshot</source>
-        <translation type="unfinished">保存截图</translation>
-    </message>
-    <message>
         <source>Map operation completed</source>
         <translation>地图操作已完成</translation>
     </message>
@@ -1286,12 +1425,16 @@
         <translation>地图操作失败</translation>
     </message>
     <message>
-        <source>Save failed</source>
-        <translation>保存失败</translation>
+        <source>Export PNG</source>
+        <translation>导出 PNG 图片</translation>
     </message>
     <message>
-        <source>Save successful</source>
-        <translation>保存成功</translation>
+        <source>Could not start the map export.</source>
+        <translation>无法开始地图导出。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
     </message>
     <message>
         <source>Loading region…</source>
@@ -1361,14 +1504,6 @@
         <translation>传送命令</translation>
     </message>
     <message>
-        <source>Save selection screenshot</source>
-        <translation type="unfinished">保存选区截图</translation>
-    </message>
-    <message>
-        <source>Save screenshot</source>
-        <translation type="unfinished">保存截图</translation>
-    </message>
-    <message>
         <source>View in 3D</source>
         <translation type="unfinished">在 3D 中查看</translation>
     </message>
@@ -1379,6 +1514,10 @@
 </context>
 <context>
     <name>MapController</name>
+    <message>
+        <source>Exporting PNG…</source>
+        <translation>正在导出 PNG 图片…</translation>
+    </message>
     <message>
         <source>Deleting selected chunks…</source>
         <translation>正在删除所选区块……</translation>
@@ -1450,6 +1589,64 @@
     <message>
         <source>The region could not be imported.</source>
         <translation>无法导入区域。</translation>
+    </message>
+</context>
+<context>
+    <name>MapExportConfig</name>
+    <message>
+        <source>Missing or invalid setting at %1.</source>
+        <translation>%1 处的设置缺失或无效。</translation>
+    </message>
+    <message>
+        <source>Unknown setting at %1.</source>
+        <translation>%1 处的设置无法识别。</translation>
+    </message>
+    <message>
+        <source>Expected a JSON style object.</source>
+        <translation>渲染样式必须是 JSON 对象。</translation>
+    </message>
+    <message>
+        <source>A local configuration file is required.</source>
+        <translation>请使用本地配置文件。</translation>
+    </message>
+    <message>
+        <source>Invalid JSON at byte %1 (%2).</source>
+        <translation>JSON 格式错误，字节偏移量为 %1（%2）。</translation>
+    </message>
+</context>
+<context>
+    <name>MapExporter</name>
+    <message>
+        <source>Invalid map export size or resolution.</source>
+        <translation>地图导出尺寸或分辨率无效。</translation>
+    </message>
+    <message>
+        <source>Invalid map export settings.</source>
+        <translation>地图导出设置无效。</translation>
+    </message>
+    <message>
+        <source>Invalid or duplicate map ID: %1</source>
+        <translation>地图 ID 无效或重复：%1</translation>
+    </message>
+    <message>
+        <source>Invalid dimension, layer or projection.</source>
+        <translation>维度、图层或投影无效。</translation>
+    </message>
+    <message>
+        <source>Invalid block height.</source>
+        <translation>方块高度无效。</translation>
+    </message>
+    <message>
+        <source>No indexed chunks in dimension %1.</source>
+        <translation>维度 %1 中没有已索引的区块。</translation>
+    </message>
+    <message>
+        <source>Map exporter or world is unavailable.</source>
+        <translation>地图导出器或世界不可用。</translation>
+    </message>
+    <message>
+        <source>Choose a writable local folder for map export.</source>
+        <translation>请选择可写的本地文件夹用于导出地图。</translation>
     </message>
 </context>
 <context>
@@ -1661,6 +1858,125 @@
     <message>
         <source>Memory usage: %1 MiB</source>
         <translation type="unfinished">内存占用：%1 MiB</translation>
+    </message>
+</context>
+<context>
+    <name>MapScreenshotDialog</name>
+    <message>
+        <source>Overworld</source>
+        <translation>主世界</translation>
+    </message>
+    <message>
+        <source>Nether</source>
+        <translation>下界</translation>
+    </message>
+    <message>
+        <source>The End</source>
+        <translation>末地</translation>
+    </message>
+    <message>
+        <source>Terrain</source>
+        <translation>地形</translation>
+    </message>
+    <message>
+        <source>Biomes</source>
+        <translation>生物群系</translation>
+    </message>
+    <message>
+        <source>Cave</source>
+        <translation>洞穴</translation>
+    </message>
+    <message>
+        <source>Dimension %1</source>
+        <translation>维度 %1</translation>
+    </message>
+    <message>
+        <source>Map export</source>
+        <translation>地图导出</translation>
+    </message>
+    <message>
+        <source>Distant chunks can leave large gaps in a single image. Select a smaller area.</source>
+        <translation>相距较远的区块会在图片中留下大片空白，建议缩小导出范围。</translation>
+    </message>
+    <message>
+        <source>PNG image</source>
+        <translation>PNG 图片</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>导出范围</translation>
+    </message>
+    <message>
+        <source>Current view</source>
+        <translation>当前视口</translation>
+    </message>
+    <message>
+        <source>Selection (%1 chunks)</source>
+        <translation>选区（%1 个区块）</translation>
+    </message>
+    <message>
+        <source>Entire dimension</source>
+        <translation>整个维度</translation>
+    </message>
+    <message>
+        <source>Resolution</source>
+        <translation>输出精度</translation>
+    </message>
+    <message>
+        <source>%1 pixels / block</source>
+        <translation>%1 像素 / 方块</translation>
+    </message>
+    <message>
+        <source>1 block / pixel</source>
+        <translation>1 方块 / 像素</translation>
+    </message>
+    <message>
+        <source>2 blocks / pixel</source>
+        <translation>2 方块 / 像素</translation>
+    </message>
+    <message>
+        <source>4 blocks / pixel</source>
+        <translation>4 方块 / 像素</translation>
+    </message>
+    <message>
+        <source>8 blocks / pixel</source>
+        <translation>8 方块 / 像素</translation>
+    </message>
+    <message>
+        <source>Transparent background for missing chunks</source>
+        <translation>未生成区块使用透明背景</translation>
+    </message>
+    <message>
+        <source>Image dimensions exceed the PNG limit. Reduce the area or resolution.</source>
+        <translation>图片尺寸超出 PNG 限制，请缩小范围或降低输出精度。</translation>
+    </message>
+    <message>
+        <source>No indexed chunks in this dimension. Enable chunk indexing and reopen the world.</source>
+        <translation>该维度没有已索引的区块。请确认已启用区块索引并重新打开世界。</translation>
+    </message>
+    <message>
+        <source>Image too wide. Reduce the area or resolution.</source>
+        <translation>图片过宽，请缩小范围或降低输出精度。</translation>
+    </message>
+    <message>
+        <source>Oblique terrain with the current layer and filters. Selected chunks include their full projected height.</source>
+        <translation>按当前图层和过滤器导出斜视地形。选中区块会保留完整的投影高度。</translation>
+    </message>
+    <message>
+        <source>One PNG image using the current layer and map filters.</source>
+        <translation>使用当前图层和地图筛选设置生成一张 PNG 图片。</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px</source>
+        <translation>%1 × %2 像素</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>导出</translation>
     </message>
 </context>
 <context>
@@ -2011,6 +2327,21 @@
     </message>
 </context>
 <context>
+    <name>OffscreenRenderer</name>
+    <message>
+        <source>Some terrain regions could not be read.</source>
+        <translation>部分地形区域读取失败。</translation>
+    </message>
+    <message>
+        <source>Failed to render or read back the terrain.</source>
+        <translation>地形渲染或图像读回失败。</translation>
+    </message>
+    <message>
+        <source>Could not initialize the offscreen terrain renderer.</source>
+        <translation>无法初始化离屏地形渲染器。</translation>
+    </message>
+</context>
+<context>
     <name>OpenWorldPage</name>
     <message>
         <source>Building world coordinate index</source>
@@ -2262,6 +2593,13 @@
     <message>
         <source>Close</source>
         <translation>关闭</translation>
+    </message>
+</context>
+<context>
+    <name>RegionBaker</name>
+    <message>
+        <source>Failed to read an indexed terrain chunk.</source>
+        <translation>无法读取已索引的地形区块。</translation>
     </message>
 </context>
 <context>
@@ -3028,8 +3366,8 @@
         <translation>编辑选区的生物群系</translation>
     </message>
     <message>
-        <source>Save map screenshot</source>
-        <translation>保存地图截图</translation>
+        <source>Open map export</source>
+        <translation>打开地图导出面板</translation>
     </message>
     <message>
         <source>Open 3D view</source>
@@ -3165,6 +3503,21 @@
 AO %1 | Shadows %2 | Bevel %3</source>
         <translation>
 AO %1 | 阴影 %2 | 倒角 %3</translation>
+    </message>
+</context>
+<context>
+    <name>TileWriter</name>
+    <message>
+        <source>The offline map viewer is missing.</source>
+        <translation>缺少离线地图查看器。</translation>
+    </message>
+    <message>
+        <source>Could not allocate a map tile.</source>
+        <translation>无法为地图瓦片分配内存。</translation>
+    </message>
+    <message>
+        <source>Could not encode or write the map tile.</source>
+        <translation>无法编码或写入地图瓦片。</translation>
     </message>
 </context>
 <context>
@@ -4044,6 +4397,10 @@ Continue?</source>
     <message>
         <source>Immersive mode</source>
         <translation>沉浸浏览模式</translation>
+    </message>
+    <message>
+        <source>Map export</source>
+        <translation>地图导出</translation>
     </message>
     <message>
         <source>Exit selection mode (%1 chunks)</source>

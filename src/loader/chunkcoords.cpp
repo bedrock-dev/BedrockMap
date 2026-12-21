@@ -477,6 +477,34 @@ QImage ChunkCoordsIndex::overviewImage(int dimension, const QRect& chunks, const
     return result;
 }
 
+bool ChunkCoordsIndex::intersectsChunks(int dimension, const QRect& chunks) const {
+    auto lock = lockForInteractive();
+    const auto dim = regions_by_dimension_.find(dimension);
+    if (dim == regions_by_dimension_.end() || chunks.isEmpty()) return false;
+    const auto first = CoordsRegion::fromChunk({chunks.left(), chunks.top(), dimension});
+    const int step = CoordsRegion::SIZE;
+    const auto& pages = dim->second;
+    const qint64 count = (1LL + (chunks.right() - first.x()) / step) * (1LL + (chunks.bottom() - first.z()) / step);
+    // Avoid traversing the empty space between distant islands.
+    if (count > qint64(pages.size())) {
+        for (const auto& page : pages)
+            if (chunks.intersects(QRect(page.x(), page.z(), step, step))) return true;
+        return false;
+    }
+    for (int x = first.x(); x <= chunks.right(); x += step) {
+        for (int z = first.z(); z <= chunks.bottom(); z += step) {
+            const auto page = pages.find(CoordsRegion(x, z));
+            if (page == pages.end()) continue;
+            auto rect = chunks.intersected(QRect(x, z, step, step));
+            if (rect.width() > constant::RW || rect.height() > constant::RW) return true;
+            for (int i = rect.left(); i <= rect.right(); ++i)
+                for (int j = rect.top(); j <= rect.bottom(); ++j)
+                    if (containsUnlocked({i, j, dimension})) return true;
+        }
+    }
+    return false;
+}
+
 std::vector<bl::chunk_pos> ChunkCoordsIndex::terrainRegions(int dimension, const QRect& regions) const {
     auto lock = lockForInteractive();
     const auto dim = regions_by_dimension_.find(dimension);

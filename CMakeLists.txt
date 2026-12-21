@@ -29,26 +29,15 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -finput-charset=utf-8 -fexec-charset=utf
 # Private Qt modules are an intentional part of the scene-graph backend.
 set(QT_NO_PRIVATE_MODULE_WARNING ON)
 
-# External dependencies
-find_package(Qt6 REQUIRED COMPONENTS
-    Core
-    CorePrivate
-    Concurrent
-    Qml
-    Quick
-    QuickPrivate
-    GuiPrivate
-    QuickDialogs2Private
-    QuickDialogs2UtilsPrivate
-    QuickTemplates2Private
-    ShaderTools
-    Svg
-    Network
-    LinguistTools
-)
-
-qt_policy(SET QTP0001 NEW)
-qt_policy(SET QTP0004 NEW)
+option(BEDROCKMAP_BUILD_GUI "Build the Qt Quick application" ON)
+find_package(Qt6 REQUIRED COMPONENTS Core CorePrivate Concurrent Gui GuiPrivate ShaderTools Network)
+if(BEDROCKMAP_BUILD_GUI)
+    find_package(Qt6 REQUIRED COMPONENTS
+        Qml Quick QuickPrivate QuickDialogs2Private QuickDialogs2UtilsPrivate
+        QuickTemplates2Private Svg LinguistTools)
+    qt_policy(SET QTP0001 NEW)
+    qt_policy(SET QTP0004 NEW)
+endif()
 
 if(EMSCRIPTEN)
     # Optimize the project and its data library for download size in web releases.
@@ -65,21 +54,6 @@ add_subdirectory(${BEDROCK_LEVEL_ROOT} bedrock-level)
 # Shared resources and version metadata
 set(APP_ICON_RESOURCE_WINDOWS "${PROJECT_SOURCE_DIR}/icon.rc")
 set(BEDROCKMAP_RESOURCE_PREFIX "/bedrockmap")
-
-# Assets keep their paths relative to res/ under one application prefix.
-file(GLOB_RECURSE BEDROCKMAP_RESOURCE_FILES CONFIGURE_DEPENDS
-    "${PROJECT_SOURCE_DIR}/res/*.png"
-    "${PROJECT_SOURCE_DIR}/res/*.jpg"
-    "${PROJECT_SOURCE_DIR}/res/*.svg"
-)
-list(APPEND BEDROCKMAP_RESOURCE_FILES
-    "${PROJECT_SOURCE_DIR}/res/fonts/JetBrainsMono-Regular.ttf"
-)
-if(ANDROID)
-    list(APPEND BEDROCKMAP_RESOURCE_FILES
-        "${PROJECT_SOURCE_DIR}/res/fonts/MiSans-Regular.ttf"
-    )
-endif()
 
 set(COLOR_FILES
     "${BEDROCK_LEVEL_ROOT}/data/block_color.json"
@@ -153,8 +127,170 @@ endif()
 
 # QZipReader and QZipWriter are Qt Core private APIs in this Qt version.
 target_link_libraries(BedrockMapCore PRIVATE Qt6::CorePrivate)
+# Use Qt's bundled PNG on SDKs that ship it, otherwise the platform libpng.
+find_package(Qt6BundledLibpng QUIET)
+if(TARGET Qt6::BundledLibpng)
+    target_link_libraries(BedrockMapCore PRIVATE Qt6::BundledLibpng)
+    target_compile_definitions(BedrockMapCore PRIVATE BEDROCKMAP_QT_PNG)
+else()
+    find_package(PNG REQUIRED)
+    target_link_libraries(BedrockMapCore PRIVATE PNG::PNG)
+endif()
 
 target_compile_definitions(BedrockMapCore PUBLIC ${BEDROCKMAP_COMMON_DEFINITIONS})
+
+# Shared terrain GPU code and export jobs. No Qt Quick or QML dependency.
+add_library(BedrockMapRender STATIC
+    src/include/gpu/terrainshader.h
+    src/include/export/mapexporter.h
+    src/gpu/terrainshader.cpp
+    src/gpu/offscreenrenderer.cpp
+    src/gpu/offscreenrenderer.h
+    src/export/mapexporter.cpp
+    src/export/maptilewriter.cpp
+    src/export/maptilewriter.h
+)
+target_link_libraries(BedrockMapRender PUBLIC BedrockMapCore PRIVATE Qt6::GuiPrivate)
+target_include_directories(BedrockMapRender PRIVATE
+    "${PROJECT_SOURCE_DIR}/src"
+    "${Qt6Gui_DIR}/../../../include/QtGui/${Qt6Gui_VERSION}/QtGui"
+)
+
+qt_add_resources(BedrockMapRender color_tables
+    PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/data/colors"
+    BASE "${BEDROCK_LEVEL_ROOT}/data"
+    FILES ${COLOR_FILES}
+)
+
+file(GLOB_RECURSE MAP_VIEWER_FILES CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/res/mapviewer/*")
+file(GLOB_RECURSE LEAFLET_FILES CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/third/leaflet/*")
+qt_add_resources(BedrockMapRender map_viewer
+    PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/mapviewer"
+    BASE "${PROJECT_SOURCE_DIR}/res/mapviewer"
+    FILES ${MAP_VIEWER_FILES})
+qt_add_resources(BedrockMapRender leaflet
+    PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/mapviewer/leaflet"
+    BASE "${PROJECT_SOURCE_DIR}/third/leaflet"
+    FILES ${LEAFLET_FILES})
+
+set(_terrain_lighting_defines)
+if(ANDROID)
+    set(_terrain_lighting_defines TERRAIN_MOBILE_LIGHTING)
+endif()
+
+qt_add_shaders(BedrockMapRender terrain_shaders
+    DEFINES ${_terrain_lighting_defines}
+    PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
+    BASE "${PROJECT_SOURCE_DIR}/src/gpu/shaders"
+    # BATCHABLE lets Qt Quick's scene graph accept the vertex stage as a
+    # batchable material; the keyword form is required here, not -b.
+    BATCHABLE
+    # Ship DXBC in the QSB on Windows. The terrain fragment shader has AO and
+    # shadow marches; compiling it through D3DCompiler at first paint blocked
+    # the render thread for several seconds.
+    PRECOMPILE
+    # GLES 3 provides explicit texture LOD and integer operations natively.
+    GLSL "300 es,120,150"
+    OPTIONS --qt6
+    FILES
+        src/gpu/shaders/terrainarray.vert
+        src/gpu/shaders/terrainarray.frag
+        src/gpu/shaders/oblique.frag
+)
+
+# Specialize the expensive loops at build time. Keep one source and the same
+# resource bindings for every combination of the two independent settings.
+set(_terrain_lite TERRAIN_NO_AO TERRAIN_NO_SHADOW)
+set(_terrain_shadow TERRAIN_NO_AO ${_terrain_lighting_defines})
+set(_terrain_ao TERRAIN_NO_SHADOW ${_terrain_lighting_defines})
+set(_terrain_fragments "${CMAKE_CURRENT_BINARY_DIR}/.qsb/terrainarray.frag.qsb")
+foreach(variant IN ITEMS lite shadow ao)
+    set(fragment "terrainarray_${variant}.frag.qsb")
+    qt_add_shaders(BedrockMapRender terrain_${variant}
+        PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
+        PRECOMPILE
+        GLSL "300 es,120,150"
+        OPTIONS --qt6
+        DEFINES ${_terrain_${variant}}
+        FILES src/gpu/shaders/terrainarray.frag
+        OUTPUTS ${fragment}
+    )
+    list(APPEND _terrain_fragments "${CMAKE_CURRENT_BINARY_DIR}/.qsb/${fragment}")
+endforeach()
+
+# Platform: Windows / MinGW
+# OFF by default: -g1 keeps crash-handler backtraces symbolized without the
+# ~90MB of full debug info. ON gives full -g for gdb local-variable debugging.
+option(BEDROCKMAP_FULL_DEBUG "Build with full -g debug info (for gdb)" OFF)
+
+if(WIN32)
+    if(MINGW)
+        if(BEDROCKMAP_FULL_DEBUG)
+            set(_dbg_flag -g)
+        else()
+            set(_dbg_flag -g1)
+        endif()
+        foreach(_target BedrockMapCore BedrockMapRender)
+            target_compile_options(${_target} PRIVATE ${_dbg_flag} -fno-omit-frame-pointer)
+        endforeach()
+        # The crash handler lives in the core. ntdll provides
+        # RtlLookupFunctionEntry/RtlVirtualUnwind; the vendored libbacktrace
+        # reads the executable's DWARF so the toolchain needs no extra package.
+        enable_language(C)
+        add_subdirectory(${PROJECT_SOURCE_DIR}/third/libbacktrace libbacktrace)
+        target_compile_definitions(BedrockMapCore PUBLIC BEDROCKMAP_ENABLE_CRASH_HANDLER=1)
+        target_link_libraries(BedrockMapCore PUBLIC backtrace ntdll)
+    endif()
+endif()
+
+# Release trimming
+if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel")
+    target_compile_definitions(BedrockMapCore PRIVATE QT_NO_DEBUG_OUTPUT)
+    target_compile_definitions(BedrockMapRender PRIVATE QT_NO_DEBUG_OUTPUT)
+endif()
+
+if(ANDROID)
+    target_link_libraries(BedrockMapCore PUBLIC log)
+endif()
+
+# Desktop CLI is also available when the Qt Quick application is disabled.
+if(NOT ANDROID AND NOT EMSCRIPTEN)
+    add_executable(BedrockMapCLI src/cli/main.cpp)
+    target_link_libraries(BedrockMapCLI PRIVATE BedrockMapRender)
+    set_target_properties(BedrockMapCLI PROPERTIES AUTOMOC OFF AUTORCC OFF)
+    target_include_directories(BedrockMapCLI SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/third/CLI11")
+    target_compile_definitions(BedrockMapCLI PRIVATE NOMINMAX BEDROCKMAP_VERSION="${BEDROCKMAP_VERSION}")
+endif()
+
+# Target: BedrockMapBenchmark (console, excluded from normal builds)
+add_subdirectory(${PROJECT_SOURCE_DIR}/benchmark)
+
+# Targets: tst_* core tests (excluded from normal builds, run with CTest)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
+    enable_testing()
+    add_subdirectory(${PROJECT_SOURCE_DIR}/test)
+endif()
+
+if(NOT BEDROCKMAP_BUILD_GUI)
+    return()
+endif()
+
+# Assets keep their paths relative to res/ under one application prefix.
+file(GLOB_RECURSE BEDROCKMAP_RESOURCE_FILES CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/res/*.png"
+    "${PROJECT_SOURCE_DIR}/res/*.jpg"
+    "${PROJECT_SOURCE_DIR}/res/*.svg"
+)
+list(APPEND BEDROCKMAP_RESOURCE_FILES
+    "${PROJECT_SOURCE_DIR}/res/fonts/JetBrainsMono-Regular.ttf"
+)
+if(ANDROID)
+    list(APPEND BEDROCKMAP_RESOURCE_FILES
+        "${PROJECT_SOURCE_DIR}/res/fonts/MiSans-Regular.ttf"
+    )
+endif()
 
 # Target: BedrockMap (Qt Quick GUI)
 file(GLOB_RECURSE QML_SOURCE_FILES CONFIGURE_DEPENDS
@@ -166,6 +302,12 @@ file(GLOB_RECURSE BEDROCKMAP_QUICK_SOURCES CONFIGURE_DEPENDS
 )
 
 qt_add_executable(BedrockMap)
+if(WIN32 AND MINGW)
+    target_compile_options(BedrockMap PRIVATE ${_dbg_flag} -fno-omit-frame-pointer)
+endif()
+if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel")
+    target_compile_definitions(BedrockMap PRIVATE QT_NO_DEBUG_OUTPUT)
+endif()
 
 if(EMSCRIPTEN)
     # The browser entry page is maintained in web/, rather than Qt's default shell.
@@ -198,12 +340,6 @@ set_source_files_properties("${PROJECT_SOURCE_DIR}/BedrockMap.svg"
 qt_add_resources(BedrockMap app_icon
     PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}"
     FILES "${PROJECT_SOURCE_DIR}/BedrockMap.svg"
-)
-
-qt_add_resources(BedrockMap color_tables
-    PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/data/colors"
-    BASE "${BEDROCK_LEVEL_ROOT}/data"
-    FILES ${COLOR_FILES}
 )
 
 foreach(qml_file IN LISTS QML_SOURCE_FILES)
@@ -244,7 +380,7 @@ if(WIN32)
 endif()
 
 target_link_libraries(BedrockMap PRIVATE
-    BedrockMapCore
+    BedrockMapRender
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickPrivate
@@ -281,19 +417,10 @@ if(EMSCRIPTEN)
     qt_import_plugins(BedrockMap EXCLUDE_BY_TYPE qmltooling)
 endif()
 
-# Target: BedrockMapBenchmark (console, excluded from normal builds)
-add_subdirectory(${PROJECT_SOURCE_DIR}/benchmark)
-
-# Targets: tst_* core tests (excluded from normal builds, run with CTest)
-if(NOT ANDROID AND NOT EMSCRIPTEN)
-    enable_testing()
-    add_subdirectory(${PROJECT_SOURCE_DIR}/test)
-endif()
-
 # Shared translations
 # The application embeds the catalogs; the core is scanned for its tr() strings.
 qt6_add_translations(TARGETS BedrockMap
-    SOURCE_TARGETS BedrockMap BedrockMapCore
+    SOURCE_TARGETS BedrockMap BedrockMapCore BedrockMapRender
     TS_FILES ${TS_FILES}
     LUPDATE_OPTIONS -locations none
     RESOURCE_PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/i18n"
@@ -304,51 +431,6 @@ qt6_add_translations(TARGETS BedrockMap
 target_include_directories(BedrockMap PRIVATE
     "${Qt6Gui_DIR}/../../../include/QtGui/${Qt6Gui_VERSION}/QtGui"
 )
-
-set(_terrain_lighting_defines)
-if(ANDROID)
-    set(_terrain_lighting_defines TERRAIN_MOBILE_LIGHTING)
-endif()
-
-qt_add_shaders(BedrockMap terrain_shaders
-    DEFINES ${_terrain_lighting_defines}
-    PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
-    BASE "${PROJECT_SOURCE_DIR}/src/quick/shaders"
-    # BATCHABLE lets Qt Quick's scene graph accept the vertex stage as a
-    # batchable material; the keyword form is required here, not -b.
-    BATCHABLE
-    # Ship DXBC in the QSB on Windows. The terrain fragment shader has AO and
-    # shadow marches; compiling it through D3DCompiler at first paint blocked
-    # the render thread for several seconds.
-    PRECOMPILE
-    # GLES 3 provides explicit texture LOD and integer operations natively.
-    GLSL "300 es,120,150"
-    OPTIONS --qt6
-    FILES
-        src/quick/shaders/terrainarray.vert
-        src/quick/shaders/terrainarray.frag
-        src/quick/shaders/oblique.frag
-)
-
-# Specialize the expensive loops at build time. Keep one source and the same
-# resource bindings for every combination of the two independent settings.
-set(_terrain_lite TERRAIN_NO_AO TERRAIN_NO_SHADOW)
-set(_terrain_shadow TERRAIN_NO_AO ${_terrain_lighting_defines})
-set(_terrain_ao TERRAIN_NO_SHADOW ${_terrain_lighting_defines})
-set(_terrain_fragments "${CMAKE_CURRENT_BINARY_DIR}/.qsb/terrainarray.frag.qsb")
-foreach(variant IN ITEMS lite shadow ao)
-    set(fragment "terrainarray_${variant}.frag.qsb")
-    qt_add_shaders(BedrockMap terrain_${variant}
-        PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
-        PRECOMPILE
-        GLSL "300 es,120,150"
-        OPTIONS --qt6
-        DEFINES ${_terrain_${variant}}
-        FILES src/quick/shaders/terrainarray.frag
-        OUTPUTS ${fragment}
-    )
-    list(APPEND _terrain_fragments "${CMAKE_CURRENT_BINARY_DIR}/.qsb/${fragment}")
-endforeach()
 
 qt_add_shaders(BedrockMap voxel_rhi_shaders
     PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
@@ -377,7 +459,7 @@ if(WIN32)
         COMMENT "Checking precompiled shaders contain DXBC"
         VERBATIM
     )
-    # The .qsb files are generated by BedrockMap itself, so the check runs
+    # The .qsb files are generated by the render and GUI targets, so the check runs
     # after it instead of gating it. Until it passes, the stamp is missing and
     # every build fails again.
     add_custom_target(BedrockMap_shader_check ALL DEPENDS "${_qsb_check_stamp}")
@@ -415,37 +497,5 @@ if(ANDROID)
     endif()
     set_property(TARGET BedrockMap PROPERTY QT_QML_ROOT_PATH "${PROJECT_SOURCE_DIR}/src/qml")
     set_property(TARGET BedrockMap PROPERTY QT_ANDROID_COMPILE_SDK_VERSION "${BEDROCKMAP_ANDROID_COMPILE_SDK}")
-    target_link_libraries(BedrockMapCore PUBLIC log)
     qt_import_plugins(BedrockMap EXCLUDE_BY_TYPE qmltooling styles)
-endif()
-
-# Platform: Windows / MinGW
-# OFF by default: -g1 keeps crash-handler backtraces symbolized without the
-# ~90MB of full debug info. ON gives full -g for gdb local-variable debugging.
-option(BEDROCKMAP_FULL_DEBUG "Build with full -g debug info (for gdb)" OFF)
-
-if(WIN32)
-    if(MINGW)
-        if(BEDROCKMAP_FULL_DEBUG)
-            set(_dbg_flag -g)
-        else()
-            set(_dbg_flag -g1)
-        endif()
-        foreach(_target BedrockMapCore BedrockMap)
-            target_compile_options(${_target} PRIVATE ${_dbg_flag} -fno-omit-frame-pointer)
-        endforeach()
-        # The crash handler lives in the core. ntdll provides
-        # RtlLookupFunctionEntry/RtlVirtualUnwind; the vendored libbacktrace
-        # reads the executable's DWARF so the toolchain needs no extra package.
-        enable_language(C)
-        add_subdirectory(${PROJECT_SOURCE_DIR}/third/libbacktrace libbacktrace)
-        target_compile_definitions(BedrockMapCore PUBLIC BEDROCKMAP_ENABLE_CRASH_HANDLER=1)
-        target_link_libraries(BedrockMapCore PUBLIC backtrace ntdll)
-    endif()
-endif()
-
-# Release trimming
-if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel")
-    target_compile_definitions(BedrockMapCore PRIVATE QT_NO_DEBUG_OUTPUT)
-    target_compile_definitions(BedrockMap PRIVATE QT_NO_DEBUG_OUTPUT)
 endif()

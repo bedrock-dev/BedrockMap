@@ -244,7 +244,7 @@ Item {
             canvas.openBiomePicker()
             return
         case "screenshot":
-            canvas.openScreenshotDialog()
+            screenshotPanel.open()
             return
         case "openVoxel":
             toggleVoxelView()
@@ -451,7 +451,7 @@ Item {
         immersiveMode = false
         restoreSection()
         const route = session ? session.workspaceRoute : "root"
-        childPages.reset(childPages.routeDefinition(route) ? route : "root")
+        childPages.reset(childPages.routeDefinition(route) ? route : "root");
         // onSectionChanged closes the panels only when leaving the map section.
         layerPanelOpen = false
         mapFilterPanelOpen = false
@@ -796,6 +796,13 @@ Item {
                     }
 
                     AppIconButton {
+                        enabled: !canvas.importActive && !canvas.inputBlocked
+                        iconName: "camera"
+                        label: qsTr("Map export")
+                        onClicked: screenshotPanel.open()
+                    }
+
+                    AppIconButton {
                         visible: Theme.touch && !canvas.browseOnly
                         enabled: !canvas.importActive && !canvas.inputBlocked
                         iconName: "selection"
@@ -836,6 +843,13 @@ Item {
         z: 40
         active: !!workspace.session && workspace.session.saving
         text: qsTr("Saving world…")
+    }
+
+    MapScreenshotDialog {
+        id: screenshotPanel
+        controller: workspace.mapController
+        oblique: canvas.browseOnly
+        onExportRequested: (area, pixelsPerChunk, transparent) => canvas.choosePng(area, pixelsPerChunk, transparent)
     }
 
     AppDialog {

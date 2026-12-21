@@ -615,7 +615,7 @@ void TerrainDataProvider::sampleTile(const TerrainTileKey& key, std::shared_ptr<
     // crosses to the worker, and the queued callback is bound to the provider.
     tile_pool_.start([this, key, ticket, lease = std::move(lease)] {
         const auto tile = TerrainTiles::buildSnapshot(*lease, {key.regionX, key.regionZ, key.dimension}, key.blocksPerTexel, key.layer,
-                                                      settings_, key.projection);
+                                                      settings_.renderStyle, key.projection);
         QMetaObject::invokeMethod(
             this,
             [this, key, ticket, revision = lease->revision, tile] {

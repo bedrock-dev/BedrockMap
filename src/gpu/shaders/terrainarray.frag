@@ -23,7 +23,7 @@ void main() {
     int flags;
     int state = terrainSample(world, lod, address, color, heights, metadata, flags);
     if (state != TILE_RESIDENT || (flags & MISSING_CHUNK) != 0) {
-        fragColor = vec4(withTerrainOutline(emptyColor(world), world), 1.0);
+        fragColor = vec4(withTerrainOutline(emptyColor(world), world), 1.0) * uChecker.a;
         return;
     }
     vec3 background = uVoidOptions.x > 0.5 ? emptyColor(world) : voidColor();

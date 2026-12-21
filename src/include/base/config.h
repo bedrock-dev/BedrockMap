@@ -14,6 +14,7 @@
 #include <optional>
 
 #include "geometry.h"
+#include "render/renderstyle.h"
 
 using region_pos = bl::chunk_pos;
 
@@ -70,36 +71,11 @@ namespace setting {
         // Qt Quick RHI backend: automatic, opengl, vulkan or d3d11.
         QString renderBackend{"automatic"};
         bool gpuOrthographicView{false};  // Orthographic heightfield camera.
-#ifdef Q_OS_ANDROID
-        float gpuAoStrength{0.0f};  // Mobile defaults to AO off.
-#else
-        float gpuAoStrength{0.15f};  // Ambient occlusion strength.
-#endif
-        int gpuAoSteps{8};                 // AO quality presets: 2, 4 or 8.
-        float gpuBevelStrength{1.0f};      // Bevel depth.
-        float gpuBevelWidth{1.0f};         // Bevel width multiplier.
-        float gpuSaturation{1.05f};        // Output saturation.
-        float gpuBrightness{1.1f};         // Output brightness.
-        bool gpuGrassHeightEnabled{true};  // Blend grass/foliage above a height threshold.
-        float gpuGrassHeightBase{80.0f};
-        QString gpuGrassHeightColor{"#dd2222"};
-        float gpuGrassHeightRange{320.0f};
-#ifdef Q_OS_ANDROID
-        float gpuShadowStrength{0.0f};  // Mobile defaults to shadows off.
-        bool gpuShadowGaps{false};
-#else
-        float gpuShadowStrength{0.7f};  // Composes with cpuShadowLevel.
-        bool gpuShadowGaps{true};
-#endif
-        int gpuShadowStep{8};             // Shader step is 2.0 / this value.
-        float gpuBiomeBlendBlocks{8.0f};  // Biome tint interpolation width in blocks.
+        RenderStyle renderStyle;
         int gpuTileSnapshotCacheSizeMB{32};
         /// Keep full-resolution map tiles further out when zooming, at the cost
         /// of more GPU memory and tile building. See TerrainQuickItem::blocksPerTexelFor().
         bool gpuHighDetailMap{false};
-
-        // Terrain shading
-        int cpuShadowLevel{128};
 
         // Map
 #ifndef NDEBUG
@@ -124,9 +100,6 @@ namespace setting {
         QString actorBorderColor{"#ff000000"};
         QString chunkEditorHighlightColor{"#ffaa00"};
         int chunkEditorHighlightWidth{8};
-        QString voidMapColor{"#dddddd"};
-        QString tileColorScheme{"dark"};  // Checkerboard palette, independent of the UI theme.
-        bool transparentWater{true};
         QString voxelSelectionColor{"#e641b9dc"};  // 3D preview outline, #AARRGGBB or #RRGGBB.
 
         // Cache
@@ -174,8 +147,6 @@ namespace setting {
         while (scale < 4096 && scale <= value / 2) scale *= 2;
         return scale;
     }
-
-    constexpr int normalizeAoSteps(int value) { return value <= 2 ? 2 : value <= 4 ? 4 : 8; }
 
     /// Latest successfully saved settings. Read on the GUI thread and copy into sessions or worker requests.
     [[nodiscard]] const Settings& saved();

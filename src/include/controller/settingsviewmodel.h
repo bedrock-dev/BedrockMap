@@ -101,26 +101,26 @@ class SettingsViewModel final : public QObject {
     QString backgroundImage() const { return values_.backgroundImage; }
     double backgroundImageOpacity() const { return values_.backgroundImageOpacity; }
     bool gpuOrthographicView() const { return values_.gpuOrthographicView; }
-    double gpuShadowStrength() const { return values_.gpuShadowStrength; }
-    double gpuAoStrength() const { return values_.gpuAoStrength; }
-    int gpuAoSteps() const { return values_.gpuAoSteps; }
-    double gpuBevelStrength() const { return values_.gpuBevelStrength; }
-    double gpuBevelWidth() const { return values_.gpuBevelWidth; }
-    double gpuSaturation() const { return values_.gpuSaturation; }
-    double gpuBrightness() const { return values_.gpuBrightness; }
-    double gpuBiomeBlendBlocks() const { return values_.gpuBiomeBlendBlocks; }
-    bool gpuShadowGaps() const { return values_.gpuShadowGaps; }
-    int gpuShadowStep() const { return values_.gpuShadowStep; }
+    double gpuShadowStrength() const { return values_.renderStyle.shadow.strength; }
+    double gpuAoStrength() const { return values_.renderStyle.ao.strength; }
+    int gpuAoSteps() const { return values_.renderStyle.ao.steps; }
+    double gpuBevelStrength() const { return values_.renderStyle.bevel.strength; }
+    double gpuBevelWidth() const { return values_.renderStyle.bevel.width; }
+    double gpuSaturation() const { return values_.renderStyle.color.saturation; }
+    double gpuBrightness() const { return values_.renderStyle.color.brightness; }
+    double gpuBiomeBlendBlocks() const { return values_.renderStyle.color.biomeBlendBlocks; }
+    bool gpuShadowGaps() const { return values_.renderStyle.shadow.gaps; }
+    int gpuShadowStep() const { return values_.renderStyle.shadow.step; }
     int gpuTileSnapshotCacheSizeMB() const { return values_.gpuTileSnapshotCacheSizeMB; }
     bool gpuHighDetailMap() const { return values_.gpuHighDetailMap; }
-    int cpuShadowLevel() const { return values_.cpuShadowLevel; }
+    int cpuShadowLevel() const { return values_.renderStyle.shadow.level; }
     int minimumScaleLevel() const { return values_.minimumScaleLevel; }
     int maximumScaleLevel() const { return values_.maximumScaleLevel; }
     double panInertia() const { return values_.panInertia; }
     QString gridLineColor() const { return values_.gridLineColor; }
     QString mapSelectionColor() const { return values_.mapSelectionColor; }
-    QString voidMapColor() const { return values_.voidMapColor; }
-    QString tileColorScheme() const { return values_.tileColorScheme; }
+    QString voidMapColor() const { return values_.renderStyle.voidColor; }
+    QString tileColorScheme() const { return values_.renderStyle.tileColorScheme; }
     int actorRenderStyle() const { return values_.actorRenderStyle; }
     int actorBorderWidth() const { return values_.actorBorderWidth; }
     QString actorBorderColor() const { return values_.actorBorderColor; }
@@ -132,11 +132,11 @@ class SettingsViewModel final : public QObject {
     bool loadGlobalData() const { return values_.loadGlobalData; }
     bool filterEmptyMapItems() const { return values_.filterEmptyMapItems; }
     int maxGlobalDataLoadCount() const { return values_.maxGlobalDataLoadCount; }
-    bool transparentWater() const { return values_.transparentWater; }
-    bool gpuGrassHeightEnabled() const { return values_.gpuGrassHeightEnabled; }
-    double gpuGrassHeightBase() const { return values_.gpuGrassHeightBase; }
-    double gpuGrassHeightRange() const { return values_.gpuGrassHeightRange; }
-    QString gpuGrassHeightColor() const { return values_.gpuGrassHeightColor; }
+    bool transparentWater() const { return values_.renderStyle.transparentWater; }
+    bool gpuGrassHeightEnabled() const { return values_.renderStyle.grass.enabled; }
+    double gpuGrassHeightBase() const { return values_.renderStyle.grass.base; }
+    double gpuGrassHeightRange() const { return values_.renderStyle.grass.range; }
+    QString gpuGrassHeightColor() const { return values_.renderStyle.grass.color; }
     bool checkUpdate() const { return values_.checkUpdate; }
     bool scanLeviPath() const { return values_.scanLeviPath; }
     bool startupNoticeRequired() const { return startup_notice_required_; }

@@ -21,6 +21,7 @@
 #include "loguru/loguru.hpp"
 #include "magic-enum/magic_enum.hpp"
 #include "model/chunkarea.h"
+#include "render/oblique.h"
 
 namespace {
     struct RegionFootprint {
@@ -134,6 +135,59 @@ void MapController::setTransparentVoid(bool enabled) {
 }
 
 MapCameraState MapController::cameraState() const { return map_view_state_.cameraState(); }
+
+MapExportEntry MapController::exportEntry(int area, bool outline) const {
+    MapExportEntry entry;
+    const auto camera = map_view_state_.cameraState();
+    entry.content = {dimension(),
+                     static_cast<MapLayer>(layer()),
+                     camera.oblique ? TerrainProjection::Oblique : TerrainProjection::TopDown,
+                     loader_->filter(),
+                     transparentVoid(),
+                     outline};
+    if (area == 0)
+        entry.area =
+            MapExportArea::viewport(camera.center, map_view_state_.viewportSize(), camera.pixelsPerChunk, entry.content.projection);
+    else if (area == 1)
+        entry.area = MapExportArea::selection(map_view_state_.selection().region());
+    return entry;
+}
+
+QSize MapController::screenshotSize(int area, int pixelsPerChunk) const {
+    if (!loader_ || area < 0 || area > 2) return {};
+    MapExportJob plan;
+    plan.output.pixelsPerChunk = pixelsPerChunk;
+    return plan.imageSize(*loader_, exportEntry(area, false));
+}
+
+bool MapController::startPngExport(int area, const MapOutputConfig& output, bool outline, ExportJob job) {
+    if (output.tiled()) return false;
+    if (!job || !loader_ || area < 0 || area > 2 || operationRunning() || region_import_.active() || region_import_.loading()) return false;
+    MapExportJob plan;
+    plan.style = settings().renderStyle;
+    plan.execution = {settings().threadCount, settings().gpuTileSnapshotCacheSizeMB};
+    plan.output = output;
+    plan.maps.push_back(exportEntry(area, outline));
+    std::vector<MapExportRequest> requests;
+    if (!plan.prepare(*loader_, requests).isEmpty()) return false;
+    const auto& chunks = requests.front().sourceChunks;
+    export_progress_ = std::make_shared<MapExportProgress>();
+    const bool started = startRegionOperation(
+        tr("Exporting PNG…"),
+        [job = std::move(job), plan = std::move(plan), progress = export_progress_](AsyncLevelLoader& loader, const QRegion&, int) {
+            const QString error = job(loader, plan, *progress);
+            return SelectionOperationResult::status(error.isEmpty(), error);
+        },
+        chunks, dimension(), QStringLiteral("map_png"));
+    if (!started) export_progress_.reset();
+    return started;
+}
+
+double MapController::mapExportProgress() const { return export_progress_ ? export_progress_->percent.load() : 0.0; }
+
+void MapController::cancelMapExport() {
+    if (export_progress_) export_progress_->canceled = true;
+}
 
 bool MapController::hasSelection() const { return !map_view_state_.selection().isEmpty(); }
 
@@ -670,7 +724,9 @@ void MapController::finishSelectionOperation() {
     operation_region_ = {};
     operation_name_.clear();
     operation_text_.clear();
+    const auto progress = std::exchange(export_progress_, {});
     emit operationChanged();
+    if (progress && progress->canceled) return;
     if (!result.success) {
         emit operationFailed(result.error.isEmpty() ? QStringLiteral("The map operation failed.") : result.error);
         return;
@@ -693,6 +749,7 @@ void MapController::finishSelectionOperation() {
 }
 
 QFuture<void> MapController::prepareClose() {
+    cancelMapExport();
     setEditingBlocked(true);
     setLevelLoader(nullptr);
     disconnect(&operation_watcher_, nullptr, this, nullptr);
@@ -700,6 +757,7 @@ QFuture<void> MapController::prepareClose() {
 }
 
 void MapController::waitForOperation() {
+    cancelMapExport();
     region_import_.cancel();
     region_import_.waitForLoad();
     if (operation_watcher_.isRunning()) operation_watcher_.waitForFinished();

@@ -177,7 +177,7 @@ int TerrainTiles::texelsPerRegion(int blocks_per_texel) {
 }
 
 TerrainTileSnapshot TerrainTiles::buildSnapshot(const ChunkRegion& region, const region_pos& pos, int blocks_per_texel, int layer,
-                                                const setting::Settings& settings, TerrainProjection projection) {
+                                                const RenderStyle& style, TerrainProjection projection) {
     if (projection == TerrainProjection::Oblique) {
         if (region.obliqueLayer != layer) return {};
         return {pos, 1, layer, region.obliqueImage, {}, region.chunk_bit_map_.any(), {}, projection};
@@ -192,11 +192,11 @@ TerrainTileSnapshot TerrainTiles::buildSnapshot(const ChunkRegion& region, const
                              region.chunk_bit_map_.any(),
                              region.HSAs_};
     if (tile.color.isNull() || tile.surface.isNull()) return tile;
-    const QRgb voidColor = QColor(settings.voidMapColor).rgb();
+    const QRgb voidColor = QColor(style.voidColor).rgb();
     if (bp == 1)
-        buildDetail(region, tile, voidColor, settings.gpuShadowGaps);
+        buildDetail(region, tile, voidColor, style.shadow.gaps);
     else
-        buildCoarse(region, tile, voidColor, gpuRenderOptionsFromSettings(settings));
+        buildCoarse(region, tile, voidColor, gpuRenderOptionsFromStyle(style));
     return tile;
 }
 

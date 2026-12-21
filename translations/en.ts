@@ -439,6 +439,145 @@
     </message>
 </context>
 <context>
+    <name>CLI</name>
+    <message>
+        <source>Failed to index chunks.</source>
+        <translation>Failed to index chunks.</translation>
+    </message>
+    <message>
+        <source>Indexing: %1 keys, %2 chunks</source>
+        <translation>Indexing: %1 keys, %2 chunks</translation>
+    </message>
+    <message>
+        <source>Export maps from a Bedrock world</source>
+        <translation>Export maps from a Bedrock world</translation>
+    </message>
+    <message>
+        <source>World directory containing level.dat and db</source>
+        <translation>World directory containing level.dat and db</translation>
+    </message>
+    <message>
+        <source>Print live throughput and the final average</source>
+        <translation>Print live throughput and the final average</translation>
+    </message>
+    <message>
+        <source>PNG file or output directory</source>
+        <translation>PNG file or output directory</translation>
+    </message>
+    <message>
+        <source>Empty output path.</source>
+        <translation>Empty output path.</translation>
+    </message>
+    <message>
+        <source>[benchmark] Wall time (ms): world open=%1, index wait=%2, renderer init=%3</source>
+        <translation>[benchmark] Wall time (ms): world open=%1, index wait=%2, renderer init=%3</translation>
+    </message>
+    <message>
+        <source>[benchmark] Bake workers (ms, summed): LevelDB read=%1, decode=%2, other load=%3, terrain bake=%4, chunks=%5</source>
+        <translation>[benchmark] Bake workers (ms, summed): LevelDB read=%1, decode=%2, other load=%3, terrain bake=%4, chunks=%5</translation>
+    </message>
+    <message>
+        <source>[benchmark] Render thread (ms): bake wait=%1, draw commands=%2, submit + readback=%3</source>
+        <translation>[benchmark] Render thread (ms): bake wait=%1, draw commands=%2, submit + readback=%3</translation>
+    </message>
+    <message>
+        <source>[benchmark] Tiles (ms): combine=%1, queue wait=%2</source>
+        <translation>[benchmark] Tiles (ms): combine=%1, queue wait=%2</translation>
+    </message>
+    <message>
+        <source>[benchmark] PNG (ms, summed): encode=%1, file I/O=%2</source>
+        <translation>[benchmark] PNG (ms, summed): encode=%1, file I/O=%2</translation>
+    </message>
+    <message>
+        <source>[benchmark] Encoder (ms): waiting for strips=%1</source>
+        <translation>[benchmark] Encoder (ms): waiting for strips=%1</translation>
+    </message>
+    <message>
+        <source>Render style JSON file</source>
+        <translation>Render style JSON file</translation>
+    </message>
+    <message>
+        <source>Space-separated dimension IDs, or -1 for all</source>
+        <translation>Space-separated dimension IDs, or -1 for all</translation>
+    </message>
+    <message>
+        <source>Inclusive block corners X1 Z1 X2 Z2</source>
+        <translation>Inclusive block corners X1 Z1 X2 Z2</translation>
+    </message>
+    <message>
+        <source>Write only the highest zoom level</source>
+        <translation>Write only the highest zoom level</translation>
+    </message>
+    <message>
+        <source>Omit the offline viewer</source>
+        <translation>Omit the offline viewer</translation>
+    </message>
+    <message>
+        <source>Use an opaque background</source>
+        <translation>Use an opaque background</translation>
+    </message>
+    <message>
+        <source>Tile options require --format tile.</source>
+        <translation>Tile options require --format tile.</translation>
+    </message>
+    <message>
+        <source>Area exceeds the supported coordinate range.</source>
+        <translation>Area exceeds the supported coordinate range.</translation>
+    </message>
+    <message>
+        <source>Invalid dimension. Use -1 alone for all dimensions.</source>
+        <translation>Invalid dimension. Use -1 alone for all dimensions.</translation>
+    </message>
+    <message>
+        <source>[benchmark] Average over %1 s</source>
+        <translation>[benchmark] Average over %1 s</translation>
+    </message>
+    <message>
+        <source>[benchmark] %1% · Last %2 s</source>
+        <translation>[benchmark] %1% · Last %2 s</translation>
+    </message>
+    <message>
+        <source> · %1 keys/s</source>
+        <translation> · %1 keys/s</translation>
+    </message>
+    <message>
+        <source> · %1 tiles/s · %2 tiles written</source>
+        <translation> · %1 tiles/s · %2 tiles written</translation>
+    </message>
+    <message>
+        <source> · %1 MPix/s · %2 pixels rendered</source>
+        <translation> · %1 MPix/s · %2 pixels rendered</translation>
+    </message>
+    <message>
+        <source>No dimensions with indexed chunks.</source>
+        <translation>No dimensions with indexed chunks.</translation>
+    </message>
+    <message>
+        <source>Invalid world directory: %1</source>
+        <translation>Invalid world directory: %1</translation>
+    </message>
+    <message>
+        <source>Unsafe output file: %1</source>
+        <translation>Unsafe output file: %1</translation>
+    </message>
+    <message>
+        <source>Cannot initialize the offscreen renderer.</source>
+        <translation>Cannot initialize the offscreen renderer.</translation>
+    </message>
+    <message>
+        <source>Map %1/%2 · %3%</source>
+        <translation>Map %1/%2 · %3%</translation>
+    </message>
+    <message>
+        <source> · %1 tiles written</source>
+        <translation> · %1 tiles written</translation>
+    </message>
+    <message>
+        <source>Export complete. Output path:</source>
+        <translation>Export complete. Output path:</translation>
+    </message>
+</context>
+<context>
     <name>ChunkEditService</name>
     <message>
         <source>The world database is not open.</source>
@@ -861,6 +1000,10 @@
         <source>The image or destination is invalid.</source>
         <translation>The image or destination is invalid.</translation>
     </message>
+    <message>
+        <source>Could not write the PNG image.</source>
+        <translation>Could not write the PNG image.</translation>
+    </message>
 </context>
 <context>
     <name>FileDialogSupport</name>
@@ -1274,10 +1417,6 @@
         <translation>Import chunks</translation>
     </message>
     <message>
-        <source>Save screenshot</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Map operation completed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1286,12 +1425,16 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Save failed</source>
-        <translation>Save failed</translation>
+        <source>Export PNG</source>
+        <translation>Export PNG</translation>
     </message>
     <message>
-        <source>Save successful</source>
-        <translation>Save successful</translation>
+        <source>Could not start the map export.</source>
+        <translation>Could not start the map export.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Loading region…</source>
@@ -1361,14 +1504,6 @@
         <translation>TP command</translation>
     </message>
     <message>
-        <source>Save selection screenshot</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Save screenshot</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>View in 3D</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1379,6 +1514,10 @@
 </context>
 <context>
     <name>MapController</name>
+    <message>
+        <source>Exporting PNG…</source>
+        <translation>Exporting PNG…</translation>
+    </message>
     <message>
         <source>Deleting selected chunks…</source>
         <translation>Deleting selected chunks…</translation>
@@ -1450,6 +1589,64 @@
     <message>
         <source>The region could not be imported.</source>
         <translation>The region could not be imported.</translation>
+    </message>
+</context>
+<context>
+    <name>MapExportConfig</name>
+    <message>
+        <source>Missing or invalid setting at %1.</source>
+        <translation>Missing or invalid setting at %1.</translation>
+    </message>
+    <message>
+        <source>Unknown setting at %1.</source>
+        <translation>Unknown setting at %1.</translation>
+    </message>
+    <message>
+        <source>Expected a JSON style object.</source>
+        <translation>Expected a JSON style object.</translation>
+    </message>
+    <message>
+        <source>A local configuration file is required.</source>
+        <translation>A local configuration file is required.</translation>
+    </message>
+    <message>
+        <source>Invalid JSON at byte %1 (%2).</source>
+        <translation>Invalid JSON at byte %1 (%2).</translation>
+    </message>
+</context>
+<context>
+    <name>MapExporter</name>
+    <message>
+        <source>Invalid map export size or resolution.</source>
+        <translation>Invalid map export size or resolution.</translation>
+    </message>
+    <message>
+        <source>Invalid map export settings.</source>
+        <translation>Invalid map export settings.</translation>
+    </message>
+    <message>
+        <source>Invalid or duplicate map ID: %1</source>
+        <translation>Invalid or duplicate map ID: %1</translation>
+    </message>
+    <message>
+        <source>Invalid dimension, layer or projection.</source>
+        <translation>Invalid dimension, layer or projection.</translation>
+    </message>
+    <message>
+        <source>Invalid block height.</source>
+        <translation>Invalid block height.</translation>
+    </message>
+    <message>
+        <source>No indexed chunks in dimension %1.</source>
+        <translation>No indexed chunks in dimension %1.</translation>
+    </message>
+    <message>
+        <source>Map exporter or world is unavailable.</source>
+        <translation>Map exporter or world is unavailable.</translation>
+    </message>
+    <message>
+        <source>Choose a writable local folder for map export.</source>
+        <translation>Choose a writable local folder for map export.</translation>
     </message>
 </context>
 <context>
@@ -1661,6 +1858,125 @@
     <message>
         <source>Memory usage: %1 MiB</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MapScreenshotDialog</name>
+    <message>
+        <source>Overworld</source>
+        <translation>Overworld</translation>
+    </message>
+    <message>
+        <source>Nether</source>
+        <translation>Nether</translation>
+    </message>
+    <message>
+        <source>The End</source>
+        <translation>The End</translation>
+    </message>
+    <message>
+        <source>Terrain</source>
+        <translation>Terrain</translation>
+    </message>
+    <message>
+        <source>Biomes</source>
+        <translation>Biomes</translation>
+    </message>
+    <message>
+        <source>Cave</source>
+        <translation>Cave</translation>
+    </message>
+    <message>
+        <source>Dimension %1</source>
+        <translation>Dimension %1</translation>
+    </message>
+    <message>
+        <source>Map export</source>
+        <translation>Map export</translation>
+    </message>
+    <message>
+        <source>Distant chunks can leave large gaps in a single image. Select a smaller area.</source>
+        <translation>Distant chunks can leave large gaps in a single image. Select a smaller area.</translation>
+    </message>
+    <message>
+        <source>PNG image</source>
+        <translation>PNG image</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Area</translation>
+    </message>
+    <message>
+        <source>Current view</source>
+        <translation>Current view</translation>
+    </message>
+    <message>
+        <source>Selection (%1 chunks)</source>
+        <translation>Selection (%1 chunks)</translation>
+    </message>
+    <message>
+        <source>Entire dimension</source>
+        <translation>Entire dimension</translation>
+    </message>
+    <message>
+        <source>Resolution</source>
+        <translation>Resolution</translation>
+    </message>
+    <message>
+        <source>%1 pixels / block</source>
+        <translation>%1 pixels / block</translation>
+    </message>
+    <message>
+        <source>1 block / pixel</source>
+        <translation>1 block / pixel</translation>
+    </message>
+    <message>
+        <source>2 blocks / pixel</source>
+        <translation>2 blocks / pixel</translation>
+    </message>
+    <message>
+        <source>4 blocks / pixel</source>
+        <translation>4 blocks / pixel</translation>
+    </message>
+    <message>
+        <source>8 blocks / pixel</source>
+        <translation>8 blocks / pixel</translation>
+    </message>
+    <message>
+        <source>Transparent background for missing chunks</source>
+        <translation>Transparent background for missing chunks</translation>
+    </message>
+    <message>
+        <source>Image dimensions exceed the PNG limit. Reduce the area or resolution.</source>
+        <translation>Image dimensions exceed the PNG limit. Reduce the area or resolution.</translation>
+    </message>
+    <message>
+        <source>No indexed chunks in this dimension. Enable chunk indexing and reopen the world.</source>
+        <translation>No indexed chunks in this dimension. Enable chunk indexing and reopen the world.</translation>
+    </message>
+    <message>
+        <source>Image too wide. Reduce the area or resolution.</source>
+        <translation>Image too wide. Reduce the area or resolution.</translation>
+    </message>
+    <message>
+        <source>Oblique terrain with the current layer and filters. Selected chunks include their full projected height.</source>
+        <translation>Oblique terrain with the current layer and filters. Selected chunks include their full projected height.</translation>
+    </message>
+    <message>
+        <source>One PNG image using the current layer and map filters.</source>
+        <translation>One PNG image using the current layer and map filters.</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px</source>
+        <translation>%1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translation>Export</translation>
     </message>
 </context>
 <context>
@@ -2011,6 +2327,21 @@
     </message>
 </context>
 <context>
+    <name>OffscreenRenderer</name>
+    <message>
+        <source>Some terrain regions could not be read.</source>
+        <translation>Some terrain regions could not be read.</translation>
+    </message>
+    <message>
+        <source>Failed to render or read back the terrain.</source>
+        <translation>Failed to render or read back the terrain.</translation>
+    </message>
+    <message>
+        <source>Could not initialize the offscreen terrain renderer.</source>
+        <translation>Could not initialize the offscreen terrain renderer.</translation>
+    </message>
+</context>
+<context>
     <name>OpenWorldPage</name>
     <message>
         <source>Building world coordinate index</source>
@@ -2262,6 +2593,13 @@
     <message>
         <source>Close</source>
         <translation type="unfinished">Close</translation>
+    </message>
+</context>
+<context>
+    <name>RegionBaker</name>
+    <message>
+        <source>Failed to read an indexed terrain chunk.</source>
+        <translation>Failed to read an indexed terrain chunk.</translation>
     </message>
 </context>
 <context>
@@ -3028,8 +3366,8 @@
         <translation>Edit selection biome</translation>
     </message>
     <message>
-        <source>Save map screenshot</source>
-        <translation>Save map screenshot</translation>
+        <source>Open map export</source>
+        <translation>Open map export</translation>
     </message>
     <message>
         <source>Open 3D view</source>
@@ -3165,6 +3503,21 @@
 AO %1 | Shadows %2 | Bevel %3</source>
         <translation>
 AO %1 | Shadows %2 | Bevel %3</translation>
+    </message>
+</context>
+<context>
+    <name>TileWriter</name>
+    <message>
+        <source>The offline map viewer is missing.</source>
+        <translation>The offline map viewer is missing.</translation>
+    </message>
+    <message>
+        <source>Could not allocate a map tile.</source>
+        <translation>Could not allocate a map tile.</translation>
+    </message>
+    <message>
+        <source>Could not encode or write the map tile.</source>
+        <translation>Could not encode or write the map tile.</translation>
     </message>
 </context>
 <context>
@@ -4044,6 +4397,10 @@ Continue?</translation>
     <message>
         <source>Immersive mode</source>
         <translation>Immersive mode</translation>
+    </message>
+    <message>
+        <source>Map export</source>
+        <translation>Map export</translation>
     </message>
     <message>
         <source>Exit selection mode (%1 chunks)</source>

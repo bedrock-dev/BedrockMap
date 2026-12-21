@@ -4,7 +4,6 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
-#include <QImage>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QUrl>
@@ -315,11 +314,6 @@ void AppController::openDataManager(const QString& path, const QString& title) {
 }
 
 void AppController::copyWorldToInternal(const QUrl& url) { importWorldToInternal(url, false); }
-
-bool AppController::saveImage(const QUrl& destination, const QImage& image) {
-    if (destination.isEmpty() || image.isNull()) return false;
-    return io::DocumentIo::writePng(destination, image).isEmpty();
-}
 
 void AppController::openMcworldFile(const QUrl& url) { importWorldToInternal(url, true); }
 

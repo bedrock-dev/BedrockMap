@@ -12,6 +12,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
+#include <algorithm>
 #include <functional>
 #include <utility>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "bedrock_key.h"
 #include "controller/regionimportcontroller.h"
 #include "model/mapviewstate.h"
+#include "render/mapexportrequest.h"
 
 class AsyncLevelLoader;
 struct ChunkEditResult;
@@ -59,6 +61,15 @@ class MapController final : public QObject {
     [[nodiscard]] bool transparentVoid() const;
     [[nodiscard]] QVariantMap overlays() const;
     [[nodiscard]] MapCameraState cameraState() const;
+    [[nodiscard]] Q_INVOKABLE QSize screenshotSize(int area, int pixelsPerChunk) const;
+    using ExportJob = std::function<QString(AsyncLevelLoader&, const MapExportJob&, MapExportProgress&)>;
+    bool startPngExport(int area, const MapOutputConfig& output, bool outline, ExportJob job);
+    Q_PROPERTY(int maxPngWidth READ maxPngWidth CONSTANT)
+    [[nodiscard]] int maxPngWidth() const { return MapOutputConfig::maxPngWidth; }
+    Q_INVOKABLE void cancelMapExport();
+    Q_INVOKABLE double mapExportProgress() const;
+    Q_PROPERTY(bool exportingMap READ exportingMap NOTIFY operationChanged)
+    bool exportingMap() const { return bool(export_progress_); }
     [[nodiscard]] bool hasSelection() const;
     [[nodiscard]] int selectionMode() const;
     [[nodiscard]] int selectionChunkCount() const;
@@ -170,6 +181,8 @@ class MapController final : public QObject {
     QString operation_text_;
     QRegion operation_region_;
     QString operation_name_;
+    MapExportEntry exportEntry(int area, bool outline) const;
+    std::shared_ptr<MapExportProgress> export_progress_;
     int operation_dimension_{0};
     bool editing_blocked_{false};
     bool initial_position_applied_{false};

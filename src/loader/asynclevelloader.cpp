@@ -197,7 +197,7 @@ ChunkEditResult AsyncLevelLoader::publishEdit(ChunkEditResult result) {
     if (!result.changed) return result;
     std::map<int, QRegion> changed;
     auto regions = result.affectedRegions;
-    if (settings_.gpuOrthographicView && oblique::shadowStrength(settings_) > 0.f) {
+    if (settings_.gpuOrthographicView && oblique::shadowStrength(settings_.renderStyle) > 0.f) {
         // The region immediately towards -Z can contain receivers of the
         // edited blocks. Keep the actual edit result limited to changed data.
         for (const auto& region : result.affectedRegions) regions.push_back({region.x, region.z - constant::RW, region.dim});
@@ -332,7 +332,7 @@ AsyncLevelLoader::RegionState AsyncLevelLoader::terrainRegionState(const region_
     if (!cached) return state;
     const bool needsProjection = pending_tile_request_.projection == TerrainProjection::Oblique &&
                                  (cached->obliqueLayer != pending_tile_request_.layer || cached->obliqueImage.isNull());
-    const bool needsGaps = !cached->shadow_gaps_ready && pending_tile_request_.needsShadowGaps(map_filter_, settings_);
+    const bool needsGaps = !cached->shadow_gaps_ready && pending_tile_request_.needsShadowGaps(map_filter_, settings_.renderStyle);
     if (!needsProjection && !needsGaps) return state;
     // Reuse the scheduler to upgrade a region baked for a different view.
     if (!region_scheduler_.contains(rp)) region_scheduler_.request(rp, map_filter_, pending_tile_request_);

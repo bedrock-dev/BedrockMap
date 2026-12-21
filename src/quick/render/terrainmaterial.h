@@ -8,9 +8,9 @@
 #include <QSGTexture>
 #include <QSize>
 #include <QVector>
-#include <array>
 #include <memory>
 
+#include "gpu/terrainshader.h"
 #include "render/rendertimings.h"
 
 class QRhi;
@@ -23,31 +23,10 @@ struct TerrainAtlasUpload {
     int layer{0};
 };
 
-struct TerrainArrayUniformBody {
-    std::array<float, 4> view{0.0f, 0.0f, 1.0f, 1.0f};
-    std::array<float, 4> params{128.0f, 256.0f, 0.0f, 1.0f};
-    std::array<float, 4> shade{-1.0f, -1.0f, 0.0f, 8.0f};
-    std::array<float, 4> shadow{0.45f, 0.7f, 0.25f, 0.0f};
-    std::array<float, 4> ao{0.15f, 1.0f, 16.0f, 8.0f};  // Strength, logical pixels per chunk, radius, steps.
-    std::array<float, 4> tint{1.0f, 1.0f, 1.0f, 0.0f};
-    std::array<float, 4> water{0.64f, 0.64f, 0.64f, 0.0f};
-    std::array<float, 4> material{80.0f, 320.0f, 0.0f, 0.0f};
-    std::array<float, 4> grass_color{1.0f, 0.0f, 0.0f, 0.0f};
-    std::array<float, 4> overview{0.0f, 0.0f, 0.0f, 0.0f};
-    std::array<float, 4> checker{20.0f / 255.0f, 20.0f / 255.0f, 20.0f / 255.0f, 1.0f};
-    std::array<float, 4> checker_alternate{40.0f / 255.0f, 40.0f / 255.0f, 40.0f / 255.0f, 1.0f};
-    std::array<float, 4> void_options{0.0f, 0.0f, 0.0f, 0.0f};
-};
-
 class TerrainArrayMaterial final : public QSGMaterial {
    public:
-    struct Lighting {
-        bool ao;
-        bool shadows;
-    };
-
     TerrainArrayMaterial(QSGTexture* color, QSGTexture* surface, QSGTexture* page_table, QSGTexture* overview, QSGTexture* palette,
-                         Lighting lighting);
+                         TerrainLighting lighting);
     ~TerrainArrayMaterial() override;
     [[nodiscard]] QSGTexture* texture(int binding) const;
     void setUniforms(const TerrainArrayUniformBody& body) { body_ = body; }
@@ -62,7 +41,7 @@ class TerrainArrayMaterial final : public QSGMaterial {
     QSGTexture* page_table_{nullptr};
     QSGTexture* overview_{nullptr};
     QSGTexture* palette_{nullptr};
-    const Lighting lighting_;
+    const TerrainLighting lighting_;
 };
 
 /// QSG texture backed by a QRhi texture with queued sub-region uploads.

@@ -19,10 +19,10 @@
 #include "bedrock_key.h"
 #include "magic-enum/magic_enum.hpp"
 #include "model/chunkselection.h"
+#include "render/mapcontent.h"
 
 /// View state (dimension, layer and overlays) for the 2D map.
-struct MapRenderOptions {
-    enum LayerType { Terrain = 0, Biome = 1, Cave = 2 };
+struct MapRenderOptions : MapLayers {
     enum OtherType {
         Grid = 0,
         Coords = 1,

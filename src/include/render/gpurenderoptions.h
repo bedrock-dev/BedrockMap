@@ -3,11 +3,9 @@
 
 #include <array>
 
-namespace setting {
-    struct Settings;
-}
+struct RenderStyle;
 
-/// Shader tunables for TerrainQuickItem, kept independent of Qt Quick types.
+/// Derived shader parameters for interactive and offline terrain rendering.
 struct GpuRenderOptions {
     std::array<float, 3> water_base_color{0.64f, 0.64f, 0.64f};
     std::array<float, 3> grass_height_color{1.0f, 0.0f, 0.0f};
@@ -32,12 +30,10 @@ struct GpuRenderOptions {
     float brightness{1.0f};
     float biome_blend_blocks{8.0f};
     bool flat_shading{false};
-    bool orthographic_view{false};
 };
 
-/// Shader tunables exactly as configured in config.ini, so every GPU renderer
-/// starts from the same numbers.
-[[nodiscard]] GpuRenderOptions gpuRenderOptionsFromSettings(const setting::Settings& settings);
+/// Convert shared appearance values to shader parameters.
+[[nodiscard]] GpuRenderOptions gpuRenderOptionsFromStyle(const RenderStyle& style);
 
 /// One step of the shadow ray towards the sun, matching
 /// constant::SUN_DIRECTION. `stepX`/`stepZ` are world block offsets.

@@ -1,11 +1,13 @@
 #include "loader/chunkregion.h"
 
+#include <QCoreApplication>
 #include <QString>
 #include <algorithm>
 #include <bitset>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -16,6 +18,7 @@
 #include "loader/asynclevelloader.h"
 #include "model/mapviewstate.h"
 #include "palette.h"
+#include "render/mapexportrequest.h"
 #include "render/oblique.h"
 #include "render/rendertimings.h"
 #include "render/terraintiles.h"
@@ -232,31 +235,43 @@ qsizetype ChunkRegion::estimatedBytes() const {
     return bytes + obliqueImage.sizeInBytes();
 }
 
-bool TerrainTileRequest::needsShadowGaps(const MapFilter& filter, const setting::Settings& settings) const {
-    return enabled && projection == TerrainProjection::TopDown && layer == 0 && blocks_per_texel == 1 && settings.gpuShadowGaps &&
-           settings.gpuShadowStrength > 0.f && settings.cpuShadowLevel > 0 && !filter.cave_mode_ && filter.isBlockFilterDefault();
+bool TerrainTileRequest::needsShadowGaps(const MapFilter& filter, const RenderStyle& style) const {
+    return enabled && projection == TerrainProjection::TopDown && layer == 0 && blocks_per_texel == 1 && style.shadow.gaps &&
+           style.shadow.strength > 0.f && style.shadow.level > 0 && !filter.cave_mode_ && filter.isBlockFilterDefault();
 }
 
 void LoadRegionTask::run() {
+    emit finish(
+        bakeRegion(*loader_, pos_, std::move(filter_), tile_request_, loader_->settings().renderStyle, RegionBakeMode::Interactive));
+}
+
+RegionRenderResult bakeRegion(AsyncLevelLoader& loader, region_pos pos, MapFilter filter, TerrainTileRequest request,
+                              const RenderStyle& style, RegionBakeMode mode, const std::atomic_bool* cancel, const QRegion& selection,
+                              QRect blockClip, MapExportTimings* metrics) {
+    const auto localClip = [&](const bl::chunk_pos& p) {
+        return blockClip.isEmpty() ? QRect(0, 0, 16, 16) : blockClip.translated(-p.x * 16, -p.z * 16);
+    };
     auto begin = std::chrono::steady_clock::now();
-    const auto timings = loader_ ? loader_->timings() : std::shared_ptr<RenderTimings>{};
+    const bool terrainOnly = mode == RegionBakeMode::TerrainOnly;
+    const auto timings = terrainOnly ? nullptr : loader.timings();
     const RenderTimingScope region_scope(timings.get(), QStringLiteral("Region bake"));
     auto region = std::make_shared<ChunkRegion>();
-    const bool preview = tile_request_.enabled && tile_request_.projection == TerrainProjection::Oblique;
+    const bool preview = request.enabled && request.projection == TerrainProjection::Oblique;
     if (preview) {
-        region->obliqueLayer = tile_request_.layer;
-        filter_.cave_mode_ = region->obliqueLayer == MapRenderOptions::Cave;
-        if (filter_.cave_mode_) filter_.enable_layer_ = false;
+        region->obliqueLayer = request.layer;
+        filter.cave_mode_ = region->obliqueLayer == MapRenderOptions::Cave;
+        if (filter.cave_mode_) filter.enable_layer_ = false;
     }
-    const auto& settings = loader_->settings();
-    const float shadowStrength = oblique::shadowStrength(settings);
-    const bool shadows = preview && !filter_.cave_mode_ && shadowStrength > 0.f;
+    const float shadowStrength = oblique::shadowStrength(style);
+    const bool shadows = preview && !filter.cave_mode_ && shadowStrength > 0.f;
     oblique::SunStrip sun(shadowStrength);
-    region->shadow_gaps_ready = tile_request_.needsShadowGaps(filter_, settings);
-    const auto policy = bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Actor | bl::chunk_load_policy::HSA;
+    region->shadow_gaps_ready = request.needsShadowGaps(filter, style);
+    const auto policy = terrainOnly ? bl::chunk_load_policy::Terrain
+                                    : bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Actor | bl::chunk_load_policy::HSA;
 
     int64_t raw_read_ns = 0, subchunk_decode_ns = 0, biome_decode_ns = 0, actor_decode_ns = 0, other_decode_ns = 0;
     int chunk_count = 0;
+    qint64 borderReads = 0, borderDecodes = 0, borderChunks = 0;
     std::chrono::steady_clock::duration loading{};
     // Consume each decoded chunk immediately. Holding 64 decoded chunks per
     // worker multiplies the peak memory cost by the size of the thread pool.
@@ -265,27 +280,46 @@ void LoadRegionTask::run() {
         bool seedSun = shadows;
         for (int iz = 0; iz < constant::RW; ++iz) {
             const int z = preview ? constant::RW - 1 - iz : iz;
+            if (cancel && *cancel) return {};
             const int index = x * constant::RW + z;
-            const bl::chunk_pos p{pos_.x + x, pos_.z + z, pos_.dim};
-            if (loader_->chunkPresence(p) == AsyncLevelLoader::ChunkPresence::Absent) continue;
+            const bl::chunk_pos p{pos.x + x, pos.z + z, pos.dim};
+            if (preview && !selection.isEmpty() && !selection.contains(QPoint(p.x, p.z))) continue;
+            if (loader.chunkPresence(p) == AsyncLevelLoader::ChunkPresence::Absent) continue;
             if (seedSun) {
                 // Continue the sunlight sweep from the neighbouring region.
                 // Read only terrain, and only as far as the first receiver needs.
                 const RenderTimingScope sweep(timings.get(), QStringLiteral("Oblique shadow border"));
                 sun.reset();
                 for (int rz = z + oblique::shadowReach / 16; rz >= constant::RW; --rz) {
-                    const bl::chunk_pos caster{p.x, pos_.z + rz, p.dim};
-                    if (loader_->chunkPresence(caster) == AsyncLevelLoader::ChunkPresence::Absent) continue;
-                    const auto border = loader_->readChunk(caster, bl::chunk_load_policy::Terrain);
-                    if (border && border->loaded()) sun.seed(*border, rz, filter_);
+                    const bl::chunk_pos caster{p.x, pos.z + rz, p.dim};
+                    if (!selection.isEmpty() && !selection.contains(QPoint(caster.x, caster.z))) continue;
+                    if (loader.chunkPresence(caster) == AsyncLevelLoader::ChunkPresence::Absent) continue;
+                    const auto startBorder = std::chrono::steady_clock::now();
+                    const auto border = loader.readChunk(caster, bl::chunk_load_policy::Terrain);
+                    if (metrics) {
+                        loading += std::chrono::steady_clock::now() - startBorder;
+                        if (border && border->loaded()) {
+                            const auto& stats = border->load_timings();
+                            borderReads += stats.raw_read_ns;
+                            borderDecodes +=
+                                stats.subchunk_decode_ns + stats.biome_decode_ns + stats.other_decode_ns + stats.actor_decode_ns;
+                            ++borderChunks;
+                        }
+                    }
+                    if (border && border->loaded()) sun.seed(*border, rz, filter, localClip(caster));
                 }
                 seedSun = false;
             }
             const auto start = std::chrono::steady_clock::now();
             RenderTimingScope phase(timings.get(), QStringLiteral("Chunk load"));
-            auto chunk = loader_->readChunk(p, policy);
+            auto chunk = loader.readChunk(p, policy);
             loading += std::chrono::steady_clock::now() - start;
-            if (!chunk || !chunk->loaded()) continue;
+            if (!chunk || !chunk->loaded()) {
+                if (terrainOnly && loader.chunkPresence(p) == AsyncLevelLoader::ChunkPresence::Present)
+                    throw std::runtime_error(
+                        QCoreApplication::translate("RegionBaker", "Failed to read an indexed terrain chunk.").toStdString());
+                continue;
+            }
             ++chunk_count;
             const auto& stats = chunk->load_timings();
             raw_read_ns += stats.raw_read_ns;
@@ -297,27 +331,35 @@ void LoadRegionTask::run() {
             phase.next(QStringLiteral("Read terrain data"));
             region->valid = true;
             region->chunk_bit_map_.set(index);
-            readChunkTerrain(*chunk, filter_, x, z, *region, settings.transparentWater);
+            readChunkTerrain(*chunk, filter, x, z, *region, style.transparentWater);
             if (preview)
-                oblique::drawChunk(region->obliqueImage, *region, *chunk, x, z, shadows ? &sun : nullptr, filter_, settings.gpuAoStrength);
+                oblique::drawChunk(region->obliqueImage, *region, *chunk, x, z, shadows ? &sun : nullptr, filter, style.ao.strength,
+                                   localClip(p));
+            if (terrainOnly) continue;
             phase.next(QStringLiteral("Read actor data"));
-            readChunkActors(*chunk, filter_, *region);
+            readChunkActors(*chunk, filter, *region);
             for (const auto& area : chunk->HSAs()) region->HSAs_.append(area);
         }
     }
 
     if (preview) {
-        const int originY = filter_.enable_layer_ ? filter_.layer + 1 : oblique::referenceY;
-        oblique::crop(region->obliqueImage, filter_.cave_mode_ ? 16 : originY);
+        oblique::crop(region->obliqueImage, oblique::projection(filter, filter.cave_mode_).origin);
     }
     TerrainTileSnapshot tile;
-    if (tile_request_.enabled && region->valid) {
+    if (request.enabled && region->valid) {
         const RenderTimingScope scope(timings.get(), QStringLiteral("Build first tile"));
-        tile = TerrainTiles::buildSnapshot(*region, this->pos_, tile_request_.blocks_per_texel, tile_request_.layer, settings,
-                                           tile_request_.projection);
+        tile = TerrainTiles::buildSnapshot(*region, pos, request.blocks_per_texel, request.layer, style, request.projection);
     }
 
     auto total_end = std::chrono::steady_clock::now();
+    if (metrics) {
+        using namespace std::chrono;
+        metrics->rawRead += raw_read_ns + borderReads;
+        metrics->decode += subchunk_decode_ns + biome_decode_ns + actor_decode_ns + other_decode_ns + borderDecodes;
+        metrics->load += duration_cast<nanoseconds>(loading).count();
+        metrics->bake += duration_cast<nanoseconds>(total_end - begin - loading).count();
+        metrics->chunks += chunk_count + borderChunks;
+    }
     auto load_time = std::chrono::duration_cast<std::chrono::microseconds>(loading).count();
     auto render_time = std::chrono::duration_cast<std::chrono::microseconds>(total_end - begin - loading).count();
     if (chunk_count > 0) {
@@ -325,7 +367,7 @@ void LoadRegionTask::run() {
         render_time /= chunk_count;
     }
     RegionRenderResult result;
-    result.pos = pos_;
+    result.pos = pos;
     result.region = std::move(region);
     result.load_time = load_time;
     const auto mean_load_time = [chunk_count](int64_t total_ns) { return chunk_count > 0 ? total_ns / chunk_count / 1000 : 0; };
@@ -336,7 +378,7 @@ void LoadRegionTask::run() {
     result.other_decode_time = mean_load_time(other_decode_ns);
     result.render_time = render_time;
     result.tile = std::move(tile);
-    emit finish(std::move(result));
+    return result;
 }
 
 int64_t RegionTimer::mean() const {

@@ -183,7 +183,7 @@ QtObject {
         {
             command: "screenshot",
             sequence: "Ctrl+T",
-            description: qsTranslate("ShortcutsPage", "Save map screenshot")
+            description: qsTranslate("ShortcutsPage", "Open map export")
         },
         {
             command: "openVoxel",
