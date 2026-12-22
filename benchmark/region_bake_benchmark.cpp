@@ -142,7 +142,7 @@ namespace benchmark {
         const QString world_path = QString::fromStdString(options.world_path);
         constant::initColorTable();
 
-        AsyncLevelLoader loader;
+        AsyncLevelLoader loader(setting::current());
         loader.setPreloadAllChunkCoords(false);
         loader.setChunkOverviewEnabled(false);
         const std::string xor_key =

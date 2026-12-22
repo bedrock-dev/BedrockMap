@@ -267,7 +267,8 @@ void DataManagerSession::finishSearch() {
 }
 
 void DataManagerSession::open() {
-    if (loading_ || level_ || index_) return;
+    if (closing_ || loading_ || level_ || index_) return;
+    const auto generation = ++scan_generation_;
     setErrorMessage({});
     scanned_keys_ = 0;
     indexed_keys_ = 0;
@@ -276,7 +277,7 @@ void DataManagerSession::open() {
     setLoading(true);
 
     const auto xor_settings = world_database::XorSettings::fromSettings(settings());
-    scan_watcher_.setFuture(QtConcurrent::run([this, world_path = path(), xor_settings] {
+    scan_watcher_.setFuture(QtConcurrent::run([this, generation, world_path = path(), xor_settings] {
         auto level = std::make_shared<bl::bedrock_level>();
         const auto error = world_database::open(world_path, xor_settings,
                                                 [&level, &world_path](const std::string& key, std::shared_ptr<leveldb::Env> env) {
@@ -287,11 +288,11 @@ void DataManagerSession::open() {
             return ScanResult{false, world_database::errorMessage(error, QFileInfo(world_path).fileName())};
 
         auto index = std::make_shared<DataKeyIndex>();
-        const bool success = index->load(*level, stop_scan_, [this](std::uint64_t scanned, std::uint64_t indexed) {
+        const bool success = index->load(*level, stop_scan_, [this, generation](std::uint64_t scanned, std::uint64_t indexed) {
             QMetaObject::invokeMethod(
                 this,
-                [this, scanned, indexed] {
-                    if (stop_scan_) return;
+                [this, generation, scanned, indexed] {
+                    if (stop_scan_ || generation != scan_generation_) return;
                     scanned_keys_ = scanned;
                     indexed_keys_ = indexed;
                     emit scanStatsChanged();
@@ -304,18 +305,18 @@ void DataManagerSession::open() {
 }
 
 QFuture<void> DataManagerSession::prepareClose() {
+    if (closing_) return draining_;
+    closing_ = true;
     stop_scan_.store(true, std::memory_order_release);
     stop_search_.store(true, std::memory_order_release);
     pending_search_.reset();
-    return QtFuture::whenAll(scan_watcher_.future(), search_watcher_.future(), export_watcher_.future());
+    // An export already writing its destination must finish before the database closes.
+    draining_ = QtFuture::whenAll(scan_watcher_.future(), search_watcher_.future(), export_watcher_.future());
+    return draining_;
 }
 
 void DataManagerSession::close() {
-    stop_scan_.store(true, std::memory_order_release);
-    stop_search_.store(true, std::memory_order_release);
-    if (scan_watcher_.isRunning()) scan_watcher_.waitForFinished();
-    if (search_watcher_.isRunning()) search_watcher_.waitForFinished();
-    if (export_watcher_.isRunning()) export_watcher_.waitForFinished();
+    prepareClose().waitForFinished();
 
     std::shared_ptr<bl::bedrock_level> finished_scan_level;
     if (scan_watcher_.isFinished() && scan_watcher_.future().resultCount() > 0) {
@@ -325,9 +326,11 @@ void DataManagerSession::close() {
     if (level_) level_->close();
     if (finished_scan_level && finished_scan_level != level_) finished_scan_level->close();
     scan_watcher_.setFuture({});
+    search_watcher_.setFuture({});
+    export_watcher_.setFuture({});
+    draining_ = {};
 
     exporting_ = false;
-    pending_search_.reset();
     search_model_.clear();
     searching_ = false;
     search_error_.clear();
@@ -348,6 +351,7 @@ void DataManagerSession::close() {
     tree_model_.clear();
     index_.reset();
     setLoading(false);
+    closing_ = false;
 }
 
 void DataManagerSession::finishScan() {

@@ -80,23 +80,25 @@ WorldScanService::~WorldScanService() {
 }
 
 bool WorldScanService::start(const QStringList& recentPaths, bool scanSources, bool publishPartials) {
-    recent_paths_ = recentPaths;
-    scan_sources_ = scanSources;
+    const auto& settings = setting::saved();
+    Request request{recentPaths, scanSources, publishPartials, settings.customWorldPaths, settings.scanLeviPath};
     if (loading_) {
         // Keep only the newest request; the scan type and paths can differ.
-        restart_pending_ = true;
+        pending_ = std::move(request);
         qInfo() << "[WorldScan] Refresh queued while scan is running";
         return false;
     }
-    setError({});
-    auto known_sources = scanSources ? std::vector<WorldSource>{} : std::move(result_.sources);
+    launch(std::move(request));
+    return true;
+}
+
+void WorldScanService::launch(Request request) {
+    const auto generation = ++scan_generation_;
+    active_scan_sources_ = request.scanSources;
+    auto known_sources = request.scanSources ? std::vector<WorldSource>{} : std::move(result_.sources);
     result_ = {};
     setLoading(true);
-    ++scan_generation_;
-    const quint64 generation = scan_generation_;
-    active_scan_sources_ = scanSources;
-    const QStringList custom_paths = setting::saved().customWorldPaths;
-    const bool scan_levi = setting::saved().scanLeviPath;
+    setError({});
     const auto publishRecent = [this, generation](std::vector<WorldMetadata> worlds) {
         QMetaObject::invokeMethod(
             this,
@@ -107,17 +109,17 @@ bool WorldScanService::start(const QStringList& recentPaths, bool scanSources, b
             },
             Qt::QueuedConnection);
     };
-    const auto publish = [this, generation, publishPartials](std::vector<WorldMetadata> worlds) {
+    const auto publish = [this, generation, publishPartials = request.publishPartials](std::vector<WorldMetadata> worlds) {
         if (!publishPartials) return;
         QMetaObject::invokeMethod(
             this, [this, generation, worlds = std::move(worlds)]() mutable { appendPartialWorlds(generation, std::move(worlds)); },
             Qt::QueuedConnection);
     };
-    watcher_.setFuture(QtConcurrent::run(
-        [custom_paths, scan_levi, recentPaths, scanSources, known_sources = std::move(known_sources), publishRecent, publish]() mutable {
-            return collectWorlds(custom_paths, scan_levi, recentPaths, scanSources, std::move(known_sources), publishRecent, publish);
+    watcher_.setFuture(
+        QtConcurrent::run([request = std::move(request), known_sources = std::move(known_sources), publishRecent, publish]() mutable {
+            return collectWorlds(request.customPaths, request.scanLevi, request.recentPaths, request.scanSources, std::move(known_sources),
+                                 publishRecent, publish);
         }));
-    return true;
 }
 
 void WorldScanService::setLoading(bool value) {
@@ -149,10 +151,10 @@ void WorldScanService::onFinished() {
         setError(QStringLiteral("World scan failed."));
     }
     const bool scanned_sources = active_scan_sources_;
+    auto pending = std::exchange(pending_, std::nullopt);
+    const auto generation = scan_generation_;
     setLoading(false);
     emit finished(scanned_sources);
-    if (restart_pending_) {
-        restart_pending_ = false;
-        start(recent_paths_, scan_sources_, false);
-    }
+    // A refresh started by a signal handler supersedes the queued request.
+    if (pending && generation == scan_generation_) launch(std::move(*pending));
 }

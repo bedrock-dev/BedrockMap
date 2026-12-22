@@ -5,8 +5,8 @@
 
 #include "color.h"
 #include "loader/mapfilter.h"
-#include "model/mapviewstate.h"
 #include "palette.h"
+#include "render/mapcontent.h"
 #include "render/renderstyle.h"
 #include "render/terraintiles.h"
 
@@ -155,8 +155,8 @@ void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chu
     }
     auto* pixels = reinterpret_cast<QRgb*>(image.bits());
     const FilteredChunk voxels{chunk, filter, clip};
-    const bool caves = region.obliqueLayer == MapRenderOptions::Cave;
-    const bool biomes = region.obliqueLayer == MapRenderOptions::Biome;
+    const bool caves = region.obliqueLayer == MapLayer::Cave;
+    const bool biomes = region.obliqueLayer == MapLayer::Biome;
     const float ao = aoStrength * (caves ? .65f : 1.f);
     // Keep a shallow cut below the detected floor. Deep solid columns
     // would hide passages behind the foreground edge of the cutaway.

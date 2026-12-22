@@ -85,21 +85,20 @@ set(BEDROCKMAP_COMMON_DEFINITIONS
 )
 
 # Core library
-# Data, session and CPU rendering code. No Qt Widgets or Qt Quick dependency is
-# allowed here.
+# World data and CPU rendering. Keep controller metaobjects out of headless executables.
 file(GLOB_RECURSE BEDROCKMAP_CORE_SOURCES CONFIGURE_DEPENDS
     src/base/*.cpp
-    src/controller/*.cpp
     src/io/*.cpp
     src/loader/*.cpp
-    src/model/*.cpp
     src/render/*.cpp
     src/include/base/*.h
-    src/include/controller/*.h
     src/include/io/*.h
     src/include/loader/*.h
-    src/include/model/*.h
     src/include/render/*.h
+    # Plain geometry shared by terrain and voxel mesh preparation.
+    src/include/model/chunkarea.h
+    src/include/model/voxelselection.h
+    src/model/voxelselection.cpp
 )
 if(EMSCRIPTEN)
     list(FILTER BEDROCKMAP_CORE_SOURCES EXCLUDE REGEX "/updatechecker\\.(cpp|h)$")
@@ -138,6 +137,18 @@ else()
 endif()
 
 target_compile_definitions(BedrockMapCore PUBLIC ${BEDROCKMAP_COMMON_DEFINITIONS})
+
+# Session and presentation bindings used by the application and workspace consumers.
+file(GLOB_RECURSE BEDROCKMAP_WORKSPACE_SOURCES CONFIGURE_DEPENDS
+    src/controller/*.cpp
+    src/model/*.cpp
+    src/include/controller/*.h
+    src/include/model/*.h
+)
+list(REMOVE_ITEM BEDROCKMAP_WORKSPACE_SOURCES ${BEDROCKMAP_CORE_SOURCES})
+add_library(BedrockMapWorkspace STATIC EXCLUDE_FROM_ALL ${BEDROCKMAP_WORKSPACE_SOURCES})
+target_link_libraries(BedrockMapWorkspace PUBLIC BedrockMapCore)
+qt_extract_metatypes(BedrockMapWorkspace)
 
 # Shared terrain GPU code and export jobs. No Qt Quick or QML dependency.
 add_library(BedrockMapRender STATIC
@@ -232,7 +243,7 @@ if(WIN32)
         else()
             set(_dbg_flag -g1)
         endif()
-        foreach(_target BedrockMapCore BedrockMapRender)
+        foreach(_target BedrockMapCore BedrockMapWorkspace BedrockMapRender)
             target_compile_options(${_target} PRIVATE ${_dbg_flag} -fno-omit-frame-pointer)
         endforeach()
         # The crash handler lives in the core. ntdll provides
@@ -248,6 +259,7 @@ endif()
 # Release trimming
 if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel")
     target_compile_definitions(BedrockMapCore PRIVATE QT_NO_DEBUG_OUTPUT)
+    target_compile_definitions(BedrockMapWorkspace PRIVATE QT_NO_DEBUG_OUTPUT)
     target_compile_definitions(BedrockMapRender PRIVATE QT_NO_DEBUG_OUTPUT)
 endif()
 
@@ -380,6 +392,7 @@ if(WIN32)
 endif()
 
 target_link_libraries(BedrockMap PRIVATE
+    BedrockMapWorkspace
     BedrockMapRender
     Qt6::Qml
     Qt6::Quick
@@ -420,7 +433,7 @@ endif()
 # Shared translations
 # The application embeds the catalogs; the core is scanned for its tr() strings.
 qt6_add_translations(TARGETS BedrockMap
-    SOURCE_TARGETS BedrockMap BedrockMapCore BedrockMapRender
+    SOURCE_TARGETS BedrockMap BedrockMapCore BedrockMapWorkspace BedrockMapRender
     TS_FILES ${TS_FILES}
     LUPDATE_OPTIONS -locations none
     RESOURCE_PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/i18n"

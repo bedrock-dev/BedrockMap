@@ -283,8 +283,7 @@ QVariantList MapController::customDimensionOptions() const {
     QVariantList result;
     if (!loader_ || !loader_->isOpen()) return result;
 
-    std::vector<std::pair<std::string, int>> dimensions;
-    for (const auto& [name, dimension] : loader_->level().custom_dimension_table()) dimensions.emplace_back(name, dimension);
+    auto dimensions = loader_->customDimensions();
     std::sort(dimensions.begin(), dimensions.end(), [](const auto& lhs, const auto& rhs) {
         return QString::localeAwareCompare(QString::fromStdString(lhs.first), QString::fromStdString(rhs.first)) < 0;
     });
@@ -313,7 +312,7 @@ void MapController::setLevelLoader(AsyncLevelLoader* loader) {
             emit deleteOutsideAvailableChanged();
             emit worldStateChanged();
         });
-        connect(loader_, &AsyncLevelLoader::chunksChanged, this, &MapController::mapDataChanged);
+        connect(loader_, &AsyncLevelLoader::terrainInvalidated, this, &MapController::mapDataChanged);
         connect(loader_, &AsyncLevelLoader::dirtyChanged, this, &MapController::modificationStateChanged);
     }
     emit modificationStateChanged();
@@ -623,14 +622,7 @@ bool MapController::confirmImport() {
         tr("Importing chunks…"),
         [source, offset](AsyncLevelLoader& loader, const QRegion&, int dimension) {
             try {
-                // Always relocate a copy. Canceled placement and retries preserve the
-                // source coordinates, entity IDs and NBT exactly as loaded.
-                ExportedRegion imported = *source;
-                for (auto& chunk : imported.chunks()) {
-                    const auto pos = chunk.pos();
-                    chunk.move_to(bl::chunk_pos(pos.x + offset.x(), pos.z + offset.y(), dimension), &loader.level());
-                }
-                const auto edit = ChunkOperator::importRegion(imported, loader);
+                const auto edit = ChunkOperator::importRegion(*source, loader, offset, dimension);
                 auto result = SelectionOperationResult::fromEdit(
                     edit, edit ? QString() : MapController::tr("Some imported chunks could not be written."));
                 result.imported = true;

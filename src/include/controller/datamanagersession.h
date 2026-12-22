@@ -137,6 +137,9 @@ class DataManagerSession final : public WorkspaceSession {
     QFutureWatcher<ScanResult> scan_watcher_;
     QFutureWatcher<SearchResult> search_watcher_;
     QFutureWatcher<ExportResult> export_watcher_;
+    QFuture<void> draining_;
+    quint64 scan_generation_{0};
+    bool closing_{false};
     std::atomic_bool stop_scan_{false};
     std::atomic_bool stop_search_{false};
     bool loading_{false};

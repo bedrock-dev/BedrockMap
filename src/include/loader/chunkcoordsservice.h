@@ -20,6 +20,7 @@ class ChunkCoordsService : public QObject {
     Q_OBJECT
 
    public:
+    enum class State { Disabled, Loading, Ready, Failed, Stopped };
     ChunkCoordsService();
     ~ChunkCoordsService();
 
@@ -27,8 +28,9 @@ class ChunkCoordsService : public QObject {
     void stopPreload();
     void close();
 
-    bool ready() const { return ready_.load(std::memory_order_acquire); }
-    bool failed() const { return failed_.load(std::memory_order_acquire); }
+    State state() const { return state_.load(std::memory_order_acquire); }
+    bool ready() const { return state() == State::Ready; }
+    bool failed() const { return state() == State::Failed; }
 
     /// Mirror a batch of chunk writes into the index before reporting completion.
     void updateChunks(std::span<const std::pair<bl::chunk_pos, bool>> updates);
@@ -50,8 +52,7 @@ class ChunkCoordsService : public QObject {
    private:
     QThreadPool preload_pool_;
     std::atomic_bool stop_{false};
-    std::atomic_bool ready_{false};
-    std::atomic_bool failed_{false};
+    std::atomic<State> state_{State::Disabled};
     std::atomic_bool overview_enabled_{false};
     ChunkCoordsIndex index_;
 };

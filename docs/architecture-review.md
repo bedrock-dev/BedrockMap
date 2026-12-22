@@ -1,12 +1,32 @@
 # 世界访问与应用入口的架构评审
 
-**状态　提案，尚未实施。** 本文根据当前工作区的 GUI、CLI 和数据管理代码评审。已实现的行为见 [架构与会话生命周期](BedrockMap.md) 和 [地形数据流](qmlWorldRendering.md)。
+**状态　01–09 已实施，后续议题单列。** 本文根据当前工作区的 GUI、CLI 和数据管理代码评审。已实现的行为见 [架构与会话生命周期](BedrockMap.md) 和 [地形数据流](qmlWorldRendering.md)。
 
-## 结论
+## 目标与范围
 
-保留 `WorldSession` 作为 GUI 工作区会话，保留 `AsyncLevelLoader` 作为世界数据访问入口。**第一步只统一 GUI 和 CLI 创建、配置和打开加载器的方式。** 索引何时算就绪、失败能否继续、何时释放加载器，需要明确协议。暂时没有证据支持新增一套会话管理器、全局任务中心或通用命令分发框架。
+**保留 Controller 作为 QML 的 C++ 接口层。世界数据操作应能在没有 Controller、窗口和地图视图的情况下完成。** 近期先明确 Core 内部的数据与地形边界，按 [修改清单](../TODO.md) 逐项验收。暂缓 CLI 整理、地图导出优化和 MCP 实现。
 
-评审目标是让同一种世界操作在不同入口中遵守相同的数据规则。近期用现有的地图导出验证边界。暂缓导出性能优化、MCP、交互式终端、跨进程状态以及新的区块编辑命令。
+```text
+QML → Controller ─────┐
+CLI → 命令处理 ───────┼→ Core 世界访问与业务服务 → bedrock-level
+未来 MCP → 工具处理 ──┘
+```
+
+图中表示业务调用方向。Controller 和界面模型编入 BedrockMapWorkspace，数据与 CPU 准备代码编入 BedrockMapCore。
+
+| 职责 | 归属 |
+| --- | --- |
+| Qt 属性、信号绑定、选区快照、操作确认、进度展示 | Controller 与 QML。保留现有 Controller 分工和对外接口 |
+| 标签页生命周期、编辑器草稿、保存与关闭交互 | WorldSession 协调各 Controller |
+| 世界读写、索引、暂存、操作合法性和结果 | AsyncLevelLoader 协调已有存储和 Service。可继续使用 Qt 类型、信号和线程设施 |
+| 地形任务、缓存、阴影影响范围和重绘 | 地形模块消费数据变化，独立决定刷新范围 |
+| 参数、退出码、终端日志或协议消息 | 各应用入口自行转换。Core 不依赖 CLI11、MCP、Qt Quick 或具体 Controller |
+
+不增加统一命令层或第二套 GUI 接口。将来独立 MCP 进程可以自行持有世界。若集成到 GUI，需要通过会话所有者协调操作，复用已打开的加载器，遵守保存和关闭限制。相机、选区等界面操作仍走 Controller。独立进程看不到 GUI 尚未保存的内存变更。
+
+### 用删除区块检验边界
+
+Controller 把当前选区转换为维度和区块坐标，收集用户确认。Core 校验世界状态，执行删除，更新暂存与索引，返回成功数、失败数和受影响区域。地形模块根据结果刷新。调用者决定何时提交，删除成功只表示变更已暂存。未来其他入口应能跳过界面步骤，得到相同的数据结果。
 
 ## 从代码看现有边界
 
@@ -18,19 +38,23 @@
 
 三条路径都使用 [world_database::open](../src/loader/worlddatabase.cpp) 处理平台文件环境、数据库访问和错误分类。这个层次已经复用。数据管理使用不同的索引，强制走地图加载器会增加无关依赖。[WorldScanService](../src/loader/worldscanservice.cpp) 的职责是发现存档及其元数据，也不属于单个已打开的世界。
 
-[CMake 构建关系](../CMakeLists.txt) 已允许 GUI 和 CLI 共用 `BedrockMapRender`，后者依赖 `BedrockMapCore`。Core 仍编译 controller 和 model，目标名不能用来判断每个类是否适合无界面调用。近期以头文件依赖和对象所有权划分边界，保留现有构建目标。离屏渲染仍使用 Qt Gui 和 QRhi。
+[CMake 构建关系](../CMakeLists.txt) 已允许 GUI 和 CLI 共用 `BedrockMapRender`，后者依赖 `BedrockMapCore`。GUI 额外链接 BedrockMapWorkspace。离屏渲染仍使用 Qt Gui 和 QRhi。
 
 ## 评审发现与取舍
 
-### 1. 先处理打开协议和对象寿命
+### P0 · 区分数据变化与地形刷新
 
-[AsyncLevelLoader](../src/include/loader/asynclevelloader.h) **按引用保存设置**。GUI 的设置由工作区会话持有，CLI 的设置在工作线程栈上，且先于加载器构造。两者当前都能满足寿命要求。把创建过程挪进工厂后，如果工厂返回引用局部设置的加载器，就会引入悬空引用。
+已完成 01 和 02。[ChunkEditService::markChanged](../src/loader/chunkeditservice.cpp) 返回实际修改涉及的区域。[AsyncLevelLoader::publishEdit](../src/loader/asynclevelloader.cpp) 按维度汇总，交给 [InteractiveTerrain](../src/render/interactiveterrain.cpp) 计算重绘范围并清理失效缓存。所有维度处理完毕后，`chunksChanged` 发布数据范围，`terrainInvalidated` 发布地形范围。阴影邻区仅进入地形范围。区块烘焙与斜视绘制直接使用 [MapLayer](../src/include/render/mapcontent.h)。
 
-建议在 Core 的 loader 模块集中以下操作，具体命名留给实现。
+04 已将区域调度器、缓存、计时和烘焙结果处理移入 InteractiveTerrain。加载器保留供地图使用的查询和通知接口，按需创建地形对象。具体规则见[地形刷新约束](qmlWorldRendering.md)。
 
-1. 调用方持有稳定的设置快照和加载器。在所属线程创建加载器并连接信号。公共入口接收已有加载器、世界路径和索引策略，从加载器的同一份设置获取数据库参数。不要按值传入临时设置再返回加载器。
-2. 将索引策略限定为关闭、仅区块坐标、区块坐标与概览。入口根据任务选策略，Core 将策略落实为加载器设置。保留底层 `open(path, key, env)` 供已有调用方使用。
-3. 共用后台打开步骤并返回现有 `OpenError`。数据库打开结果与索引结果分别传递。GUI 保留异步 watcher，CLI 的等待和终端输出留在 CLI。公共调用不启动嵌套事件循环。
+### P0 · 世界对象寿命与打开协议
+
+[AsyncLevelLoader](../src/include/loader/asynclevelloader.h) 持有不可变的设置副本，内部缓存引用该副本。索引与概览开关在打开前确定。数据库是否可用由 `isOpen()` 表达，`chunkIndexState()` 单独返回 Disabled、Loading、Ready、Failed 或 Stopped。索引加载失败时，已打开的世界仍可直接读取区块。
+
+加载器串行执行打开和关闭，按打开批次过滤旧索引和编辑回调。工作线程关闭数据库无需等待所属线程处理事件。调度器和地形缓存的清理由所属线程完成。创建过交互式地形的世界在后台关闭后若要立即重用同一个加载器，应在所属线程上完成清理，或等待其处理清理事件再从后台打开。
+
+应用入口继续决定索引策略和等待方式。GUI 保留异步 watcher，CLI 的等待和终端输出留在 CLI。后续按需评估是否合并两个入口的打开参数与数据库调用。
 
 | 数据库状态 | 索引状态 | 调用规则 |
 | --- | --- | --- |
@@ -44,29 +68,21 @@
 
 **暂缓拆分 WorldSession。** 它继承 `WorkspaceSession`，协调标签页、地图控制器、体素预览、全局数据和保存。把这些放入通用世界对象会迫使 CLI 构造不使用的对象。仅当多个入口都需要长期持有可编辑世界、复用操作仲裁和关闭流程时，再评估提取拥有设置与加载器的独立对象。
 
-### 2. 把 CLI 的输入输出与执行分开
+### P0 · 关闭顺序与任务寿命
 
-[main.cpp](../src/cli/main.cpp) 同时负责 CLI11 参数定义、配置覆盖、路径保护、打开世界、索引等待、性能输出和事件循环。建议按现有函数拆分，先保留在同一个可执行目标内。
+[WorldSession::prepareClose](../src/controller/worldsession.cpp) 同时等待打开、保存、地图操作、地形任务、全局数据与编辑器任务。[AsyncLevelLoader::waitForBackgroundTasks](../src/loader/asynclevelloader.cpp) 只覆盖索引与区域调度。用后者代替完整关闭流程会漏等任务。
 
-| 位置 | 负责 | 不应依赖 |
-| --- | --- | --- |
-| CLI 入口 | Qt 生命周期、子命令注册、退出码 | 区块读取和地图几何 |
-| 导出命令 | CLI11 参数、读 JSON、合并覆盖值、检查路径、选择索引策略、调用导出器 | QML、GUI 会话对象 |
-| 终端输出 | 进度、英文日志、计时格式，标准输出只返回成功路径 | 数据库打开与任务调度 |
-| Core | 世界访问、配置解析、任务合法性、范围计算、编辑规则 | CLI11、标准输出、Qt Quick |
-| Render | 离屏渲染、编码、写入、发布与失败清理 | CLI 参数、窗口导航 |
+保留 [SessionController](../src/controller/sessioncontroller.cpp) 对关闭中路径的保护。直接关闭和应用退出必须能在无事件循环时完成。CLI 中的工作线程应在加载器销毁前结束导出，瓦片写入结束后才能发布目录。未来只在多个调用方出现相同需求时统一取消、进度与结果传递，继续允许不同工作使用各自的执行线程。
 
-保留无状态行为。命令行路径按当前工作目录解析，JSON 路径按配置文件目录解析。保留配置校验、合并后的再校验和源文件覆盖保护。CLI 不读 GUI 用户设置，也不回写 JSON。通用设置快照可以继续作为输入，暂不拆出大量只被一个类使用的设置接口。
+### P1 · 收紧世界访问范围
 
-### 3. 导出计划只解析一次
+[ChunkStorage](../src/loader/chunkstorage.cpp) 已实现暂存优先读取。[ChunkCoordsIndex](../src/loader/chunkcoords.cpp) 在索引重建期间排队并回放更新。提取服务时保留这两条规则，禁止新增绕过暂存的查询路径。
 
-[MapController::startMapExport](../src/controller/mapcontroller.cpp) 已调用 `MapExportJob::prepare()` 得到来源区块和尺寸，随后将原始任务交给 [MapExporter](../src/export/mapexporter.cpp)，后者又调用一次 `prepare()`。这会产生两份解析结果。如果两次读取的世界范围变化，控制器声明的操作范围与实际输出可能不同。当前没有复现数据错误，这是静态评审发现的风险。
+05 已将维度和 level.dat 查询迁移到 `customDimensions()` 和 `levelDatSnapshot()`。Controller 不再直接调用 `level()`。区块迁移和结构导入仍需要世界分配实体 ID，见[底层访问约束](BedrockMap.md#底层访问约束)。
 
-建议沿用 [MapExportJob 和 MapExportRequest](../src/include/render/mapexportrequest.h)，将任务解析放在获得稳定世界访问权之后。GUI 用同一份结果登记操作范围并交给执行器，CLI 等待必要索引后解析。执行器只接受校验成功的计划，保留对加载器是否仍打开和设备可用性的检查。尺寸预览继续使用轻量的 `imageSize()`。不要让调用方手工填充未校验的请求绕过限制。
+06 已将全局记录扫描、玩家和地图等记录的键规则、重复键检查及写入计划提取到 [GlobalDataService](../src/include/loader/globaldataservice.h)。Controller 负责异步调度、界面树模型、草稿和保存后的版本确认。
 
-保留 GUI 的视口和区块选区。命令行与 JSON 只使用矩形或整个维度。保留现有单图 PNG、批量输出目录和临时目录发布规则。这一步只调整职责，不更改渲染算法、缓存、线程数或瓦片布局。
-
-### 4. 保留编辑与保存边界，按需提取并发规则
+### P1 · 保留编辑与保存边界，按需提取并发规则
 
 当前编辑链路已具备复用价值。[ChunkEditService](../src/loader/chunkeditservice.cpp) 处理区块变更，[AsyncLevelLoader::publishEdit](../src/loader/asynclevelloader.cpp) 统一执行缓存失效和通知。新入口应走加载器公开的编辑方法，避免直接调用存储层而漏掉索引更新或刷新。
 
@@ -74,23 +90,18 @@
 - **已暂存的变更**属于当前加载器。读取时复用 `readChunk()` 和 `getRawChunk()`。同一 GUI 会话内的操作应使用已有加载器，另开进程无法读取这些内存变更。
 - **持久化**由 `WorldSession::requestSave()` 收集快照，再调用 `commitEdits()`。数据库批量写入与 level.dat 写入没有跨文件事务保证。失败处理不得假定所有写入已回滚。
 
-当前 `saveBlockReason()` 与 `refreshCapabilities()` 知道地图操作、预览和保存状态，这些条件只在 GUI 中执行。若以后新增可写入口，先把各入口必须共同遵守的并发规则移入核心，再开放写入。界面提示、编辑器草稿校验和关闭确认继续属于工作区。现阶段不新增通用锁或任务注册表。
+07 在每个 ChunkEditService 内串行执行区块编辑与提交。概览扫描前开始记录修改。批量失败包含逐区块原因，提交分别报告数据库和文件状态。跨多次调用的操作仍由入口协调，GUI 继续使用 `saveBlockReason()` 与 `refreshCapabilities()`。新入口需遵守[编辑与提交规则](BedrockMap.md#编辑与提交规则)。
 
-### 5. 关闭顺序比统一任务类型更重要
+## 后台任务和构建边界验收
 
-[WorldSession::prepareClose](../src/controller/worldsession.cpp) 同时等待打开、保存、地图操作、地形任务、全局数据与编辑器任务。[AsyncLevelLoader::waitForBackgroundTasks](../src/loader/asynclevelloader.cpp) 只覆盖索引与区域调度。用后者代替完整关闭流程会漏等任务。
+08 的[任务清单](BedrockMap.md#后台任务与关闭顺序)列出每类工作如何停止、何处等待。数据管理会话统一了直接和异步关闭的等待逻辑。世界列表只保留最后一次排队的扫描请求。保留线程池、停止标志和 Qt future 各自的用途。
 
-保留 [SessionController](../src/controller/sessioncontroller.cpp) 对关闭中路径的保护。直接关闭和应用退出必须能在无事件循环时完成。CLI 中的工作线程应在加载器销毁前结束导出，瓦片写入结束后才能发布目录。未来只在多个调用方出现相同需求时统一取消、进度与结果传递，继续允许不同工作使用各自的执行线程。
+09 检查了 loader、io、render 和 GPU 代码。世界访问不需要 Controller 或视图模型。模型目录中只有 ChunkArea 与 VoxelSelection 几何代码仍由 Core 编译。着色器直接使用 MapLayer。加载器显式接收设置，世界列表扫描仍在请求时从已保存设置复制路径。base 下的配置、翻译、字体、资源和剪贴板仍含应用级依赖，数据读写无需初始化这些界面服务。
 
-## 建议实施顺序与验收
+关闭 GUI 目标后，以临时世界执行读取、删除、提交、重开、恢复、再次提交和读取。拆分前，静态链接结果仍含 AppController、WorldSession 和 MapController 的构造函数。拆分后，同一流程只链接 Core 和临时世界辅助库即可执行。Windows 下检查可执行文件和 CLI，均未发现上述构造符号或 Qt Quick、QML 动态库依赖。保留 Qt Gui 和 Qt Network 依赖。
 
-每一行可以独立评审和回退。前三项是近期工作，第四项由后续业务需求触发。
+## 实施与验证
 
-| 顺序 | 变更范围 | 验收重点 |
-| --- | --- | --- |
-| 1 | 统一加载器初始化和后台打开步骤 | GUI 索引开关和概览不变。CLI 矩形 PNG 不扫描索引，全维度等待完成。覆盖打开失败、索引失败、打开中关闭。数据管理仍使用自己的键索引 |
-| 2 | 拆分 CLI 入口、导出命令和终端输出 | 参数、退出码、相对路径、英文日志、配置只读以及 `--benchmark` 行为保持一致 |
-| 3 | 让 GUI 和 CLI 各自只解析一次导出计划 | 检查登记范围与实际来源一致，比较负坐标、斜视和多维度输出。取消或写入失败不发布残缺目录 |
-| 4 | 新增可写入口前再评估操作仲裁 | 保存与修改不会冲突，部分成功保留明细，失败后未保存状态可追踪，关闭不提前释放资源 |
+[TODO.md](../TODO.md) 是修改顺序和验收条件的唯一清单。优先验证同一组数据操作在启用和停用地形功能时的结果一致，包括索引扫描中编辑、跨维度修改、部分成功、保存失败和关闭中任务返回。现有 `tst_worldsession`、`tst_worldfiles`、`tst_mapstate` 可覆盖部分回归场景。记录未覆盖项，编译通过不能替代行为验证。
 
-实施时优先复用现有 `tst_worldsession`、`tst_worldfiles`、`tst_mapstate` 和真实存档副本。分别记录自动化覆盖、需要单独验证的场景和未验证项。仅编译通过不能证明异步关闭和索引失败路径正确。
+先前评审发现的 CLI 入口职责集中、GUI 与导出器重复调用 `MapExportJob::prepare()` 仍保留为后续议题。两者不阻塞 Core 边界调整。

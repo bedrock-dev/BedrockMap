@@ -1,6 +1,5 @@
 #include "render/regionrenderscheduler.h"
 
-#include <QMetaObject>
 #include <algorithm>
 #include <cstdint>
 
@@ -24,6 +23,7 @@ bool RegionRenderScheduler::inViewport(const region_pos& pos) const {
 void RegionRenderScheduler::setViewport(const region_pos& minRegion, const region_pos& maxRegion) {
     assertOwnerThread();
     if (viewport_valid_ && viewport_min_ == minRegion && viewport_max_ == maxRegion) return;
+    if (viewport_valid_ && viewport_min_.dim != minRegion.dim) reset();
     viewport_min_ = minRegion;
     viewport_max_ = maxRegion;
     viewport_valid_ = true;
@@ -162,26 +162,10 @@ void RegionRenderScheduler::onTaskFinished(RegionRenderResult result, quint64 ve
     dispatch();
 }
 
-void RegionRenderScheduler::clear() {
-    // Stop workers before clearing the UI-thread-owned scheduler maps.
+void RegionRenderScheduler::stopAndWait() {
     accepting_.store(false, std::memory_order_release);
     pool_.clear();
     pool_.waitForDone();
-    if (QThread::currentThread() == owner_thread_) {
-        pending_.clear();
-        queue_ = {};
-        active_.clear();
-    } else {
-        // Finish on the owning thread after queued worker completions are delivered.
-        QMetaObject::invokeMethod(
-            this,
-            [this]() {
-                pending_.clear();
-                queue_ = {};
-                active_.clear();
-            },
-            Qt::BlockingQueuedConnection);
-    }
 }
 
 void RegionRenderScheduler::waitForDone() { pool_.waitForDone(); }

@@ -36,7 +36,8 @@ class RegionRenderScheduler : public QObject {
     /// Drop queued work and ignore running results without waiting for them.
     void reset();
     void invalidate(const region_pos& pos);
-    void clear();
+    /// Stop workers without requiring the owner thread to process queued calls.
+    void stopAndWait();
     void waitForDone();
     int pendingCount() const;
     int activeCount() const;

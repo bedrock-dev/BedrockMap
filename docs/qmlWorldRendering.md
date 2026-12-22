@@ -11,7 +11,7 @@
 | 阶段 | 执行位置 | 数据与生命周期 |
 | --- | --- | --- |
 | 请求与缓存 | 界面线程 | [TerrainDataProvider](../src/render/terraindataprovider.cpp) 检查快照和区域版本。概览由 `buildOverview()` 根据区块坐标索引生成。 |
-| 区域加载 | 界面线程派发，工作线程读取 | [RegionRenderScheduler](../src/render/regionrenderscheduler.cpp) 在读取前分配版本。LoadRegionTask 生成 [ChunkRegion](../src/loader/chunkregion.cpp) 和所请求的首张快照。调度器校验版本后写入缓存，由加载器通过 `regionBaked` 一起交付。 |
+| 区域加载 | 界面线程派发，工作线程读取 | [RegionRenderScheduler](../src/render/regionrenderscheduler.cpp) 在读取前分配版本。LoadRegionTask 生成 [ChunkRegion](../src/loader/chunkregion.cpp) 和所请求的首张快照。调度器校验版本后由 [InteractiveTerrain](../src/render/interactiveterrain.cpp) 写入缓存，由加载器通过 `regionBaked` 一起交付。 |
 | 地形数据准备 | 工作线程 | 缺少对应 LOD 的快照时，提供者通过 `regionLease()` 持有只读区域，在线程池中生成[颜色和表面数据](../src/render/terraintiles.cpp)。缓存正常淘汰不撤销采样任务。 |
 | 结果接收 | 界面线程 | 提供者先核对采样任务编号，再移除在途记录并向当前视口交付。概览按世界、维度、范围和索引版本复用。 |
 | 绘制 | Qt Quick 场景图同步与渲染阶段 | 同步期间界面线程暂停，`updatePaintNode()` 直接引用当前相机、请求和设置构造 `TerrainFrameState`，仅在本次同步中使用。场景图不读取 LevelDB。 |
@@ -89,7 +89,7 @@
 
 ## 编辑和关闭
 
-加载器先撤销受影响区域的任务并移除缓存。[WorldSession](../src/controller/worldsession.cpp) 将 `MapController::mapDataChanged` 转给 `TerrainDataProvider::invalidateRegions()`，使对应维度的采样任务、CPU 快照和待上传瓦片失效。渲染端同步清除所有驻留 LOD 中对应的颜色和表面数据，保留同层相邻区域。新增编辑入口应复用[编辑结果通知](BedrockMap.md)。
+[InteractiveTerrain::redrawArea](../src/render/interactiveterrain.cpp) 按维度计算重绘范围。启用斜视阴影时，将编辑区域与向负 Z 平移一个区域的副本取并集。InteractiveTerrain 撤销这些区域的旧任务并移除缓存，加载器通过 `terrainInvalidated` 通知地图。[WorldSession](../src/controller/worldsession.cpp) 将 `MapController::mapDataChanged` 转给 `TerrainDataProvider::invalidateRegions()`，使对应维度的采样任务、CPU 快照和待上传瓦片失效。渲染端同步清除所有驻留 LOD 中对应的颜色和表面数据，保留同层相邻区域。新增编辑入口应复用[编辑结果通知](BedrockMap.md)。
 
 视图停用时暂停可见区域请求。关闭世界时先停止地形工作，再释放加载器。排查旧画面时，依次检查编辑结果的维度与区域、区域版本、任务所属的视图或世界，以及帧数据是否已发布。
 

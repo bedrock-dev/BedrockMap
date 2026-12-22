@@ -791,6 +791,10 @@
         <source>LevelDB data was saved, but level.dat could not be written to %1: %2</source>
         <translation>LevelDB 数据已保存，但无法将 level.dat 写入 %1：%2</translation>
     </message>
+    <message>
+        <source>Could not write level.dat to %1: %2</source>
+        <translation>无法将 level.dat 写入 %1：%2</translation>
+    </message>
 </context>
 <context>
     <name>ChunkTerrainPage</name>
@@ -1061,6 +1065,10 @@
     <message>
         <source>%1: %2</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to load global data.</source>
+        <translation>加载全局数据失败。</translation>
     </message>
 </context>
 <context>

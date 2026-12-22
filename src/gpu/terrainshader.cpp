@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <bit>
 
-#include "model/mapviewstate.h"
+#include "render/mapcontent.h"
 
 TerrainArrayUniformBody terrainUniforms(const TerrainRenderSettingsSnapshot& settings, int layer, double pixelsPerChunk,
                                         double devicePxPerBlock, QRectF world, int nextBlocksPerTexel, int tileWorld, int gridSide,
@@ -43,9 +43,9 @@ TerrainArrayUniformBody terrainUniforms(const TerrainRenderSettingsSnapshot& set
         body.ao = {gpu.ao_strength, static_cast<float>(pixelsPerChunk), gpu.ao_radius, static_cast<float>(gpu.ao_steps)};
         body.tint = {gpu.saturation, gpu.brightness, gpu.bevel_strength, overviewOnly ? 1.0f : 0.0f};
         body.water = {gpu.water_base_color[0], gpu.water_base_color[1], gpu.water_base_color[2],
-                      gpu.shadow_gaps && layer == MapRenderOptions::Terrain ? 1.0f : 0.0f};
+                      gpu.shadow_gaps && layer == MapLayer::Terrain ? 1.0f : 0.0f};
         body.material = {gpu.grass_height_base, gpu.grass_height_range, gpu.grass_height_enabled ? 1.0f : 0.0f,
-                         layer == MapRenderOptions::Terrain ? 1.0f : 0.0f};
+                         layer == MapLayer::Terrain ? 1.0f : 0.0f};
         body.grass_color = {gpu.grass_height_color[0], gpu.grass_height_color[1], gpu.grass_height_color[2], 0.0f};
     }
     return body;

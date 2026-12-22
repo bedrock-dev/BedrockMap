@@ -18,6 +18,12 @@
 struct CommitResult {
     bool success{true};
     QString error;
+    enum class State { NotRequested, Pending, Written, Failed };
+    State levelDb{State::NotRequested};
+    State levelDat{State::NotRequested};
+
+    static CommitResult closed(bool databaseRequested, bool fileRequested);
+    [[nodiscard]] bool partial() const { return levelDb == State::Written && levelDat == State::Failed; }
 };
 
 class ChunkStorage {
@@ -26,7 +32,12 @@ class ChunkStorage {
         level_.set_xor_key(xor_key, std::move(env));
         return level_.open(path);
     }
+    // Closing the database alone preserves pending edits for a commit retry.
     void close() { level_.close(); }
+    void discardEdits() {
+        std::lock_guard lock(mutex_);
+        cache_.clear();
+    }
 
     bl::bedrock_level& level() { return level_; }
     const bl::bedrock_level& level() const { return level_; }
@@ -40,8 +51,13 @@ class ChunkStorage {
         std::lock_guard<std::mutex> lock(mutex_);
         return cache_.chunkCounts();
     }
+    [[nodiscard]] std::unique_ptr<bl::nbt::compound_tag> levelDatSnapshot();
     [[nodiscard]] std::unique_ptr<bl::chunk> readChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy);
     std::optional<bl::raw_chunk> getRawChunk(const bl::chunk_pos& pos);
+    [[nodiscard]] std::optional<bool> stagedPresence(const bl::chunk_pos& pos) const {
+        std::lock_guard lock(mutex_);
+        return cache_.cachedPresence(pos);
+    }
     bool containsChunk(const bl::chunk_pos& pos);
     void putMissingChunks(std::span<const bl::chunk_pos> chunks);
     void putRawChunks(std::span<const bl::raw_chunk> chunks);

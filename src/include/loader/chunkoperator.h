@@ -26,7 +26,7 @@ class ChunkOperator {
     static bool exportRegion(const QRegion& chunkRegion, const QUrl& url, AsyncLevelLoader& loader, int dim);
 
     /// Import all chunks from an ExportedRegion into the level.
-    static ChunkEditResult importRegion(const ExportedRegion& region, AsyncLevelLoader& loader);
+    static ChunkEditResult importRegion(ExportedRegion region, AsyncLevelLoader& loader, QPoint offset, int dimension);
 
     static ChunkEditResult deleteRegion(const QRegion& chunkRegion, AsyncLevelLoader& loader, int dim);
 

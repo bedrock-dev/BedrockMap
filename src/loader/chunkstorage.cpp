@@ -3,10 +3,21 @@
 #include <leveldb/write_batch.h>
 
 #include <QCoreApplication>
+#include <QtEndian>
+#include <limits>
 #include <memory>
 
 #include "io/documentio.h"
 #include "loguru/loguru.hpp"
+
+std::unique_ptr<bl::nbt::compound_tag> ChunkStorage::levelDatSnapshot() {
+    // A successful commit replaces the owned root under this same lock.
+    std::lock_guard lock(mutex_);
+    if (!isOpen()) return {};
+    auto* root = level_.dat().root();
+    if (!root) return {};
+    return std::unique_ptr<bl::nbt::compound_tag>(static_cast<bl::nbt::compound_tag*>(root->copy()));
+}
 
 std::unique_ptr<bl::chunk> ChunkStorage::readChunk(const bl::chunk_pos& pos, bl::chunk_load_policy policy) {
     {
@@ -27,10 +38,7 @@ std::optional<bl::raw_chunk> ChunkStorage::getRawChunk(const bl::chunk_pos& pos)
 }
 
 bool ChunkStorage::containsChunk(const bl::chunk_pos& pos) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (const auto present = cache_.cachedPresence(pos)) return *present;
-    }
+    if (const auto present = stagedPresence(pos)) return *present;
     // The empty policy reads only the version markers, not the chunk payload.
     return bl::raw_chunk(pos).read(level_, bl::chunk_load_policy{});
 }
@@ -45,10 +53,21 @@ void ChunkStorage::putRawChunks(std::span<const bl::raw_chunk> chunks) {
     for (const auto& raw : chunks) cache_.putChunk(raw.pos(), raw);
 }
 
+CommitResult CommitResult::closed(bool databaseRequested, bool fileRequested) {
+    return {false, QCoreApplication::translate("ChunkEditService", "The world database is not open."),
+            databaseRequested ? State::Pending : State::NotRequested, fileRequested ? State::Pending : State::NotRequested};
+}
+
 CommitResult ChunkStorage::commit(const std::unordered_map<std::string, std::string>& globalModifies,
                                   const bl::nbt::compound_tag* levelDat) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (cache_.empty() && globalModifies.empty() && !levelDat) return {};
+    using State = CommitResult::State;
+    const bool writeDb = !cache_.empty() || !globalModifies.empty();
+    if (!isOpen()) return CommitResult::closed(writeDb, levelDat != nullptr);
+    if (!writeDb && !levelDat) return {};
+    CommitResult result;
+    if (writeDb) result.levelDb = State::Pending;
+    if (levelDat) result.levelDat = State::Pending;
 
     leveldb::WriteBatch batch;
     if (!cache_.empty()) cache_.commit(level_, batch);
@@ -66,20 +85,34 @@ CommitResult ChunkStorage::commit(const std::unordered_map<std::string, std::str
     std::unique_ptr<bl::nbt::compound_tag> levelDatCopy;
     if (levelDat) {
         levelDatCopy.reset(dynamic_cast<bl::nbt::compound_tag*>(levelDat->copy()));
-        if (!levelDatCopy) {
+        const auto& header = level_.dat().header();
+        const auto* original = level_.dat().root();
+        if (!levelDatCopy || !original || header.size() != 8) {
             LOG_F(ERROR, "Failed to copy level.dat NBT before commit");
-            return {false, QCoreApplication::translate("ChunkStorage", "Could not prepare level.dat data for saving.")};
+            return {false, QCoreApplication::translate("ChunkStorage", "Could not prepare level.dat data for saving."), result.levelDb,
+                    State::Failed};
         }
-        levelDatRaw = level_.dat().header() + levelDatCopy->serialize();
+        // The editor labels the root "level.dat". Keep the original NBT name on disk.
+        levelDatCopy->set_key(original->key());
+        levelDatRaw = header;
+        bl::nbt::writer(levelDatRaw).write_tag(*levelDatCopy);
+        const auto size = levelDatRaw.size() - header.size();
+        if (size > std::numeric_limits<quint32>::max())
+            return {false, QCoreApplication::translate("ChunkStorage", "Could not prepare level.dat data for saving."), result.levelDb,
+                    State::Failed};
+        qToLittleEndian<quint32>(static_cast<quint32>(size), levelDatRaw.data() + 4);
     }
 
-    if (!cache_.empty() || !globalModifies.empty()) {
+    if (writeDb) {
         const auto status = level_.db()->Write(leveldb::WriteOptions(), &batch);
         if (!status.ok()) {
             LOG_F(ERROR, "Failed to commit LevelDB changes: %s", status.ToString().c_str());
-            return {false, QCoreApplication::translate("ChunkStorage", "Could not save LevelDB data: %1")
-                               .arg(QString::fromStdString(status.ToString()))};
+            return {false,
+                    QCoreApplication::translate("ChunkStorage", "Could not save LevelDB data: %1")
+                        .arg(QString::fromStdString(status.ToString())),
+                    State::Failed, result.levelDat};
         }
+        result.levelDb = State::Written;
     }
 
     if (levelDat) {
@@ -89,17 +122,18 @@ CommitResult ChunkStorage::commit(const std::unordered_map<std::string, std::str
             QUrl::fromLocalFile(levelDatPath), QByteArray(levelDatRaw.data(), static_cast<qsizetype>(levelDatRaw.size())), {false});
         if (!error.isEmpty()) {
             LOG_F(ERROR, "Cannot save level.dat: %s", error.toStdString().c_str());
-            if (!cache_.empty() || !globalModifies.empty()) {
+            if (writeDb) {
                 LOG_F(ERROR, "LevelDB changes committed, but level.dat could not be replaced; edits remain dirty for retry");
             }
-            return {false, QCoreApplication::translate("ChunkStorage",
-                                                       "LevelDB data was saved, but level.dat could not be "
-                                                       "written to %1: %2")
-                               .arg(levelDatPath, error)};
+            const auto message = writeDb ? QCoreApplication::translate(
+                                               "ChunkStorage", "LevelDB data was saved, but level.dat could not be written to %1: %2")
+                                         : QCoreApplication::translate("ChunkStorage", "Could not write level.dat to %1: %2");
+            return {false, message.arg(levelDatPath, error), result.levelDb, State::Failed};
         }
+        result.levelDat = State::Written;
     }
 
     if (levelDatCopy) level_.dat().set_nbt(levelDatCopy.release());
     cache_.clear();
-    return {};
+    return result;
 }

@@ -3,7 +3,6 @@
 
 #include <qimage.h>
 
-#include <QByteArray>
 #include <QRegion>
 #include <atomic>
 #include <memory>
@@ -23,35 +22,21 @@
 #include "loader/chunkstorage.h"
 #include "loader/mapfilter.h"
 #include "nbt.h"
-#include "render/regioncachemanager.h"
-#include "render/regionrenderscheduler.h"
 
 class RenderTimings;
+class InteractiveTerrain;
 
-struct GlobalNBTLoadResult {
-    bl::general_kv_nbts villageData;
-    bl::general_kv_nbts portalData;
-    bl::general_kv_nbts playerData;
-    bl::general_kv_nbts mapData;
-    std::vector<std::pair<std::string, QByteArray>> structuresData;
-    bl::general_kv_nbts otherData;
-
-    void clear() {
-        villageData.clear_data();
-        portalData.clear_data();
-        playerData.clear_data();
-        mapData.clear_data();
-        structuresData.clear();
-        otherData.clear_data();
-    }
-};
+struct GlobalNBTLoadResult;
 
 class AsyncLevelLoader : public QObject {
     Q_OBJECT
 
    signals:
     void dirtyChanged();
+    /// Edited regions in chunk coordinates, independent of rendering settings.
     void chunksChanged(const QRegion& region, int dimension);
+    /// Regions to redraw after stale bakes and cached terrain have been invalidated.
+    void terrainInvalidated(const QRegion& region, int dimension);
     /// Published on the owner thread after validating the bake ticket.
     void regionBaked(const RegionRenderResult& result);
     /// Initial coordinate scan progress, forwarded from ChunkCoordsService.
@@ -64,7 +49,7 @@ class AsyncLevelLoader : public QObject {
    public:
     // AsyncLevelLoader and its region scheduler/cache are UI-thread owned.
     // Chunk tasks run on the scheduler pool while the loader remains open.
-    explicit AsyncLevelLoader(const setting::Settings& settings = setting::current());
+    explicit AsyncLevelLoader(const setting::Settings& settings);
 
     ~AsyncLevelLoader() override;
     [[nodiscard]] const setting::Settings& settings() const { return settings_; }
@@ -80,15 +65,20 @@ class AsyncLevelLoader : public QObject {
 
     /// Cache and scheduler occupancy for debug surfaces: populated region tiles,
     /// known-empty markers and the bakes the shared scheduler has queued or running.
-    [[nodiscard]] int regionCacheCount() const { return cache_manager_.regionCount(); }
-    [[nodiscard]] int emptyRegionCount() const { return cache_manager_.emptyCount(); }
-    [[nodiscard]] int pendingBakeCount() const { return region_scheduler_.pendingCount(); }
-    [[nodiscard]] int activeBakeCount() const { return region_scheduler_.activeCount(); }
+    [[nodiscard]] int regionCacheCount() const;
+    [[nodiscard]] int emptyRegionCount() const;
+    [[nodiscard]] int pendingBakeCount() const;
+    [[nodiscard]] int activeBakeCount() const;
 
     bool open(const std::string& path, const std::string& xor_key, std::shared_ptr<leveldb::Env> env = {});
 
     void close();
 
+    [[nodiscard]] std::vector<std::pair<std::string, int>> customDimensions() const;
+    [[nodiscard]] std::unique_ptr<bl::nbt::compound_tag> levelDatSnapshot();
+
+    // Borrow only during an open-world operation that finishes before close.
+    // Direct database reads bypass staged edits. Use readChunk/getRawChunk for world queries.
     bl::bedrock_level& level() { return storage_.level(); }
 
     inline bool isOpen() const { return this->loaded_; }
@@ -107,10 +97,16 @@ class AsyncLevelLoader : public QObject {
 
     /// Enable or disable indexing all chunk coordinates after opening a level.
     /// This setting must be applied before open().
-    void setPreloadAllChunkCoords(bool enabled) { preload_all_chunk_coords_ = enabled; }
+    void setPreloadAllChunkCoords(bool enabled) {
+        std::lock_guard lock(lifecycle_mutex_);
+        if (!isOpen()) preload_all_chunk_coords_ = enabled;
+    }
 
     bool preloadAllChunkCoords() const { return preload_all_chunk_coords_ && !chunk_coords_service_.failed(); }
-    void setChunkOverviewEnabled(bool enabled) { chunk_overview_enabled_ = enabled; }
+    void setChunkOverviewEnabled(bool enabled) {
+        std::lock_guard lock(lifecycle_mutex_);
+        if (!isOpen()) chunk_overview_enabled_ = enabled;
+    }
     bool chunkOverviewEnabled() const { return preload_all_chunk_coords_ && chunk_coords_service_.overviewEnabled(); }
 
     void setRenderViewport(const region_pos& minRegion, const region_pos& maxRegion);
@@ -118,10 +114,11 @@ class AsyncLevelLoader : public QObject {
     /// Running work is allowed to finish; queued work is dropped.
     void setRenderActive(bool active);
     void waitForBackgroundTasks();
-    void setPendingTileRequest(const TerrainTileRequest& request) { pending_tile_request_ = request; }
+    void setPendingTileRequest(const TerrainTileRequest& request);
     /// Safe reference for sampling a region on a worker thread.
     [[nodiscard]] std::shared_ptr<const ChunkRegion> regionLease(const region_pos& pos);
 
+    [[nodiscard]] ChunkCoordsService::State chunkIndexState() const { return chunk_coords_service_.state(); }
     bool chunkCoordsReady() const { return chunk_coords_service_.ready(); }
 
     const ChunkCoordsIndex& chunkCoords() const { return chunk_coords_service_.index(); }
@@ -144,7 +141,7 @@ class AsyncLevelLoader : public QObject {
     RegionState terrainRegionState(const region_pos& rp);
     RegionState regionState(const region_pos& rp, const ChunkRegion** region);
 
-    /// Three-state chunk presence from the completed coordinate index.
+    /// Staged edits take precedence over the coordinate index. An incomplete index cannot prove absence.
     enum class ChunkPresence { Unknown, Absent, Present };
     [[nodiscard]] ChunkPresence chunkPresence(const bl::chunk_pos& pos) const;
 
@@ -183,40 +180,28 @@ class AsyncLevelLoader : public QObject {
 
    private:
     ChunkEditResult publishEdit(ChunkEditResult result);
-    void clearAllCache();
-    void closeImpl();
-
-    ChunkRegion* tryGetRegion(const region_pos& p, bool& empty);
-
-    /// True when the coordinate index holds no chunk at all in the 8x8-chunk render
-    /// region, so it cannot bake to anything but an empty tile. Requires the same
-    /// completed index as chunkPresence().
-    [[nodiscard]] bool isRegionAbsent(const region_pos& p) const;
-
-    // Look up an already-cached region without scheduling a load; empty=true for known-empty.
-    ChunkRegion* peekRegion(const region_pos& p, bool& empty);
+    void clearClosedTerrain();
+    RegionState lookupRegion(const region_pos& rp, const ChunkRegion** region, bool requireTile);
+    InteractiveTerrain* ensureTerrain();
 
    private:
-    const setting::Settings& settings_;
+    const setting::Settings settings_;
+    mutable std::mutex lifecycle_mutex_;
+    std::atomic<quint64> generation_{0};
+    bool cleanup_pending_{false};
     std::atomic_bool loaded_{false};
     ChunkStorage storage_;
-    RegionCacheManager cache_manager_;
     mutable std::mutex timings_mutex_;
     std::shared_ptr<RenderTimings> timings_;
-    RegionRenderScheduler region_scheduler_;
     MapFilter map_filter_;
     std::atomic_bool transparent_void_{false};
-    bool render_active_{false};
-    TerrainTileRequest pending_tile_request_;
     bool preload_all_chunk_coords_{false};
     bool chunk_overview_enabled_{false};
     std::optional<bl::vec3> world_spawn_position_;
     std::optional<bl::vec3> local_player_position_;
     ChunkCoordsService chunk_coords_service_;
     ChunkEditService edit_service_;
-
-    RegionTimer region_load_timer_;
-    RegionTimer region_render_timer_;
+    std::unique_ptr<InteractiveTerrain> terrain_;
 };
 
 #endif  // BEDROCKMAP_ASYNCLEVELLOADER_H

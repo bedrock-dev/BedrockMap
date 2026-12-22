@@ -110,7 +110,7 @@ class GlobalDataController : public QObject {
     [[nodiscard]] std::unique_ptr<bl::nbt::compound_tag> levelDatSnapshot() const;
     void markSaved();
 
-    void start(AsyncLevelLoader* loader, bl::nbt::compound_tag* level_dat_root);
+    void start(AsyncLevelLoader* loader);
     QFuture<void> requestStop();
     void stopAndWait();
 

@@ -38,7 +38,12 @@ bool ChunkOperator::exportRegion(const QRegion& chunkRegion, const QUrl& url, As
     return true;
 }
 
-ChunkEditResult ChunkOperator::importRegion(const ExportedRegion& region, AsyncLevelLoader& loader) {
+ChunkEditResult ChunkOperator::importRegion(ExportedRegion region, AsyncLevelLoader& loader, QPoint offset, int dimension) {
+    // Relocate a copy so retries preserve source coordinates, actor IDs and NBT.
+    for (auto& chunk : region.chunks()) {
+        const auto pos = chunk.pos();
+        chunk.move_to(bl::chunk_pos(pos.x + offset.x(), pos.z + offset.y(), dimension), &loader.level());
+    }
     return loader.putRawChunks(region.chunks());
 }
 

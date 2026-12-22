@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <unordered_map>
@@ -14,10 +15,17 @@
 #include "loader/chunkcoordsservice.h"
 #include "loader/chunkstorage.h"
 
+struct ChunkEditFailure {
+    enum class Reason { WorldClosed, MissingOrUnreadable, BiomeUpdateFailed };
+    bl::chunk_pos pos;
+    Reason reason;
+};
+
 struct ChunkEditResult {
     std::size_t changed{};
     std::size_t failed{};
     std::vector<region_pos> affectedRegions;
+    std::vector<ChunkEditFailure> failures;
 
     explicit operator bool() const { return failed == 0; }
 };
@@ -44,6 +52,10 @@ class ChunkEditService {
 
    private:
     bool canEdit() const;
+    ChunkEditResult stageRawChunks(std::span<const bl::raw_chunk> chunks);
+
+    // Serialize each read/modify/stage sequence, including index updates, with commits.
+    std::mutex operation_mutex_;
     ChunkEditResult markChanged(std::span<const std::pair<bl::chunk_pos, bool>> updates);
 
     ChunkStorage& storage_;

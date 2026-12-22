@@ -13,54 +13,7 @@
 #include "controller/nbtdocumentcontroller.h"
 #include "global.h"
 #include "loader/asynclevelloader.h"
-
-NbtLevelDbPlan NbtLevelDbPlan::prepare(const std::vector<NbtDocumentRecord>& items, const QStringList& originalKeys,
-                                       const NbtKeyResolver& resolveKey, bool dirty) {
-    NbtLevelDbPlan plan;
-
-    plan.prepared = true;
-    plan.records.reserve(items.size());
-    if (!dirty) {
-        for (const auto& item : items) plan.records.push_back({item.id, item.revision, item.raw_key});
-        return plan;
-    }
-
-    QSet<QString> current_keys;
-    for (size_t index = 0; index < items.size(); ++index) {
-        const auto& item = items[index];
-        if (!item.root) {
-            plan.records.push_back({item.id, item.revision, {}});
-            continue;
-        }
-        QString key = item.raw_key;
-        if (!item.persisted || key.isEmpty()) {
-            if (!resolveKey) {
-                plan.error =
-                    QCoreApplication::translate("NbtDocumentController", "No LevelDB key rule is configured for record %1.").arg(index);
-                return plan;
-            }
-            key = resolveKey(item.root.get(), static_cast<int>(index), key).trimmed();
-            if (key.isEmpty()) {
-                plan.error = QCoreApplication::translate("NbtDocumentController", "Cannot generate a LevelDB key for record %1.")
-                                 .arg(item.label.isEmpty() ? QString::number(index) : item.label);
-                return plan;
-            }
-        }
-        if (current_keys.contains(key)) {
-            plan.error = QCoreApplication::translate("NbtDocumentController", "Duplicate LevelDB key: %1.").arg(key);
-            return plan;
-        }
-        current_keys.insert(key);
-        plan.records.push_back({item.id, item.revision, key});
-        if (item.modified || !item.persisted || item.raw_key.isEmpty()) {
-            plan.changes[key.toStdString()] = item.root->serialize();
-        }
-    }
-    for (const auto& key : originalKeys) {
-        if (!key.isEmpty() && !current_keys.contains(key)) plan.changes[key.toStdString()] = {};
-    }
-    return plan;
-}
+#include "loader/globaldataservice.h"
 
 namespace {
 
@@ -70,37 +23,6 @@ namespace {
         };
     }
 
-    QString keyTagText(const bl::nbt::abstract_tag* tag) {
-        if (!tag) return {};
-        if (const auto* value = tag->as<const bl::nbt::string_tag*>()) return QString::fromStdString(value->value).trimmed();
-        if (const auto* value = tag->as<const bl::nbt::byte_tag*>()) return QString::number(value->value);
-        if (const auto* value = tag->as<const bl::nbt::short_tag*>()) return QString::number(value->value);
-        if (const auto* value = tag->as<const bl::nbt::int_tag*>()) return QString::number(value->value);
-        if (const auto* value = tag->as<const bl::nbt::long_tag*>()) return QString::number(value->value);
-        return {};
-    }
-
-    NbtKeyResolver playerKeyResolver() {
-        return [](bl::nbt::compound_tag* root, int, const QString& existing) {
-            if (existing == QStringLiteral("~local_player") || existing.startsWith(QStringLiteral("player_"))) return existing;
-            const QString server_id = keyTagText(root->get_by_path("ServerId"));
-            return server_id.startsWith(QStringLiteral("player_")) ? server_id : QString{};
-        };
-    }
-
-    NbtKeyResolver mapKeyResolver() {
-        return [](bl::nbt::compound_tag* root, int, const QString& existing) {
-            if (existing.startsWith(QStringLiteral("map_"))) return existing;
-            const QString map_id = keyTagText(root->get_by_path("mapId"));
-            return map_id.isEmpty() ? QString{} : QStringLiteral("map_") + map_id;
-        };
-    }
-
-    NbtKeyResolver otherKeyResolver() {
-        return [](bl::nbt::compound_tag*, int, const QString& existing) {
-            return !existing.isEmpty() && bl::global_key::is_other_key(existing.toStdString()) ? existing : QString{};
-        };
-    }
 }  // namespace
 
 GlobalNbtSection::GlobalNbtSection(GlobalNbtPolicy policy, std::vector<std::unique_ptr<bl::nbt::compound_tag>> roots,
@@ -136,10 +58,12 @@ void GlobalNbtSection::reloadMapPreview() {
 GlobalDataController::GlobalDataController(AppContext& context, QObject* parent) : QObject(parent), context_(context) {
     connect(&watcher_, &QFutureWatcher<void>::finished, this, [this] {
         if (stop_.load(std::memory_order_acquire) || !result_) return;
-        publish(result_);
+        error_ = result_->error;
+        if (error_.isEmpty()) publish(result_);
         result_.reset();
         loading_ = false;
-        loaded_ = true;
+        loaded_ = error_.isEmpty();
+        if (!loaded_) emit errorChanged();
         emit loadingChanged();
         emit loadedChanged();
     });
@@ -156,12 +80,12 @@ void GlobalDataController::clearSections() {
     emit dirtyChanged();
 }
 
-void GlobalDataController::start(AsyncLevelLoader* loader, bl::nbt::compound_tag* level_dat_root) {
+void GlobalDataController::start(AsyncLevelLoader* loader) {
     if (!loader || loading_) return;
     stopAndWait();
     stop_.store(false, std::memory_order_release);
     clearSections();
-    level_dat_root_.reset(level_dat_root ? static_cast<bl::nbt::compound_tag*>(level_dat_root->copy()) : nullptr);
+    level_dat_root_ = loader->levelDatSnapshot();
     result_ = std::make_shared<GlobalNBTLoadResult>();
     loading_ = true;
     loaded_ = false;
@@ -169,12 +93,7 @@ void GlobalDataController::start(AsyncLevelLoader* loader, bl::nbt::compound_tag
     emit loadingChanged();
     emit loadedChanged();
     emit errorChanged();
-    watcher_.setFuture(QtConcurrent::run([loader, result = result_, stop = &stop_] {
-        try {
-            loader->loadGlobalData(*result, *stop);
-        } catch (...) {
-        }
-    }));
+    watcher_.setFuture(QtConcurrent::run([loader, result = result_, stop = &stop_] { loader->loadGlobalData(*result, *stop); }));
 }
 
 QFuture<void> GlobalDataController::requestStop() {
@@ -320,7 +239,7 @@ void GlobalDataController::publish(std::shared_ptr<GlobalNBTLoadResult> result) 
 
     auto players = make_policy(QStringLiteral("Players"), QStringLiteral("P"), QStringLiteral("players"));
     players.presenter = rootKeyPresenter(QStringLiteral("qrc:/bedrockmap/icons/village/players.png"));
-    players.keyResolver = playerKeyResolver();
+    players.keyResolver = GlobalDataService::playerKeyResolver();
     appendGeneralSection(std::move(players), result->playerData.data());
 
     appendVillageSection(*result);
@@ -335,12 +254,12 @@ void GlobalDataController::publish(std::shared_ptr<GlobalNBTLoadResult> result) 
     auto maps = make_policy(QStringLiteral("Maps"), QStringLiteral("M"), QStringLiteral("map_item"));
     maps.mapPreview = true;
     maps.presenter = rootKeyPresenter(QStringLiteral("map_item"));
-    maps.keyResolver = mapKeyResolver();
+    maps.keyResolver = GlobalDataService::mapKeyResolver();
     appendGeneralSection(std::move(maps), result->mapData.data());
 
     auto other = make_policy(QStringLiteral("Other"), QStringLiteral("…"), QString());
     other.presenter = rootKeyPresenter({});
-    other.keyResolver = otherKeyResolver();
+    other.keyResolver = GlobalDataService::otherKeyResolver();
     appendGeneralSection(std::move(other), result->otherData.data(), true);
 
     emit sectionsChanged();

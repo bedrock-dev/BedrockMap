@@ -164,6 +164,7 @@ void WorldSession::onOpenFinished() {
     if (closing_) return;
     if (const OpenError error = open_watcher_.result(); error != OpenError::None) {
         opening_loader_.reset();
+        setIndexLoading(false);
         open_error_ = error;
         setState(State::Failed);
         return;
@@ -177,10 +178,7 @@ void WorldSession::onOpenFinished() {
     // items to issue their initial viewport requests.
     map_controller_.setLevelLoader(loader_.get());
     connect(loader_.get(), &AsyncLevelLoader::dirtyChanged, this, &WorldSession::refreshDirty);
-    if (settings().loadGlobalData) {
-        auto* level_root = loader_->level().dat().root();
-        global_data_.start(loader_.get(), level_root);
-    }
+    if (settings().loadGlobalData) global_data_.start(loader_.get());
     setProgress(100);
     setState(State::Succeeded);
     LOG_F(INFO, "World opened: path=%s, scannedKeys=%llu, indexedChunks=%llu, preloadChunkCoords=%d, chunkOverview=%d, writeAccess=1",

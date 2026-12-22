@@ -304,7 +304,7 @@ bool ChunkCoordsIndex::load(bl::bedrock_level& level, const std::atomic_bool& st
         {
             std::lock_guard<QMutex> lock(overview_mutex_);
             overview_pages_.clear();
-            overview_writes_.clear();
+            // Retain edits recorded between dispatch and worker startup.
             overview_scanning_ = true;
         }
         auto sampleCallback = [this](const bl::chunk_pos& pos, const chunkcoords_blocks::Sample& sample) {

@@ -16,8 +16,8 @@
 #include "color.h"
 #include "data_3d.h"
 #include "loader/asynclevelloader.h"
-#include "model/mapviewstate.h"
 #include "palette.h"
+#include "render/mapcontent.h"
 #include "render/mapexportrequest.h"
 #include "render/oblique.h"
 #include "render/rendertimings.h"
@@ -259,7 +259,7 @@ RegionRenderResult bakeRegion(AsyncLevelLoader& loader, region_pos pos, MapFilte
     const bool preview = request.enabled && request.projection == TerrainProjection::Oblique;
     if (preview) {
         region->obliqueLayer = request.layer;
-        filter.cave_mode_ = region->obliqueLayer == MapRenderOptions::Cave;
+        filter.cave_mode_ = region->obliqueLayer == MapLayer::Cave;
         if (filter.cave_mode_) filter.enable_layer_ = false;
     }
     const float shadowStrength = oblique::shadowStrength(style);
