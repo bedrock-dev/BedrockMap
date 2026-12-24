@@ -61,6 +61,8 @@ git clone --recursive https://github.com/bedrock-dev/BedrockMap.git
 .\scripts\run.ps1
 ```
 
+MinGW builds use precompiled headers. MinGW GCC Debug builds prefer LLD when available. To disable either optimization, set `BEDROCKMAP_USE_PCH` or `BEDROCKMAP_USE_LLD` to `OFF` in the CMake cache.
+
 ## Contributing
 
 Bug reports and feature requests are welcome via [Issues](https://github.com/bedrock-dev/BedrockMap/issues).

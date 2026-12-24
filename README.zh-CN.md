@@ -59,6 +59,8 @@ git clone --recursive https://github.com/bedrock-dev/BedrockMap.git
 .\scripts\run.ps1
 ```
 
+MinGW 默认使用预编译头，MinGW GCC 的 Debug 构建优先使用可用的 LLD 链接器。可在 CMake 缓存中将 `BEDROCKMAP_USE_PCH` 或 `BEDROCKMAP_USE_LLD` 设为 `OFF`，分别关闭这两项优化。
+
 ## 参与贡献
 
 欢迎通过 [Issues](https://github.com/bedrock-dev/BedrockMap/issues) 提交 Bug 报告和功能建议。
