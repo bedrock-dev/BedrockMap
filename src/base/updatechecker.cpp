@@ -1,8 +1,7 @@
 #include "base/updatechecker.h"
 
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
+#include "json/json.hpp"
+
 #ifdef Q_OS_ANDROID
 #include <QJniObject>
 #include <QtConcurrent>
@@ -71,32 +70,33 @@ void UpdateChecker::handleReply(QNetworkReply* reply) {
 
 void UpdateChecker::handleResponse(const QByteArray& data) {
     const auto fail = [this](const QString& message) { emit checkFailed(message); };
-    const auto doc = QJsonDocument::fromJson(data);
-    if (!doc.isArray()) {
+    const auto releases = nlohmann::json::parse(data.constBegin(), data.constEnd(), nullptr, false);
+    if (!releases.is_array()) {
         fail(tr("updateChecker.parseFailed"));
         return;
     }
 
     // Include beta releases and compare versions instead of publication dates.
     std::optional<AppVersion> latest;
-    QJsonObject latestRelease;
-    const auto releases = doc.array();
-    for (const auto& entry : releases) {
-        const auto release = entry.toObject();
-        if (release.value("draft").toBool()) continue;
-        const auto version = AppVersion::parse(release.value("tag_name").toString());
+    const auto text = [](const nlohmann::json& release, const char* key) {
+        const auto field = release.find(key);
+        return field != release.end() && field->is_string() ? QString::fromStdString(field->get<std::string>()) : QString{};
+    };
+    const nlohmann::json* latestRelease = nullptr;
+    for (const auto& release : releases) {
+        if (!release.is_object() || (release.contains("draft") && release.at("draft") == true)) continue;
+        const auto version = AppVersion::parse(text(release, "tag_name"));
         if (!version || (latest && version->compare(*latest) <= 0)) continue;
         latest = version;
-        latestRelease = release;
+        latestRelease = &release;
     }
-    if (!latest && !releases.isEmpty()) {
+    if (!latest && !releases.empty()) {
         fail(tr("updateChecker.invalidVersion"));
         return;
     }
 
     if (latest && latest->compare(constant::softwareVersion()) > 0) {
-        emit updateAvailable(latestRelease.value("tag_name").toString(), latestRelease.value("body").toString(),
-                             latestRelease.value("html_url").toString());
+        emit updateAvailable(text(*latestRelease, "tag_name"), text(*latestRelease, "body"), text(*latestRelease, "html_url"));
     } else {
         emit upToDate();
     }

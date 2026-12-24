@@ -5,14 +5,13 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QHash>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QStandardPaths>
 #include <algorithm>
 #include <utility>
 
 #include "base/platform.h"
 #include "io/vfs.h"
+#include "json/json.hpp"
 #include "level_dat.h"
 #include "loader/leveldbxor.h"
 #include "loader/leveloperator.h"
@@ -98,8 +97,10 @@ namespace {
         const auto appendConfiguredRoot = [&](const QString& configPath) {
             const auto config = io::fileSystem().readAll(fileUrl(configPath), 1 << 20);
             if (!config.ok()) return;
-            const auto doc = QJsonDocument::fromJson(config.data);
-            const QString root = doc.object().value(QStringLiteral("base_root")).toString();
+            const auto doc = nlohmann::json::parse(config.data.constBegin(), config.data.constEnd(), nullptr, false);
+            const auto base = doc.find("base_root");
+            if (base == doc.end() || !base->is_string()) return;
+            const QString root = QString::fromStdString(base->get<std::string>());
             if (!root.isEmpty() && !leviRoots.contains(root, Qt::CaseInsensitive)) leviRoots.push_back(root);
         };
         appendConfiguredRoot(QDir(appData).filePath(QStringLiteral("LeviLauncher.exe/config.json")));

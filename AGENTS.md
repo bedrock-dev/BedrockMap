@@ -22,6 +22,7 @@ BedrockMap is a Qt Quick application. The former Qt Widgets frontend has been re
 - Use C++20 and RAII. Prefer `std::unique_ptr` for ownership, non-owning raw pointers only for references, and `const` and `[[nodiscard]]` where useful.
 - Keep all code comments in English. When editing a file, translate any Chinese comments in the touched code to English.
 - Use `readChunk()` and `bedrock_level::read_chunk()` for owned chunks. Use `AsyncLevelLoader::getRawChunk()` for raw data including staged edits.
+- Use the nlohmann/json library bundled in `bedrock-level/third/json/json.hpp` for all C++ JSON parsing and serialization. Include `"json/json.hpp"` without adding another copy.
 - Route ordinary file operations through `io::fileSystem()`. Keep document identity, Save As policy, format checks and encoded output in `io::DocumentIo`.
 - Validate LevelDB reads and handle absent keys. Batch related writes with `leveldb::WriteBatch`.
 - Keep chunk loading, region baking and expensive exports off the GUI thread. Do not block Qt Quick input or scene graph threads on LevelDB.
