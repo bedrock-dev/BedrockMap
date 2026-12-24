@@ -8,7 +8,9 @@ class RecentWorldStore final {
     RecentWorldStore();
     void add(const QString& path);
     [[nodiscard]] QStringList paths() const { return paths_; }
-    // Removes entries whose world directory no longer exists and persists the change.
+    // Filesystem checks may wait for Android's privileged file service.
+    [[nodiscard]] static bool isMissing(const QString& path);
+    int removeConfirmedMissing(const QStringList& paths);
     int pruneMissing();
     void load();
     void save() const;

@@ -100,6 +100,8 @@ WorldListModel::WorldListModel(QObject* parent)
     filtered_model_.setSortCaseSensitivity(Qt::CaseInsensitive);
     applyWorldSort();
     connect(&scan_service_, &WorldScanService::finished, this, &WorldListModel::updateWorldLists);
+    connect(&scan_service_, &WorldScanService::missingRecentPathsFound, this,
+            [this](const QStringList& paths) { recent_store_.removeConfirmedMissing(paths); });
     connect(&scan_service_, &WorldScanService::recentWorldsChanged, this, &WorldListModel::updateRecentWorlds);
     connect(&scan_service_, &WorldScanService::partialWorldsChanged, this, &WorldListModel::updatePartialWorlds);
     connect(&scan_service_, &WorldScanService::loadingChanged, this, &WorldListModel::loadingChanged);
@@ -141,10 +143,7 @@ void WorldListModel::applyWorldSort() {
     filtered_model_.sort(0, order);
 }
 
-void WorldListModel::refresh() {
-    recent_store_.pruneMissing();
-    scan_service_.start(recent_store_.paths(), true, worlds().empty());
-}
+void WorldListModel::refresh() { scan_service_.start(recent_store_.paths(), true, worlds().empty()); }
 
 void WorldListModel::recordRecentWorld(const QString& path) {
     recent_store_.add(path);

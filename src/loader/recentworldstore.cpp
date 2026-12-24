@@ -17,15 +17,25 @@ void RecentWorldStore::add(const QString& path) {
     while (paths_.size() > MaxHistory) paths_.removeLast();
 }
 
+bool RecentWorldStore::isMissing(const QString& path) {
+    // An inaccessible parent is not evidence that the world was deleted.
+    const auto world = io::fileSystem().stat(QUrl::fromLocalFile(path));
+    if (!world.ok() || world.info.exists) return false;
+    const auto parent = io::fileSystem().stat(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+    return parent.ok() && parent.info.exists && parent.info.isDirectory;
+}
+
 int RecentWorldStore::pruneMissing() {
+    QStringList missing;
+    for (const auto& path : paths_) {
+        if (isMissing(path)) missing.append(path);
+    }
+    return removeConfirmedMissing(missing);
+}
+
+int RecentWorldStore::removeConfirmedMissing(const QStringList& paths) {
     const auto before = paths_.size();
-    paths_.removeIf([](const QString& path) {
-        // An inaccessible parent is not evidence that the world was deleted.
-        const auto world = io::fileSystem().stat(QUrl::fromLocalFile(path));
-        if (!world.ok() || world.info.exists) return false;
-        const auto parent = io::fileSystem().stat(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
-        return parent.ok() && parent.info.exists && parent.info.isDirectory;
-    });
+    for (const auto& path : paths) paths_.removeAll(path);
     if (paths_.size() != before) save();
     return before - paths_.size();
 }
@@ -36,7 +46,8 @@ void RecentWorldStore::load() {
     const int size = settings.beginReadArray(QStringLiteral("RecentWorlds"));
     for (int i = 0; i < size; ++i) {
         settings.setArrayIndex(i);
-        const QString path = io::canonicalLocalPath(settings.value(QStringLiteral("path")).toString());
+        // Paths are canonicalized on insertion. Avoid probing storage during startup.
+        const QString path = io::resolveLocalPath(settings.value(QStringLiteral("path")).toString());
         if (path.isEmpty()) continue;
         if (!paths_.contains(path) && paths_.size() < MaxHistory) paths_.append(path);
     }

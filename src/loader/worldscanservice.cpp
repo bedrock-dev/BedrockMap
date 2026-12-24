@@ -14,6 +14,7 @@
 #include "base/config.h"
 #include "base/platform.h"
 #include "io/vfs.h"
+#include "loader/recentworldstore.h"
 #include "loader/worldsource.h"
 
 namespace {
@@ -40,7 +41,10 @@ namespace {
             if (normalized.isEmpty() || recent_seen.contains(normalized)) continue;
             recent_seen.insert(normalized);
             auto info = readWorldMetadata(normalized);
-            if (!info.isValid) continue;
+            if (!info.isValid) {
+                if (scanSources && RecentWorldStore::isMissing(path)) result.missingRecentPaths.append(path);
+                continue;
+            }
             const QString parent = QFileInfo(normalized).absolutePath();
             const auto source = std::find_if(result.sources.begin(), result.sources.end(),
                                              [&parent](const WorldSource& source) { return source.path == parent; });
@@ -151,6 +155,8 @@ void WorldScanService::onFinished() {
         setError(QStringLiteral("World scan failed."));
     }
     const bool scanned_sources = active_scan_sources_;
+    // A newer request may have reopened a path while this scan was running.
+    if (!pending_ && !result_.missingRecentPaths.isEmpty()) emit missingRecentPathsFound(result_.missingRecentPaths);
     auto pending = std::exchange(pending_, std::nullopt);
     const auto generation = scan_generation_;
     setLoading(false);

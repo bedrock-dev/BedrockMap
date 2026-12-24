@@ -15,6 +15,7 @@ struct WorldScanResult {
     std::vector<WorldSource> sources;
     std::vector<WorldMetadata> worlds;
     std::vector<WorldMetadata> recentWorlds;
+    QStringList missingRecentPaths;
 };
 
 class WorldScanService final : public QObject {
@@ -39,6 +40,7 @@ class WorldScanService final : public QObject {
     void loadingChanged();
     void errorChanged();
     void recentWorldsChanged();
+    void missingRecentPathsFound(const QStringList& paths);
     void partialWorldsChanged();
     void finished(bool scannedSources);
 
