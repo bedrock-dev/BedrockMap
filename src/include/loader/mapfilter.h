@@ -20,6 +20,12 @@ struct MapFilter {
     bool block_black_mode_{true};
     bool actor_black_mode_{true};
 
+    bool operator==(const MapFilter&) const = default;
+
+    static std::string blockName(const std::string& name) { return name.find(':') == std::string::npos ? "minecraft:" + name : name; }
+
+    static std::string shortName(const std::string& name) { return name.starts_with("minecraft:") ? name.substr(10) : name; }
+
     // Block filter is the default: only excludes air and unknown in blacklist mode.
     [[nodiscard]] bool isBlockFilterDefault() const {
         const bool hasAir =

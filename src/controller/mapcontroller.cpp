@@ -21,6 +21,7 @@
 #include "loguru/loguru.hpp"
 #include "magic-enum/magic_enum.hpp"
 #include "model/chunkarea.h"
+#include "model/mapfilteroptions.h"
 #include "render/oblique.h"
 
 namespace {
@@ -62,51 +63,6 @@ namespace {
                dirty_modified);
     }
 
-    QVariantMap mapFilterOptions(const MapFilter& filter) {
-        QStringList blocks;
-        for (const auto& block : filter.blocks_list_) blocks.append(QString::fromStdString(block));
-        blocks.sort(Qt::CaseInsensitive);
-
-        QStringList actors;
-        for (const auto& actor : filter.actors_list_) actors.append(QString::fromStdString(actor));
-        actors.sort(Qt::CaseInsensitive);
-
-        QList<int> biomes;
-        for (const int biome : filter.biomes_list_) biomes.append(biome);
-        std::sort(biomes.begin(), biomes.end());
-        QVariantList biome_values;
-        for (const int biome : biomes) biome_values.append(biome);
-
-        QVariantMap result;
-        result.insert(QStringLiteral("blockBlackMode"), filter.block_black_mode_);
-        result.insert(QStringLiteral("blockList"), blocks);
-        result.insert(QStringLiteral("biomeBlackMode"), filter.biome_black_mode_);
-        result.insert(QStringLiteral("biomeList"), biome_values);
-        result.insert(QStringLiteral("actorBlackMode"), filter.actor_black_mode_);
-        result.insert(QStringLiteral("actorList"), actors);
-        result.insert(QStringLiteral("layerEnabled"), filter.enable_layer_);
-        result.insert(QStringLiteral("layer"), filter.layer);
-        return result;
-    }
-
-    std::unordered_set<std::string> stringSet(const QVariant& value) {
-        std::unordered_set<std::string> result;
-        for (const auto& item : value.toList()) {
-            const QString text = item.toString().trimmed();
-            if (!text.isEmpty()) result.insert(text.toStdString());
-        }
-        return result;
-    }
-
-    std::unordered_set<int> biomeSet(const QVariant& value) {
-        std::unordered_set<int> result;
-        for (const auto& item : value.toList()) {
-            bool valid = false;
-            const int biome = item.toInt(&valid);
-            if (valid) result.insert(biome);
-        }
-        return result;
-    }
 }  // namespace
 
 MapController::MapController(MapViewState& map_view_state, AppContext& context, QObject* parent)
@@ -654,23 +610,13 @@ QVariantList MapController::biomeOptions() const {
 }
 
 QVariantMap MapController::mapFilterOptions() const {
-    return loader_ ? ::mapFilterOptions(loader_->filter()) : ::mapFilterOptions(MapFilter{});
+    return loader_ ? filter_options::toMap(loader_->filter()) : filter_options::toMap(MapFilter{});
 }
-
-QVariantMap MapController::defaultMapFilterOptions() const { return ::mapFilterOptions(MapFilter{}); }
 
 bool MapController::applyMapFilterOptions(const QVariantMap& options) {
     if (!loader_ || !loader_->isOpen()) return false;
 
-    MapFilter filter;
-    filter.block_black_mode_ = options.value(QStringLiteral("blockBlackMode"), true).toBool();
-    filter.blocks_list_ = stringSet(options.value(QStringLiteral("blockList")));
-    filter.biome_black_mode_ = options.value(QStringLiteral("biomeBlackMode"), true).toBool();
-    filter.biomes_list_ = biomeSet(options.value(QStringLiteral("biomeList")));
-    filter.actor_black_mode_ = options.value(QStringLiteral("actorBlackMode"), true).toBool();
-    filter.actors_list_ = stringSet(options.value(QStringLiteral("actorList")));
-    filter.enable_layer_ = options.value(QStringLiteral("layerEnabled"), false).toBool();
-    filter.layer = std::clamp(options.value(QStringLiteral("layer"), 64).toInt(), -64, 320);
+    auto filter = filter_options::fromMap(options);
     filter.cave_mode_ = layer() == MapRenderOptions::Cave;
 
     loader_->setFilter(filter);

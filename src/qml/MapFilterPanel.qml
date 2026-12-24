@@ -29,7 +29,7 @@ AppCard {
 
     function splitList(text) {
         const result = []
-        const values = String(text).split(/[\s,;]+/)
+        const values = String(text).split(/[\s,;，；]+/)
         for (let index = 0; index < values.length; ++index) {
             const value = values[index].trim()
             if (value.length > 0 && result.indexOf(value) < 0)
@@ -49,12 +49,16 @@ AppCard {
         return result
     }
 
-    function populate(options) {
+    property string presetName: ""
+    readonly property bool editablePreset: FilterPresets.names.indexOf(presetName) > 0
+
+    function populate(options, name = "") {
+        presetName = name
         options = options || ({})
         blockBlackMode = options.blockBlackMode !== undefined ? Boolean(options.blockBlackMode) : true
         biomeBlackMode = options.biomeBlackMode !== undefined ? Boolean(options.biomeBlackMode) : true
         actorBlackMode = options.actorBlackMode !== undefined ? Boolean(options.actorBlackMode) : true
-        layerEnabled = options.layerEnabled !== undefined ? Boolean(options.layerEnabled) : false
+        layerEnabled = Boolean(options.layerEnabled)
         fixedLayer = options.layer !== undefined ? Number(options.layer) : 64
         blockFilter.text = formatList(options.blockList)
         biomeFilter.text = formatList(options.biomeList)
@@ -62,28 +66,97 @@ AppCard {
     }
 
     function refresh() {
-        populate(controller ? controller.mapFilterOptions() : null)
+        const options = controller ? controller.mapFilterOptions() : FilterPresets.rules("default")
+        populate(options, FilterPresets.matchingName(options))
     }
 
     function resetDraft() {
-        populate(controller ? controller.defaultMapFilterOptions() : null)
+        populate(FilterPresets.rules("default"), "default")
+    }
+
+    function draftRules() {
+        return {
+            blockBlackMode: blockBlackMode,
+            blockList: splitList(blockFilter.text),
+            biomeBlackMode: biomeBlackMode,
+            biomeList: splitBiomeIds(biomeFilter.text),
+            actorBlackMode: actorBlackMode,
+            actorList: splitList(actorFilter.text),
+            layerEnabled: layerEnabled,
+            layer: fixedLayer
+        }
     }
 
     function applyDraft() {
-        if (!controller)
-            return
-        const applied = controller.applyMapFilterOptions({
-                                                             blockBlackMode: blockBlackMode,
-                                                             blockList: splitList(blockFilter.text),
-                                                             biomeBlackMode: biomeBlackMode,
-                                                             biomeList: splitBiomeIds(biomeFilter.text),
-                                                             actorBlackMode: actorBlackMode,
-                                                             actorList: splitList(actorFilter.text),
-                                                             layerEnabled: layerEnabled,
-                                                             layer: fixedLayer
-                                                         })
-        if (applied)
+        if (controller && controller.applyMapFilterOptions(draftRules()))
             root.closeRequested()
+    }
+
+    AppDialog {
+        id: saveDialog
+        title: qsTr("Save filter preset as")
+        readonly property string preset: nameField.text.trim()
+        readonly property bool exists: FilterPresets.names.indexOf(preset) >= 0
+        onOpened: {
+            nameField.forceActiveFocus()
+            nameField.selectAll()
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.gapMedium
+            AppTextField {
+                id: nameField
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                placeholderText: qsTr("Preset name")
+                maximumLength: 80
+            }
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: saveDialog.exists ? qsTr("This name is already in use.") : qsTr(
+                                              "All filter settings, including fixed Y, are shared across worlds.")
+                font.pixelSize: Theme.fontSmall
+                color: saveDialog.exists ? Theme.danger : Theme.muted
+            }
+            RowLayout {
+                Item {
+                    Layout.fillWidth: true
+                }
+                AppButton {
+                    text: qsTr("Cancel")
+                    onClicked: saveDialog.close()
+                }
+                AppButton {
+                    text: qsTr("Save as")
+                    primary: true
+                    enabled: saveDialog.preset.length > 0 && !saveDialog.exists
+                    onClicked: {
+                        const error = FilterPresets.createPreset(saveDialog.preset, root.draftRules())
+                        if (error) {
+                            App.notifications.error(error)
+                            return
+                        }
+                        root.presetName = saveDialog.preset
+                        saveDialog.close()
+                    }
+                }
+            }
+        }
+    }
+
+    ConfirmDialog {
+        id: deleteDialog
+        title: qsTr("Delete filter preset")
+        message: qsTr("Delete preset %1 from all worlds?").arg(root.presetName)
+        confirmText: qsTr("Delete")
+        danger: true
+        onConfirmed: {
+            const error = FilterPresets.remove(root.presetName)
+            if (error)
+                App.notifications.error(error)
+            else
+                root.presetName = ""
+        }
     }
 
     component FilterEditor: ColumnLayout {
@@ -147,10 +220,63 @@ AppCard {
             width: contentFlick.width - Theme.gapLarge * 2
             spacing: Theme.gapMedium
 
+            AppComboBox {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                model: FilterPresets.names
+                currentIndex: FilterPresets.names.indexOf(root.presetName)
+                displayText: root.presetName || qsTr("Custom")
+                onActivated: index => {
+                    const name = textAt(index)
+                    root.populate(FilterPresets.rules(name), name)
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.gapSmall
+                AppButton {
+                    Layout.fillWidth: true
+                    text: qsTr("Save")
+                    compact: true
+                    enabled: root.editablePreset
+                    onClicked: {
+                        const error = FilterPresets.save(root.presetName, root.draftRules())
+                        if (error)
+                            App.notifications.error(error)
+                    }
+                }
+                AppButton {
+                    Layout.fillWidth: true
+                    text: qsTr("Save as")
+                    compact: true
+                    enabled: !FilterPresets.loadError
+                    onClicked: {
+                        nameField.clear()
+                        saveDialog.open()
+                    }
+                }
+                AppButton {
+                    Layout.fillWidth: true
+                    text: qsTr("Delete")
+                    compact: true
+                    danger: true
+                    enabled: root.editablePreset
+                    onClicked: deleteDialog.open()
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: FilterPresets.loadError
+                color: Theme.danger
+                font.pixelSize: Theme.fontSmall
+                wrapMode: Text.WrapAnywhere
+            }
+
             FilterEditor {
                 id: blockFilter
                 title: qsTr("Blocks")
-                placeholderText: qsTr("Block IDs, separated by commas")
+                placeholderText: qsTr("Block IDs, separated by spaces or commas")
                 blackMode: root.blockBlackMode
                 onModeChanged: blackMode => root.blockBlackMode = blackMode
             }
@@ -158,7 +284,7 @@ AppCard {
             FilterEditor {
                 id: biomeFilter
                 title: qsTr("Biomes")
-                placeholderText: qsTr("Biome IDs, separated by commas")
+                placeholderText: qsTr("Biome IDs, separated by spaces or commas")
                 blackMode: root.biomeBlackMode
                 onModeChanged: blackMode => root.biomeBlackMode = blackMode
             }
@@ -167,7 +293,7 @@ AppCard {
                 id: actorFilter
                 visible: !root.browseOnly
                 title: qsTr("Entities")
-                placeholderText: qsTr("Entity keys, separated by commas")
+                placeholderText: qsTr("Entity keys, separated by spaces or commas")
                 blackMode: root.actorBlackMode
                 onModeChanged: blackMode => root.actorBlackMode = blackMode
             }
@@ -196,7 +322,7 @@ AppCard {
                 AppSpinBox {
                     Layout.preferredWidth: 112
                     from: -64
-                    to: 320
+                    to: 319
                     value: root.fixedLayer
                     enabled: root.layerEnabled
                     onValueModified: root.fixedLayer = value

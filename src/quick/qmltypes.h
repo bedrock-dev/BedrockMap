@@ -18,6 +18,7 @@
 #include "controller/sessioncontroller.h"
 #include "controller/settingsviewmodel.h"
 #include "controller/voxelscenecontroller.h"
+#include "model/filterpresets.h"
 #include "model/logmodel.h"
 #include "model/nbttreemodel.h"
 #include "model/notifications.h"
@@ -174,6 +175,13 @@ struct RuntimeSettingsQml {
     Q_GADGET
     QML_FOREIGN(RuntimeSettings)
     QML_UNCREATABLE("Provided by AppController")
+};
+
+struct FilterPresetsQml {
+    Q_GADGET
+    QML_FOREIGN(FilterPresets)
+    QML_NAMED_ELEMENT(FilterPresets)
+    QML_SINGLETON
 };
 
 struct WorldsQml {

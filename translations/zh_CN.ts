@@ -1061,6 +1061,21 @@
     </message>
 </context>
 <context>
+    <name>FilterPresets</name>
+    <message>
+        <source>Invalid or unsupported filter preset file.</source>
+        <translation>过滤预设文件无效或版本不受支持。</translation>
+    </message>
+    <message>
+        <source>Invalid filter preset.</source>
+        <translation>过滤预设无效。</translation>
+    </message>
+    <message>
+        <source>Filter preset not found.</source>
+        <translation>未找到过滤预设。</translation>
+    </message>
+</context>
+<context>
     <name>GlobalDataController</name>
     <message>
         <source>%1: %2</source>
@@ -1668,28 +1683,64 @@
         <translation>排除</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation>预设名称</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>Delete filter preset</source>
+        <translation>删除过滤预设</translation>
+    </message>
+    <message>
+        <source>Save filter preset as</source>
+        <translation>过滤预设另存为</translation>
+    </message>
+    <message>
+        <source>This name is already in use.</source>
+        <translation>此名称已被使用，请换一个名称。</translation>
+    </message>
+    <message>
+        <source>All filter settings, including fixed Y, are shared across worlds.</source>
+        <translation>保存所有过滤设置（包括固定高度），供所有存档使用。</translation>
+    </message>
+    <message>
+        <source>Save as</source>
+        <translation>另存为</translation>
+    </message>
+    <message>
+        <source>Delete preset %1 from all worlds?</source>
+        <translation>确定删除所有存档共享的预设“%1”吗？</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
         <source>Include</source>
         <translation>包含</translation>
     </message>
     <message>
-        <source>Block IDs, separated by commas</source>
-        <translation>方块 ID，用逗号分隔</translation>
+        <source>Block IDs, separated by spaces or commas</source>
+        <translation>方块 ID，用空格或逗号分隔</translation>
     </message>
     <message>
         <source>Biomes</source>
-        <translation type="unfinished">生物群系</translation>
+        <translation>生物群系</translation>
     </message>
     <message>
-        <source>Biome IDs, separated by commas</source>
-        <translation>生物群系 ID，用逗号分隔</translation>
+        <source>Biome IDs, separated by spaces or commas</source>
+        <translation>生物群系 ID，用空格或逗号分隔</translation>
     </message>
     <message>
         <source>Entities</source>
-        <translation type="unfinished">实体</translation>
+        <translation>实体</translation>
     </message>
     <message>
-        <source>Entity keys, separated by commas</source>
-        <translation>实体键，用逗号分隔</translation>
+        <source>Entity keys, separated by spaces or commas</source>
+        <translation>实体键，用空格或逗号分隔</translation>
     </message>
     <message>
         <source>Fixed Y layer</source>
@@ -1697,15 +1748,19 @@
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">重置</translation>
+        <translation>重置</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">取消</translation>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>自定义</translation>
     </message>
     <message>
         <source>Apply</source>
-        <translation type="unfinished">应用</translation>
+        <translation>应用</translation>
     </message>
 </context>
 <context>

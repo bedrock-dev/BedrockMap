@@ -93,9 +93,9 @@ namespace {
             if (!includeBlocks.empty()) {
                 f.block_black_mode_ = false;
                 f.blocks_list_.clear();
-                f.blocks_list_.insert(includeBlocks.begin(), includeBlocks.end());
-            } else
-                f.blocks_list_.insert(excludeBlocks.begin(), excludeBlocks.end());
+            }
+            for (const auto& name : includeBlocks.empty() ? excludeBlocks : includeBlocks)
+                f.blocks_list_.insert(MapFilter::blockName(name));
             f.biome_black_mode_ = includeBiomes.empty();
             const auto& biomes = f.biome_black_mode_ ? excludeBiomes : includeBiomes;
             f.biomes_list_.insert(biomes.begin(), biomes.end());

@@ -68,8 +68,8 @@ $world = 'D:\Saves\My World'
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `--height Y` | 不限制高度 | 只查看单层，整数 −64 至 319。洞穴模式忽略此参数 |
-| `--include-block NAME ...` | 无白名单 | 只保留指定方块，使用完整名称 |
-| `--exclude-block NAME ...` | 排除 minecraft:air 和 minecraft:unknown | 在默认黑名单上追加 |
+| `--include-block NAME ...` | 无白名单 | 只保留指定方块，如 `stone minecraft:dirt mod:ore` |
+| `--exclude-block NAME ...` | 排除 `air` 和 `unknown` | 在默认黑名单上追加。两种方块参数均可省略 `minecraft:`，其他命名空间须保留 |
 | `--include-biome ID ...` | 无白名单 | 只保留指定群系，使用整数 ID |
 | `--exclude-biome ID ...` | 不排除群系 | 排除指定群系，使用整数 ID |
 

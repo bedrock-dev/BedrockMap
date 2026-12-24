@@ -1061,6 +1061,21 @@
     </message>
 </context>
 <context>
+    <name>FilterPresets</name>
+    <message>
+        <source>Invalid or unsupported filter preset file.</source>
+        <translation>Invalid or unsupported filter preset file.</translation>
+    </message>
+    <message>
+        <source>Invalid filter preset.</source>
+        <translation>Invalid filter preset.</translation>
+    </message>
+    <message>
+        <source>Filter preset not found.</source>
+        <translation>Filter preset not found.</translation>
+    </message>
+</context>
+<context>
     <name>GlobalDataController</name>
     <message>
         <source>%1: %2</source>
@@ -1360,7 +1375,7 @@
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Reset</translation>
     </message>
     <message>
         <source>That drop is not a Bedrock world folder, mcworld archive or mcstructure file.</source>
@@ -1668,28 +1683,64 @@
         <translation>Exclude</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation>Preset name</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>Delete filter preset</source>
+        <translation>Delete filter preset</translation>
+    </message>
+    <message>
+        <source>Save filter preset as</source>
+        <translation>Save filter preset as</translation>
+    </message>
+    <message>
+        <source>This name is already in use.</source>
+        <translation>This name is already in use.</translation>
+    </message>
+    <message>
+        <source>All filter settings, including fixed Y, are shared across worlds.</source>
+        <translation>All filter settings, including fixed Y, are shared across worlds.</translation>
+    </message>
+    <message>
+        <source>Save as</source>
+        <translation>Save as</translation>
+    </message>
+    <message>
+        <source>Delete preset %1 from all worlds?</source>
+        <translation>Delete preset %1 from all worlds?</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
         <source>Include</source>
         <translation>Include</translation>
     </message>
     <message>
-        <source>Block IDs, separated by commas</source>
-        <translation>Block IDs, separated by commas</translation>
+        <source>Block IDs, separated by spaces or commas</source>
+        <translation>Block IDs, separated by spaces or commas</translation>
     </message>
     <message>
         <source>Biomes</source>
         <translation>Biomes</translation>
     </message>
     <message>
-        <source>Biome IDs, separated by commas</source>
-        <translation>Biome IDs, separated by commas</translation>
+        <source>Biome IDs, separated by spaces or commas</source>
+        <translation>Biome IDs, separated by spaces or commas</translation>
     </message>
     <message>
         <source>Entities</source>
-        <translation type="unfinished">Entities</translation>
+        <translation>Entities</translation>
     </message>
     <message>
-        <source>Entity keys, separated by commas</source>
-        <translation>Entity keys, separated by commas</translation>
+        <source>Entity keys, separated by spaces or commas</source>
+        <translation>Entity keys, separated by spaces or commas</translation>
     </message>
     <message>
         <source>Fixed Y layer</source>
@@ -1697,15 +1748,19 @@
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished"></translation>
+        <translation>Reset</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Custom</translation>
     </message>
     <message>
         <source>Apply</source>
-        <translation type="unfinished">Apply</translation>
+        <translation>Apply</translation>
     </message>
 </context>
 <context>
