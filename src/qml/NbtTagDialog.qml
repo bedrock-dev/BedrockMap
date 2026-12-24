@@ -160,31 +160,35 @@ AppDialog {
                 color: Theme.muted
                 font.pixelSize: Theme.fontMedium
             }
-            ScrollView {
+            Flickable {
+                id: valueScroll
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(64, Math.round(Theme.fontMedium * 3.6))
-                padding: 0
+                contentWidth: width
+                contentHeight: valueField.height
+                boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 ScrollBar.vertical: AppScrollBar {}
-                TextArea {
+                AppTextArea {
                     id: valueField
+                    width: valueScroll.width
+                    height: Math.max(valueScroll.height, implicitHeight)
                     text: root.tagValue
                     enabled: root.tagType !== 9 && root.tagType !== 10
                     font.family: "JetBrains Mono"
-                    font.pixelSize: Theme.fontMedium
-                    color: Theme.text
-                    placeholderTextColor: Theme.muted
                     placeholderText: root.tagType === 9 || root.tagType === 10 ? qsTr(
                                                                                      "Container children are edited in the tree") :
                                                                                  qsTr("Enter a value; arrays accept spaces or commas")
-                    wrapMode: TextArea.Wrap
-                    selectByMouse: !Theme.touch
                     onTextChanged: root.tagValue = text
-                    background: Rectangle {
-                        radius: Theme.radiusMedium
-                        color: Theme.surfaceAlt
-                        border.width: valueField.activeFocus ? Theme.focusBorderWidth : 0
-                        border.color: Theme.accent
+                    onCursorRectangleChanged: {
+                        if (!activeFocus || valueScroll.moving)
+                        return
+                        const top = cursorRectangle.y
+                        const bottom = top + cursorRectangle.height
+                        if (top < valueScroll.contentY)
+                        valueScroll.contentY = Math.max(0, top - topPadding)
+                        else if (bottom > valueScroll.contentY + valueScroll.height)
+                        valueScroll.contentY = Math.max(0, bottom + bottomPadding - valueScroll.height)
                     }
                 }
             }

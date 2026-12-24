@@ -101,13 +101,16 @@ Item {
         }
 
         Flickable {
+            id: debugFlick
             anchors.fill: parent
             anchors.margins: Theme.gapMedium
             anchors.topMargin: Theme.gapSection
             contentWidth: Math.max(width, timingTree.implicitWidth)
             contentHeight: renderColumn.implicitHeight
             clip: true
-            ScrollBar.vertical: AppScrollBar {}
+            ScrollBar.vertical: AppEdgeScrollBar {
+                view: debugFlick
+            }
 
             Column {
                 id: renderColumn

@@ -230,6 +230,7 @@ Item {
                                 }
                             }
                             ListView {
+                                id: treeList
                                 anchors.top: treeSortControl.bottom
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -238,7 +239,9 @@ Item {
                                 clip: true
                                 model: root.session ? root.session.model : null
                                 boundsBehavior: Flickable.StopAtBounds
-                                ScrollBar.vertical: AppScrollBar {}
+                                ScrollBar.vertical: AppEdgeScrollBar {
+                                    view: treeList
+                                }
 
                                 delegate: KeyRow {
                                     id: row

@@ -1021,7 +1021,7 @@ Item {
         property string setting
         AppTextField {
             id: control
-            Layout.preferredWidth: Math.min(implicitWidth, row.trailingWidth)
+            Layout.preferredWidth: Math.min(Theme.ui(160), row.trailingWidth)
             Layout.maximumWidth: row.trailingWidth
             onEditingFinished: App.settings[row.setting] = text
         }

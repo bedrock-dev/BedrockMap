@@ -1,12 +1,17 @@
 import BedrockMap 1.0
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Basic.impl
+import QtQuick.Layouts
 
-TextField {
+TextInput {
     id: root
+    property alias placeholderText: hint.text
 
-    implicitWidth: Theme.ui(160)
-    implicitHeight: Theme.controlHeight
+    Layout.preferredWidth: Theme.ui(160)
+    Layout.preferredHeight: Theme.controlHeight
+    activeFocusOnTab: true
+    clip: true
     leftPadding: Theme.gapMedium
     rightPadding: Theme.gapMedium
     topPadding: 0
@@ -14,10 +19,28 @@ TextField {
     verticalAlignment: TextInput.AlignVCenter
     font.pixelSize: Theme.fontMedium
     color: Theme.text
-    placeholderTextColor: Theme.muted
     selectionColor: Theme.accentFill
     selectedTextColor: Theme.accentForeground
-    background: Rectangle {
+    ContextMenu.menu: Theme.touch ? null : editMenu
+    TextEditingContextMenu {
+        id: editMenu
+        editor: root
+    }
+    Text {
+        id: hint
+        visible: !root.length && !root.preeditText.length
+        x: root.leftPadding
+        width: Math.max(0, root.width - x - root.rightPadding)
+        height: root.height
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+        font: root.font
+        color: Theme.muted
+        textFormat: Text.PlainText
+    }
+    Rectangle {
+        anchors.fill: parent
+        z: -1
         radius: Theme.radiusMedium
         color: Theme.surfaceAlt
         border.width: root.activeFocus ? Theme.focusBorderWidth : 0

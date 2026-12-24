@@ -9,7 +9,7 @@ AppCard {
     id: card
     interactive: true
     activeFocusOnTab: true
-    hovered: cardHover.hovered || actionsButton.hovered || cardMenu.visible
+    hovered: cardMenu.visible || (!Theme.touch && (cardHover.hovered || actionsButton.hovered))
     border.width: activeFocus ? Theme.focusBorderWidth : (selected ? Math.max(1, Theme.borderWidth) : Theme.borderWidth)
     border.color: activeFocus ? Theme.accent : (selected ? Theme.accent : Theme.border)
     signal openRequested(string path, string title)
@@ -243,11 +243,13 @@ AppCard {
 
     HoverHandler {
         id: cardHover
+        enabled: !Theme.touch
         cursorShape: Qt.PointingHandCursor
     }
 
     AppIconButton {
         id: actionsButton
+        hoverEnabled: !Theme.touch
         anchors.right: parent.right
         anchors.rightMargin: Theme.gapLarge
         y: card.gridMode ? gridContent.y + gridDetails.y + (gridDetails.height - height) / 2 : (card.height - height)

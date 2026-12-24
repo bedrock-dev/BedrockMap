@@ -24,7 +24,9 @@ Item {
         clip: true
         model: root.model
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: AppScrollBar {}
+        ScrollBar.vertical: AppScrollBar {
+            id: treeBar
+        }
 
         delegate: Rectangle {
             id: row
@@ -37,7 +39,7 @@ Item {
             required property bool hasChildren
             required property bool expanded
 
-            width: list.width
+            width: Math.max(0, list.width - (treeBar.visible ? treeBar.width : 0))
             height: Theme.treeRowHeight
             radius: Theme.radiusSmall
             color: index === root.selectedRow ? Theme.accentSoft : "transparent"
@@ -48,7 +50,7 @@ Item {
             readonly property real iconX: row.arrowX + Theme.ui(16)
             readonly property real keyX: row.iconX + Theme.iconSmallSize + Theme.gapSmall
             readonly property bool hasValue: row.value.length > 0
-            readonly property real availableTextWidth: Math.max(0, list.width - row.keyX - Theme.gapMedium)
+            readonly property real availableTextWidth: Math.max(0, row.width - row.keyX - Theme.gapMedium)
             readonly property real maxKeyShare: row.hasValue ? Math.max(Theme.ui(64), availableTextWidth * 0.48) :
                                                                availableTextWidth
 
@@ -109,7 +111,7 @@ Item {
             Text {
                 x: row.valueX
                 y: (row.height - height) / 2
-                width: Math.max(0, list.width - row.valueX - Theme.gapMedium)
+                width: Math.max(0, row.width - row.valueX - Theme.gapMedium)
                 text: row.value
                 color: Theme.muted
                 font.family: "JetBrains Mono"

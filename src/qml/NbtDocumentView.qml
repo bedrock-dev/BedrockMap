@@ -272,6 +272,7 @@ Item {
                             }
                         }
                         NbtTreeView {
+                            Layout.rightMargin: root.embedded ? 0 : -Theme.gapMedium
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             model: root.document ? root.document.treeModel : null

@@ -58,7 +58,9 @@ AppDialog {
                 spacing: Theme.gapTiny
                 model: root.dimensions
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: AppScrollBar {}
+                ScrollBar.vertical: AppEdgeScrollBar {
+                    view: dimensionList
+                }
 
                 delegate: ItemDelegate {
                     id: dimensionOption

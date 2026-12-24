@@ -228,7 +228,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         Layout.preferredWidth: 0
-                        Layout.preferredHeight: Math.max(implicitHeight, contentHeight + topPadding + bottomPadding)
+                        Layout.preferredHeight: Math.max(Theme.ui(72), implicitHeight)
                         placeholderText: Qt.platform.os === "android" && App.settings.externalStorageDirectory.length
                                          ? App.settings.externalStorageDirectory + "/…" : Accessible.name
                         inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhUrlCharactersOnly

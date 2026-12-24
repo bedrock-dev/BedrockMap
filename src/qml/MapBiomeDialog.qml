@@ -82,7 +82,9 @@ AppDialog {
                 spacing: Theme.gapTiny
                 model: root.options
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: AppScrollBar {}
+                ScrollBar.vertical: AppEdgeScrollBar {
+                    view: biomeList
+                }
 
                 delegate: ItemDelegate {
                     id: biomeOption

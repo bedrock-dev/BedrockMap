@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import BedrockMap 1.0
 import QtCore
+import QtQuick.Controls
 import QtQuick
 import QtQuick.Dialogs
 import "controls"
@@ -454,10 +455,34 @@ Item {
         sourceComponent: page.effectiveTableMode ? tableWorldsView : cardWorldsView
     }
 
+    MouseArea {
+        anchors.fill: worldListLoader
+        acceptedButtons: Qt.NoButton
+        scrollGestureEnabled: false
+        onWheel: function (wheel) {
+            const view = worldListLoader.item as Flickable
+            wheel.accepted = false
+            if (!view || !view.interactive || wheel.pixelDelta.y || !wheel.angleDelta.y)
+                return
+            const top = view.originY
+            const bottom = top + Math.max(0, view.contentHeight - view.height)
+            const step = Math.min(Theme.ui(72), view.height / 2)
+            const next = Math.max(top, Math.min(bottom, view.contentY - wheel.angleDelta.y * step / 120))
+            if (next !== view.contentY) {
+                view.cancelFlick()
+                view.contentY = next
+                wheel.accepted = true
+            }
+        }
+    }
+
     Component {
         id: cardWorldsView
         GridView {
             id: cardWorldsGrid
+            ScrollBar.vertical: AppEdgeScrollBar {
+                view: cardWorldsGrid
+            }
             property real lastOriginY: originY
             anchors.fill: parent
             anchors.leftMargin: Theme.pageMargin - Theme.gapSmall
@@ -541,6 +566,9 @@ Item {
         id: tableWorldsView
         ListView {
             id: tableWorldList
+            ScrollBar.vertical: AppEdgeScrollBar {
+                view: tableWorldList
+            }
             property real lastOriginY: originY
             anchors.fill: parent
             anchors.leftMargin: Theme.pageMargin

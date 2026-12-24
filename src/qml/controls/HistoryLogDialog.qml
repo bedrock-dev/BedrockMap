@@ -28,13 +28,16 @@ AppDialog {
             border.width: 0
 
             ListView {
+                id: historyList
                 anchors.fill: parent
                 anchors.margins: Theme.gapSmall
                 clip: true
                 spacing: Theme.gapTiny
                 model: App.logs.historicalLogs
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: AppScrollBar {}
+                ScrollBar.vertical: AppEdgeScrollBar {
+                    view: historyList
+                }
 
                 delegate: ItemDelegate {
                     id: historyRow

@@ -53,14 +53,14 @@ AppDialog {
             Layout.minimumHeight: 0
             Layout.preferredHeight: 0
             contentWidth: availableWidth
-            contentHeight: notesText.implicitHeight
+            contentHeight: notesText.height
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             ScrollBar.vertical: AppScrollBar {}
             AppTextArea {
                 id: notesText
                 width: notesScroll.availableWidth
-                implicitHeight: Math.max(notesScroll.availableHeight, contentHeight + topPadding + bottomPadding)
+                height: Math.max(notesScroll.availableHeight, implicitHeight)
                 text: root.localizedNotes || qsTr("No release notes provided.")
                 textFormat: TextEdit.MarkdownText
                 readOnly: true
