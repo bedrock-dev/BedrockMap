@@ -116,7 +116,7 @@ class MapViewState : public QObject {
 
     // --- transform ---
 
-    [[nodiscard]] const QTransform& worldToView() const { return world_to_view_; }
+    [[nodiscard]] QTransform worldToView() const { return transformForViewport(viewportSize()); }
 
     /// Pixels per chunk.
     [[nodiscard]] qreal scale() const { return world_to_view_.m11(); }
@@ -136,7 +136,8 @@ class MapViewState : public QObject {
 
     void translate(const QPointF& delta, bool notify = true);
     [[nodiscard]] QPointF mapDragDelta(QPointF pixels) const;
-    [[nodiscard]] bool obliqueView() const;
+    [[nodiscard]] bool obliqueView() const { return oblique_view_; }
+    void setObliqueView(bool enabled) { oblique_view_ = enabled; }
 
     void setMinScale(qreal scale) { min_scale_ = scale; }
     void setMaxScale(qreal scale) { max_scale_ = scale; }
@@ -233,6 +234,7 @@ class MapViewState : public QObject {
     static constexpr int ZOOM_SUBDIVISIONS_PER_OCTAVE = 4;
 
     const setting::Settings& settings_;
+    bool oblique_view_;
     QTransform world_to_view_;
     QRect camera_;
     QSize viewport_size_;

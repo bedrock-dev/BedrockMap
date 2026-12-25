@@ -82,8 +82,8 @@ void InteractiveTerrain::setActive(bool active) {
 
 QRegion InteractiveTerrain::redrawArea(const QRegion& edited, const setting::Settings& settings) {
     QRegion redraw = edited;
-    // A caster can shadow receivers in the adjacent region towards -Z.
-    if (settings.gpuOrthographicView && oblique::shadowStrength(settings.renderStyle) > 0.f) redraw += edited.translated(0, -constant::RW);
+    // A cached oblique tile can outlive a switch to top-down editing.
+    if (oblique::shadowStrength(settings.renderStyle) > 0.f) redraw += edited.translated(0, -constant::RW);
 
     return redraw;
 }

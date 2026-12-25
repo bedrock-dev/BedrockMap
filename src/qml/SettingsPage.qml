@@ -533,7 +533,7 @@ Item {
                     SettingGroup {
                         title: qsTr("Map view")
                         SettingSwitchRow {
-                            label: qsTr("Fixed oblique view (preview, browse only)")
+                            label: qsTr("Open maps in oblique view by default")
                             setting: "gpuOrthographicView"
                         }
                     }

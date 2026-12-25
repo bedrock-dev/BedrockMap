@@ -51,6 +51,8 @@ inline TerrainLighting terrainLighting(const TerrainRenderSettingsSnapshot& sett
     return {.ao = settings.gpu.ao_strength > 0.f, .shadows = settings.cpuShadowLevel > 0 && shadowReachBlocks(settings.gpu) > 0};
 }
 inline QString terrainVertexShader() { return QStringLiteral(":/bedrockmap/shaders/terrainarray.vert.qsb"); }
+inline QString obliqueGridVertexShader() { return QStringLiteral(":/bedrockmap/shaders/oblique_grid.vert.qsb"); }
+inline QString obliqueGridFragmentShader() { return QStringLiteral(":/bedrockmap/shaders/oblique_grid.frag.qsb"); }
 inline QString obliqueFragmentShader() { return QStringLiteral(":/bedrockmap/shaders/oblique.frag.qsb"); }
 QString terrainFragmentShader(TerrainLighting lighting);
 TerrainArrayUniformBody terrainUniforms(const TerrainRenderSettingsSnapshot& settings, int layer, double pixelsPerChunk,

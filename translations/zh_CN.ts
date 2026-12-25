@@ -1926,46 +1926,6 @@
 <context>
     <name>MapScreenshotDialog</name>
     <message>
-        <source>Overworld</source>
-        <translation>主世界</translation>
-    </message>
-    <message>
-        <source>Nether</source>
-        <translation>下界</translation>
-    </message>
-    <message>
-        <source>The End</source>
-        <translation>末地</translation>
-    </message>
-    <message>
-        <source>Terrain</source>
-        <translation>地形</translation>
-    </message>
-    <message>
-        <source>Biomes</source>
-        <translation>生物群系</translation>
-    </message>
-    <message>
-        <source>Cave</source>
-        <translation>洞穴</translation>
-    </message>
-    <message>
-        <source>Dimension %1</source>
-        <translation>维度 %1</translation>
-    </message>
-    <message>
-        <source>Map export</source>
-        <translation>地图导出</translation>
-    </message>
-    <message>
-        <source>Distant chunks can leave large gaps in a single image. Select a smaller area.</source>
-        <translation>相距较远的区块会在图片中留下大片空白，建议缩小导出范围。</translation>
-    </message>
-    <message>
-        <source>PNG image</source>
-        <translation>PNG 图片</translation>
-    </message>
-    <message>
         <source>Area</source>
         <translation>导出范围</translation>
     </message>
@@ -1982,30 +1942,6 @@
         <translation>整个维度</translation>
     </message>
     <message>
-        <source>Resolution</source>
-        <translation>输出精度</translation>
-    </message>
-    <message>
-        <source>%1 pixels / block</source>
-        <translation>%1 像素 / 方块</translation>
-    </message>
-    <message>
-        <source>1 block / pixel</source>
-        <translation>1 方块 / 像素</translation>
-    </message>
-    <message>
-        <source>2 blocks / pixel</source>
-        <translation>2 方块 / 像素</translation>
-    </message>
-    <message>
-        <source>4 blocks / pixel</source>
-        <translation>4 方块 / 像素</translation>
-    </message>
-    <message>
-        <source>8 blocks / pixel</source>
-        <translation>8 方块 / 像素</translation>
-    </message>
-    <message>
         <source>Transparent background for missing chunks</source>
         <translation>未生成区块使用透明背景</translation>
     </message>
@@ -2018,16 +1954,16 @@
         <translation>该维度没有已索引的区块。请确认已启用区块索引并重新打开世界。</translation>
     </message>
     <message>
+        <source>Screenshot</source>
+        <translation>截图</translation>
+    </message>
+    <message>
+        <source>Pixels per block</source>
+        <translation>像素/方块</translation>
+    </message>
+    <message>
         <source>Image too wide. Reduce the area or resolution.</source>
         <translation>图片过宽，请缩小范围或降低输出精度。</translation>
-    </message>
-    <message>
-        <source>Oblique terrain with the current layer and filters. Selected chunks include their full projected height.</source>
-        <translation>按当前图层和过滤器导出斜视地形。选中区块会保留完整的投影高度。</translation>
-    </message>
-    <message>
-        <source>One PNG image using the current layer and map filters.</source>
-        <translation>使用当前图层和地图筛选设置生成一张 PNG 图片。</translation>
     </message>
     <message>
         <source>%1 × %2 px</source>
@@ -2036,10 +1972,6 @@
     <message>
         <source>Cancel</source>
         <translation>取消</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation>导出</translation>
     </message>
 </context>
 <context>
@@ -2895,10 +2827,6 @@
         <translation>地图视图</translation>
     </message>
     <message>
-        <source>Fixed oblique view (preview, browse only)</source>
-        <translation>固定斜视（预览，仅浏览）</translation>
-    </message>
-    <message>
         <source>Backend</source>
         <translation>后端</translation>
     </message>
@@ -3185,6 +3113,10 @@
     <message>
         <source>Startup</source>
         <translation>启动</translation>
+    </message>
+    <message>
+        <source>Open maps in oblique view by default</source>
+        <translation>默认以斜视图打开地图</translation>
     </message>
     <message>
         <source>AO quality</source>
@@ -4462,8 +4394,16 @@ Continue?</source>
         <translation>沉浸浏览模式</translation>
     </message>
     <message>
-        <source>Map export</source>
-        <translation>地图导出</translation>
+        <source>Switch to top-down view</source>
+        <translation>切换到俯视图</translation>
+    </message>
+    <message>
+        <source>Switch to oblique view</source>
+        <translation>切换到斜视图</translation>
+    </message>
+    <message>
+        <source>Non-rectangular selection hidden. Switch back to top-down view to see it.</source>
+        <translation>已隐藏非矩形选区，切回俯视图即可查看。</translation>
     </message>
     <message>
         <source>Exit selection mode (%1 chunks)</source>

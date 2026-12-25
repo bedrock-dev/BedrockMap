@@ -180,7 +180,7 @@ TerrainTileSnapshot TerrainTiles::buildSnapshot(const ChunkRegion& region, const
                                                 const RenderStyle& style, TerrainProjection projection) {
     if (projection == TerrainProjection::Oblique) {
         if (region.obliqueLayer != layer) return {};
-        return {pos, 1, layer, region.obliqueImage, {}, region.chunk_bit_map_.any(), {}, projection};
+        return {pos, 1, layer, region.obliqueImage, region.obliqueSurface, region.chunk_bit_map_.any(), {}, projection};
     }
     const int bp = std::clamp(blocks_per_texel, 1, terrain_render_config::max_blocks_per_texel);
     const int side = texelsPerRegion(bp);

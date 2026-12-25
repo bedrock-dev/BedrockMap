@@ -57,7 +57,6 @@ AppCard {
             width: parent.width - Theme.gapLarge * 2
             spacing: Theme.gapSmall
             Flow {
-                visible: !panel.browseOnly
                 width: parent.width
                 spacing: Theme.gapSmall
                 OverlayToggle {
@@ -70,6 +69,7 @@ AppCard {
                 }
                 AppToggle {
                     id: transparentVoidToggle
+                    visible: !panel.browseOnly
                     text: qsTr("Transparent void")
                     enabled: !!panel.controller
                     onToggled: panel.controller.setTransparentVoid(checked)
@@ -81,16 +81,18 @@ AppCard {
                 }
                 OverlayToggle {
                     overlay: "DimensionBorder"
+                    visible: !panel.browseOnly
                     text: qsTr("Dimension border")
                     enabled: !!panel.controller && !!panel.terrainData && panel.terrainData.chunkCoordsEnabled
                 }
                 OverlayToggle {
                     overlay: "TerrainOutline"
+                    visible: !panel.browseOnly
                     text: qsTr("Terrain outline")
                 }
                 AppToggle {
                     id: debugToggle
-                    visible: panel.showDebugToggle
+                    visible: !panel.browseOnly && panel.showDebugToggle
                     text: qsTr("Debug panels")
                     onToggled: panel.debugToggleRequested()
                     Binding {

@@ -147,13 +147,19 @@ QRect oblique::regionWindow(QPointF centerChunks, QSize viewport, double pixelsP
 }
 
 void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, const MapFilter& filter,
-                        float aoStrength, QRect clip) {
+                        float aoStrength, QRect clip, QImage* surface) {
     if (image.isNull()) {
         image = QImage(width, height, QImage::Format_ARGB32_Premultiplied);
         if (image.isNull()) return;
         image.fill(0);
+        if (surface) {
+            // Each RGB texel stores two 12-bit triangle codes. Zero means no hit.
+            *surface = QImage(width / 2, height, QImage::Format_RGB32);
+            surface->fill(Qt::black);
+        }
     }
     auto* pixels = reinterpret_cast<QRgb*>(image.bits());
+    auto* faces = surface ? reinterpret_cast<QRgb*>(surface->bits()) : nullptr;
     const FilteredChunk voxels{chunk, filter, clip};
     const bool caves = region.obliqueLayer == MapLayer::Cave;
     const bool biomes = region.obliqueLayer == MapLayer::Biome;
@@ -226,23 +232,29 @@ void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chu
                 const float rightAO = sky + ao * (east + .6f * corner + .7f * rightBase);
                 const QRgb left = caves ? shade(c, .91f, .94f, 1.f, leftAO) : shade(c, 1.02f, .94f, .83f, leftAO, shadow.left);
                 const QRgb right = caves ? shade(c, .74f, .8f, .9f, rightAO) : shade(c, .61f, .69f, .84f, rightAO);
-                const auto put = [p](int i, QRgb value) {
-                    if (!p[i]) p[i] = value;
+                const auto put = [&](int i, QRgb value, Face face) {
+                    if (p[i]) return;
+                    p[i] = value;
+                    if (faces) {
+                        const int index = v * width + u + i;
+                        const unsigned code = (unsigned(face) << 9) | unsigned(y - minY);
+                        faces[index / 2] |= code << ((index & 1) ? 0 : 12);
+                    }
                 };
                 for (int row : {0, width}) {
-                    put(row - 1, cap);
-                    put(row, cap);
-                    put(row + width - 2, left);
-                    put(row + width + 1, right);
-                    put(row + 2 * width - 1, left);
-                    put(row + 2 * width, right);
+                    put(row - 1, cap, Face::Top);
+                    put(row, cap, Face::Top);
+                    put(row + width - 2, left, Face::South);
+                    put(row + width + 1, right, Face::East);
+                    put(row + 2 * width - 1, left, Face::South);
+                    put(row + 2 * width, right, Face::East);
                 }
             }
         }
     }
 }
 
-void oblique::crop(QImage& image, int originY) {
+void oblique::crop(QImage& image, int originY, QImage* surface) {
     if (image.isNull()) return;
     const auto empty = [&image](int y) {
         const auto* row = reinterpret_cast<const QRgb*>(image.constScanLine(y));
@@ -255,4 +267,33 @@ void oblique::crop(QImage& image, int originY) {
     first -= first % 2;
     image = image.copy(0, first, width, last - first + 1);
     image.setOffset(QPoint(-2 * side, first - 2 * (maxY + 1 - originY)));
+    if (surface && !surface->isNull()) {
+        *surface = surface->copy(0, first, width / 2, image.height());
+        surface->setOffset({0, first});
+    }
+}
+
+std::optional<oblique::Hit> oblique::pick(const QImage& surface, QPointF point) {
+    const double u = point.x() * .5;
+    const int i = int(std::floor(u)), j = int(std::floor(point.y()));
+    if (!surface.valid(i, j)) return {};
+    // Match the shader's diagonal and choose a point strictly inside that triangle.
+    const double fy = point.y() - j;
+    const bool right = u - i >= (((i + j) & 1) ? 1.0 - fy : fy);
+    const unsigned code = (surface.pixel(i, j) >> (right ? 0 : 12)) & 0xfff;
+    if (!code) return {};
+    const auto face = Face(code >> 9);
+    const int y = int(code & 511) + minY;
+    const double difference = i + (right ? .75 : .25) - side;
+    const double sum = j + .5 + surface.offset().y() + 2 * (y - maxY);
+    // Intersect the ray with the cap, then slide back to the visible wall.
+    double x = (sum + difference) * .5, z = (sum - difference) * .5;
+    if (face == Face::South) {
+        x -= z - std::floor(z);
+        z -= 1;
+    } else if (face == Face::East) {
+        z -= x - std::floor(x);
+        x -= 1;
+    }
+    return Hit{int(std::floor(x)), y, int(std::floor(z)), face};
 }

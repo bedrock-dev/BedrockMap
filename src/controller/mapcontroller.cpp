@@ -78,6 +78,14 @@ MapController::~MapController() { waitForOperation(); }
 
 int MapController::dimension() const { return map_view_state_.dim(); }
 
+void MapController::setObliqueView(bool enabled) {
+    if (enabled == obliqueView() || operationRunning() || region_import_.active() || region_import_.loading()) return;
+    cancelSelectionDrag();
+    map_view_state_.setObliqueView(enabled);
+    applyZoomLimits();
+    emit stateChanged();
+}
+
 int MapController::layer() const { return static_cast<int>(map_view_state_.options().layer); }
 
 bool MapController::transparentVoid() const { return loader_ && loader_->transparentVoid(); }
@@ -110,7 +118,7 @@ MapExportEntry MapController::exportEntry(int area, bool outline) const {
 }
 
 QSize MapController::screenshotSize(int area, int pixelsPerChunk) const {
-    if (!loader_ || area < 0 || area > 2) return {};
+    if (!loader_ || area < 0 || area > 2 || (area == 1 && rectangularSelection().isEmpty())) return {};
     MapExportJob plan;
     plan.output.pixelsPerChunk = pixelsPerChunk;
     return plan.imageSize(*loader_, exportEntry(area, false));
@@ -119,6 +127,7 @@ QSize MapController::screenshotSize(int area, int pixelsPerChunk) const {
 bool MapController::startPngExport(int area, const MapOutputConfig& output, bool outline, ExportJob job) {
     if (output.tiled()) return false;
     if (!job || !loader_ || area < 0 || area > 2 || operationRunning() || region_import_.active() || region_import_.loading()) return false;
+    if (area == 1 && rectangularSelection().isEmpty()) return false;
     MapExportJob plan;
     plan.style = settings().renderStyle;
     plan.execution = {settings().threadCount, settings().gpuTileSnapshotCacheSizeMB};
@@ -173,6 +182,11 @@ QVector<QRect> MapController::selectionRects() const {
     return result;
 }
 
+QRect MapController::rectangularSelection() const {
+    const auto& region = map_view_state_.selection().region();
+    return region.rectCount() == 1 ? region.boundingRect() : QRect{};
+}
+
 QRect MapController::selectionDragRect() const {
     return map_view_state_.selection().isDragging() ? map_view_state_.selection().dragRect() : QRect();
 }
@@ -183,7 +197,11 @@ bool MapController::selectionContainsChunkAt(const QPointF& view_position) const
     return map_view_state_.selection().region().contains(QPoint(chunk.x, chunk.z));
 }
 
-QVariantMap MapController::blockCoordinatesAt(const QPointF& view_position) const {
+QVariantMap MapController::blockCoordinatesAt(const QPointF& view_position) const { return blockAt(view_position, false); }
+
+QVariantMap MapController::blockInfoAt(const QPointF& view_position) const { return blockAt(view_position, true); }
+
+QVariantMap MapController::blockAt(const QPointF& view_position, bool includeDetails) const {
     QVariantMap result;
     const QPoint block = map_view_state_.blockPosAt(view_position, map_view_state_.viewportSize());
     const int dimension = map_view_state_.dim();
@@ -194,24 +212,19 @@ QVariantMap MapController::blockCoordinatesAt(const QPointF& view_position) cons
     result.insert(QStringLiteral("chunkX"), chunk_x);
     result.insert(QStringLiteral("chunkZ"), chunk_z);
     result.insert(QStringLiteral("dimension"), dimension);
-    return result;
-}
-
-QVariantMap MapController::blockInfoAt(const QPointF& view_position) const {
-    QVariantMap result = blockCoordinatesAt(view_position);
     if (!loader_ || !loader_->isOpen()) return result;
 
-    const int block_x = result.value(QStringLiteral("blockX")).toInt();
-    const int block_z = result.value(QStringLiteral("blockZ")).toInt();
-    const int dimension = result.value(QStringLiteral("dimension")).toInt();
-    const bl::block_pos pos(block_x, 0, block_z);
-    const std::string block_name = loader_->getBlockName(pos, dimension);
+    const bl::block_pos pos(block.x(), 0, block.y());
     const auto tips = loader_->getBlockTips(pos, dimension);
+    if (tips.height > -128) result.insert(QStringLiteral("blockY"), tips.height);
+    if (!includeDetails) return result;
+
+    const std::string block_name = loader_->getBlockName(pos, dimension);
     result.insert(QStringLiteral("blockName"), QString::fromStdString(block_name));
     result.insert(QStringLiteral("biomeName"), QString::fromStdString(bl::get_biome_name(tips.biome)));
     result.insert(QStringLiteral("biomeId"), static_cast<int>(tips.biome));
     result.insert(QStringLiteral("altitude"), tips.height);
-    result.insert(QStringLiteral("tpCommand"), QStringLiteral("tp @s %1 ~ %2").arg(QString::number(block_x), QString::number(block_z)));
+    result.insert(QStringLiteral("tpCommand"), QStringLiteral("tp @s %1 ~ %2").arg(block.x()).arg(block.y()));
     return result;
 }
 
@@ -269,6 +282,11 @@ void MapController::setLevelLoader(AsyncLevelLoader* loader) {
             emit worldStateChanged();
         });
         connect(loader_, &AsyncLevelLoader::terrainInvalidated, this, &MapController::mapDataChanged);
+        // Cached GPU tiles can outlive their CPU region, so rebaking heights may not deliver a new tile.
+        connect(loader_, &AsyncLevelLoader::regionBaked, this, [this](const RegionRenderResult& result) {
+            if (!obliqueView() && result.pos.dim == dimension() && result.region && result.region->valid)
+                emit blockHeightsReady(QRect(result.pos.x, result.pos.z, constant::RW, constant::RW));
+        });
         connect(loader_, &AsyncLevelLoader::dirtyChanged, this, &MapController::modificationStateChanged);
     }
     emit modificationStateChanged();
@@ -298,6 +316,7 @@ void MapController::setViewportSize(const QSize& size) {
 void MapController::setDimension(int dimension) {
     if (dimension != this->dimension()) {
         if (operationRunning()) return;
+        cancelSelectionDrag();
         region_import_.cancel();
     }
     map_view_state_.setDim(dimension);
@@ -350,9 +369,7 @@ bool MapController::centerOnBlockPosition(qreal x, qreal z) {
     const QSize size = map_view_state_.viewportSize();
     if (size.isEmpty() || !std::isfinite(scale) || scale <= 0.0) return false;
 
-    const QPointF viewPosition = map_view_state_.worldToView().map(QPointF(x / 16.0, z / 16.0));
-    const QPointF viewCenter(size.width() / 2.0, size.height() / 2.0);
-    map_view_state_.translate((viewCenter - viewPosition) / scale);
+    map_view_state_.translate(map_view_state_.centerWorldPos() - QPointF(x / 16.0, z / 16.0));
     return true;
 }
 
@@ -408,7 +425,7 @@ void MapController::setSelectionMode(int mode) {
 void MapController::clearSelection() { map_view_state_.clearSelection(); }
 
 void MapController::beginSelectionDragAt(const QPointF& view_position) {
-    if (region_import_.active() || region_import_.loading() || operationRunning()) return;
+    if (obliqueView() || region_import_.active() || region_import_.loading() || operationRunning()) return;
     map_view_state_.beginSelectionDrag(map_view_state_.chunkPosAt(view_position, map_view_state_.viewportSize()));
 }
 

@@ -149,17 +149,14 @@ Item {
             session.titleBarNavigationIndex = entry.navigationIndex
     }
 
-    readonly property var workspaceShortcutEntries: canvas.browseOnly ? ShortcutRegistry.map.filter(entry
-                                                                                                    => entry.command.startsWith(
-                                                                                                           "dimension")
-                                                                                                       || entry.command
-                                                                                                       === "layerTerrain"
-                                                                                                       || entry.command
-                                                                                                       === "layerBiome"
-                                                                                                       || entry.command
-                                                                                                       === "toggleFilters") :
-                                                                        ShortcutRegistry.map.concat(
-                                                                            ShortcutRegistry.chunk)
+    readonly property var workspaceShortcutEntries: {
+        const entries = ShortcutRegistry.map.concat(ShortcutRegistry.chunk)
+        if (!canvas.browseOnly)
+        return entries
+        return entries.filter(entry => entry.command.startsWith("dimension") || ["layerTerrain", "layerBiome", "toggleFilters",
+                                                                                 "toggleGrid", "toggleCoordinates",
+                                                                                 "screenshot"].includes(entry.command))
+    }
 
     // Shortcut definitions are shared, while their actions remain owned by the
     // workspace that has access to the current map controller and canvas.
@@ -796,9 +793,23 @@ Item {
                     }
 
                     AppIconButton {
+                        enabled: !workspace.importPending && !canvas.inputBlocked &&
+                                 !workspace.mapController.selectionDragging
+                        iconName: "orthogonal"
+                        label: canvas.browseOnly ? qsTr("Switch to top-down view") : qsTr("Switch to oblique view")
+                        selected: canvas.browseOnly
+                        onClicked: {
+                            workspace.mapController.obliqueView = !canvas.browseOnly
+                            if (workspace.mapController.obliqueView && workspace.mapController.selectionRectCount > 1)
+                            App.notifications.info(qsTr(
+                                                       "Non-rectangular selection hidden. Switch back to top-down view to see it."))
+                        }
+                    }
+
+                    AppIconButton {
                         enabled: !canvas.importActive && !canvas.inputBlocked
                         iconName: "camera"
-                        label: qsTr("Map export")
+                        label: qsTranslate("MapScreenshotDialog", "Screenshot")
                         onClicked: screenshotPanel.open()
                     }
 
@@ -848,7 +859,6 @@ Item {
     MapScreenshotDialog {
         id: screenshotPanel
         controller: workspace.mapController
-        oblique: canvas.browseOnly
         onExportRequested: (area, pixelsPerChunk, transparent) => canvas.choosePng(area, pixelsPerChunk, transparent)
     }
 

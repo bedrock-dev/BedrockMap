@@ -64,6 +64,18 @@ qt_add_shaders(BedrockMapRender terrain_shaders
         src/gpu/shaders/oblique.frag
 )
 
+# Only the interactive view binds surface data for picking and grid lines.
+qt_add_shaders(BedrockMapRender oblique_grid
+    BATCHABLE
+    PREFIX "${BEDROCKMAP_RESOURCE_PREFIX}/shaders"
+    PRECOMPILE
+    GLSL "300 es,120,150"
+    OPTIONS --qt6
+    DEFINES OBLIQUE_GRID
+    FILES src/gpu/shaders/oblique.frag src/gpu/shaders/terrainarray.vert
+    OUTPUTS oblique_grid.frag.qsb oblique_grid.vert.qsb
+)
+
 # Specialize the expensive loops at build time. Keep one source and the same
 # resource bindings for every combination of the two independent settings.
 set(_terrain_lite TERRAIN_NO_AO TERRAIN_NO_SHADOW)

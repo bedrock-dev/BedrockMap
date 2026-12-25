@@ -32,6 +32,7 @@ class AppContext;
 /// use it as the map's command and state interface.
 class MapController final : public QObject {
     Q_OBJECT
+    Q_PROPERTY(bool obliqueView READ obliqueView WRITE setObliqueView NOTIFY stateChanged)
     Q_PROPERTY(int dimension READ dimension NOTIFY dimensionChanged)
     Q_PROPERTY(int layer READ layer NOTIFY stateChanged)
     Q_PROPERTY(bool transparentVoid READ transparentVoid WRITE setTransparentVoid NOTIFY transparentVoidChanged)
@@ -56,6 +57,8 @@ class MapController final : public QObject {
 
     [[nodiscard]] const setting::Settings& settings() const { return map_view_state_.settings(); }
     [[nodiscard]] int dimension() const;
+    [[nodiscard]] bool obliqueView() const { return map_view_state_.obliqueView(); }
+    void setObliqueView(bool enabled);
     /// MapRenderOptions::LayerType the map is showing (0 = terrain, 1 = biomes, 2 = caves).
     [[nodiscard]] int layer() const;
     [[nodiscard]] bool transparentVoid() const;
@@ -80,6 +83,7 @@ class MapController final : public QObject {
     [[nodiscard]] bool selectionDragging() const;
     [[nodiscard]] QVector<QRect> selectionRects() const;
     [[nodiscard]] QRect selectionDragRect() const;
+    [[nodiscard]] QRect rectangularSelection() const;
     [[nodiscard]] bool operationRunning() const { return !operation_name_.isEmpty(); }
     [[nodiscard]] QString operationText() const { return operation_text_; }
     [[nodiscard]] Q_INVOKABLE bool selectionContainsChunkAt(const QPointF& view_position) const;
@@ -144,10 +148,12 @@ class MapController final : public QObject {
     void operationFinished();
     void operationFailed(const QString& message);
     void mapDataChanged(const QRegion& region, int dimension);
+    void blockHeightsReady(const QRect& chunks);
     void mapFilterChanged();
     void worldStateChanged();
 
    private:
+    [[nodiscard]] QVariantMap blockAt(const QPointF& view_position, bool includeDetails) const;
     /// Re-apply the configured zoom limits for the current loader state.
     void applyZoomLimits();
     void centerOnInitialMapPosition();

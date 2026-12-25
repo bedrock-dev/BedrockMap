@@ -232,7 +232,7 @@ qsizetype ChunkRegion::estimatedBytes() const {
     }
     bytes += local_block_names_.capacity() * sizeof(std::string) + local_block_ids_.bucket_count() * sizeof(void*);
     for (const auto& name : local_block_names_) bytes += name.capacity() * 2 + sizeof(std::string) + node;
-    return bytes + obliqueImage.sizeInBytes();
+    return bytes + obliqueImage.sizeInBytes() + obliqueSurface.sizeInBytes();
 }
 
 bool TerrainTileRequest::needsShadowGaps(const MapFilter& filter, const RenderStyle& style) const {
@@ -334,7 +334,7 @@ RegionRenderResult bakeRegion(AsyncLevelLoader& loader, region_pos pos, MapFilte
             readChunkTerrain(*chunk, filter, x, z, *region, style.transparentWater);
             if (preview)
                 oblique::drawChunk(region->obliqueImage, *region, *chunk, x, z, shadows ? &sun : nullptr, filter, style.ao.strength,
-                                   localClip(p));
+                                   localClip(p), terrainOnly ? nullptr : &region->obliqueSurface);
             if (terrainOnly) continue;
             phase.next(QStringLiteral("Read actor data"));
             readChunkActors(*chunk, filter, *region);
@@ -343,7 +343,7 @@ RegionRenderResult bakeRegion(AsyncLevelLoader& loader, region_pos pos, MapFilte
     }
 
     if (preview) {
-        oblique::crop(region->obliqueImage, oblique::projection(filter, filter.cave_mode_).origin);
+        oblique::crop(region->obliqueImage, oblique::projection(filter, filter.cave_mode_).origin, &region->obliqueSurface);
     }
     TerrainTileSnapshot tile;
     if (request.enabled && region->valid) {

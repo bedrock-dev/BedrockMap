@@ -20,6 +20,7 @@
 
 #include "controller/mapcontroller.h"
 #include "maprenderstate.h"
+#include "obliquerenderer.h"
 #include "render/gpurenderoptions.h"
 #include "render/rendertimings.h"
 #include "render/terraindataprovider.h"
@@ -37,6 +38,7 @@ class TerrainQuickItem : public QQuickItem {
     Q_PROPERTY(QColor checkerAlternateColor READ checkerAlternateColor WRITE setCheckerAlternateColor NOTIFY checkerAlternateColorChanged)
     Q_PROPERTY(bool metricsEnabled READ metricsEnabled WRITE setMetricsEnabled NOTIFY metricsEnabledChanged)
     /// Contrasting outline where terrain meets missing chunks or void. Hidden when zoomed out.
+    Q_PROPERTY(QColor obliqueGrid READ obliqueGrid WRITE setObliqueGrid NOTIFY obliqueGridChanged)
     Q_PROPERTY(bool terrainOutline READ terrainOutline WRITE setTerrainOutline NOTIFY terrainOutlineChanged)
     Q_PROPERTY(QString timingText READ timingText NOTIFY metricsChanged)
     Q_PROPERTY(QString graphicsInfo READ graphicsInfo NOTIFY metricsChanged)
@@ -56,6 +58,10 @@ class TerrainQuickItem : public QQuickItem {
     [[nodiscard]] QString timingText() const { return timing_text_; }
     [[nodiscard]] QString graphicsInfo() const { return timings_->graphicsInfo(); }
     [[nodiscard]] double framesPerSecond() const { return frames_per_second_; }
+    Q_INVOKABLE QVariantMap obliqueBlockAt(QPointF point) const;
+    Q_INVOKABLE QVariantList obliqueLabels() const { return oblique_.labels(); }
+    QColor obliqueGrid() const { return oblique_grid_; }
+    void setObliqueGrid(const QColor& color);
     Q_INVOKABLE void resetTimings() { timings_->reset(); }
     Q_INVOKABLE void copyDebugText(const QString& text) const;
     Q_INVOKABLE void setDragActive(bool active);
@@ -88,6 +94,8 @@ class TerrainQuickItem : public QQuickItem {
     void checkerColorChanged();
     void checkerAlternateColorChanged();
     void terrainOutlineChanged();
+    void obliqueGridChanged();
+    void obliqueFrameChanged();
     void metricsEnabledChanged();
     void metricsChanged();
 
@@ -125,6 +133,10 @@ class TerrainQuickItem : public QQuickItem {
     TerrainViewportRequest request_;
     bool transparent_void_{false};
     TopDownRenderer top_down_;
+    ObliqueRenderer oblique_;
+    QRect oblique_selection_;
+    QColor oblique_selection_color_;
+    QColor oblique_grid_{Qt::transparent};
     bool showing_oblique_{false};
     TileDeliveryQueue tile_delivery_;
     TerrainRenderSettingsSnapshot render_settings_;

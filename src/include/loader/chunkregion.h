@@ -57,6 +57,7 @@ struct ChunkRegion {
     bool valid{false};
     bool shadow_gaps_ready{false};
     QImage obliqueImage;
+    QImage obliqueSurface;
     int obliqueLayer{-1};
     [[nodiscard]] qsizetype estimatedBytes() const;
     /// Scheduler ticket reserved before reading any chunks. Only the current

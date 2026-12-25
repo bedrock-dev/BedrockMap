@@ -7,6 +7,7 @@ Item {
     property double centerZ: 0
     property double pixelsPerChunk: 64
     property bool labelsVisible: false
+    property var obliqueOverlay: null
     property var labels: []
     // Below one block per two pixels the overview is too dense for fixed-size
     // coordinate labels. This is a presentation rule, not a user setting.
@@ -20,9 +21,13 @@ Item {
                 labels = []
             return
         }
-        if (pixelsPerChunk < minimumScale || width <= 0 || height <= 0) {
+        if ((!obliqueOverlay && pixelsPerChunk < minimumScale) || width <= 0 || height <= 0) {
             if (labels.length !== 0)
                 labels = []
+            return
+        }
+        if (obliqueOverlay) {
+            labels = obliqueOverlay.obliqueLabels()
             return
         }
         const step = pixelsPerChunk >= 128 ? 1 : 32
@@ -49,6 +54,7 @@ Item {
         labels = result
     }
 
+    onObliqueOverlayChanged: rebuild()
     onWidthChanged: rebuild()
     onHeightChanged: rebuild()
     onCenterXChanged: rebuild()
@@ -60,6 +66,7 @@ Item {
     Repeater {
         model: root.labels
         delegate: Rectangle {
+            id: label
             required property var modelData
             x: modelData.px
             y: modelData.py
@@ -70,7 +77,7 @@ Item {
             Text {
                 id: labelText
                 anchors.centerIn: parent
-                text: modelData.text
+                text: label.modelData.text
                 color: "#ffffff"
                 font.pointSize: 8
             }

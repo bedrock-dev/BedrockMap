@@ -1926,46 +1926,6 @@
 <context>
     <name>MapScreenshotDialog</name>
     <message>
-        <source>Overworld</source>
-        <translation>Overworld</translation>
-    </message>
-    <message>
-        <source>Nether</source>
-        <translation>Nether</translation>
-    </message>
-    <message>
-        <source>The End</source>
-        <translation>The End</translation>
-    </message>
-    <message>
-        <source>Terrain</source>
-        <translation>Terrain</translation>
-    </message>
-    <message>
-        <source>Biomes</source>
-        <translation>Biomes</translation>
-    </message>
-    <message>
-        <source>Cave</source>
-        <translation>Cave</translation>
-    </message>
-    <message>
-        <source>Dimension %1</source>
-        <translation>Dimension %1</translation>
-    </message>
-    <message>
-        <source>Map export</source>
-        <translation>Map export</translation>
-    </message>
-    <message>
-        <source>Distant chunks can leave large gaps in a single image. Select a smaller area.</source>
-        <translation>Distant chunks can leave large gaps in a single image. Select a smaller area.</translation>
-    </message>
-    <message>
-        <source>PNG image</source>
-        <translation>PNG image</translation>
-    </message>
-    <message>
         <source>Area</source>
         <translation>Area</translation>
     </message>
@@ -1982,30 +1942,6 @@
         <translation>Entire dimension</translation>
     </message>
     <message>
-        <source>Resolution</source>
-        <translation>Resolution</translation>
-    </message>
-    <message>
-        <source>%1 pixels / block</source>
-        <translation>%1 pixels / block</translation>
-    </message>
-    <message>
-        <source>1 block / pixel</source>
-        <translation>1 block / pixel</translation>
-    </message>
-    <message>
-        <source>2 blocks / pixel</source>
-        <translation>2 blocks / pixel</translation>
-    </message>
-    <message>
-        <source>4 blocks / pixel</source>
-        <translation>4 blocks / pixel</translation>
-    </message>
-    <message>
-        <source>8 blocks / pixel</source>
-        <translation>8 blocks / pixel</translation>
-    </message>
-    <message>
         <source>Transparent background for missing chunks</source>
         <translation>Transparent background for missing chunks</translation>
     </message>
@@ -2018,16 +1954,16 @@
         <translation>No indexed chunks in this dimension. Enable chunk indexing and reopen the world.</translation>
     </message>
     <message>
+        <source>Screenshot</source>
+        <translation>Screenshot</translation>
+    </message>
+    <message>
+        <source>Pixels per block</source>
+        <translation>Pixels per block</translation>
+    </message>
+    <message>
         <source>Image too wide. Reduce the area or resolution.</source>
         <translation>Image too wide. Reduce the area or resolution.</translation>
-    </message>
-    <message>
-        <source>Oblique terrain with the current layer and filters. Selected chunks include their full projected height.</source>
-        <translation>Oblique terrain with the current layer and filters. Selected chunks include their full projected height.</translation>
-    </message>
-    <message>
-        <source>One PNG image using the current layer and map filters.</source>
-        <translation>One PNG image using the current layer and map filters.</translation>
     </message>
     <message>
         <source>%1 × %2 px</source>
@@ -2036,10 +1972,6 @@
     <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Export</source>
-        <translation>Export</translation>
     </message>
 </context>
 <context>
@@ -2895,10 +2827,6 @@
         <translation>Map view</translation>
     </message>
     <message>
-        <source>Fixed oblique view (preview, browse only)</source>
-        <translation>Fixed oblique view (preview, browse only)</translation>
-    </message>
-    <message>
         <source>Backend</source>
         <translation>Backend</translation>
     </message>
@@ -3185,6 +3113,10 @@
     <message>
         <source>Startup</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open maps in oblique view by default</source>
+        <translation>Open maps in oblique view by default</translation>
     </message>
     <message>
         <source>AO quality</source>
@@ -4462,8 +4394,16 @@ Continue?</translation>
         <translation>Immersive mode</translation>
     </message>
     <message>
-        <source>Map export</source>
-        <translation>Map export</translation>
+        <source>Switch to top-down view</source>
+        <translation>Switch to top-down view</translation>
+    </message>
+    <message>
+        <source>Switch to oblique view</source>
+        <translation>Switch to oblique view</translation>
+    </message>
+    <message>
+        <source>Non-rectangular selection hidden. Switch back to top-down view to see it.</source>
+        <translation>Non-rectangular selection hidden. Switch back to top-down view to see it.</translation>
     </message>
     <message>
         <source>Exit selection mode (%1 chunks)</source>

@@ -6,7 +6,8 @@
 #include "base/config.h"
 #include "render/oblique.h"
 
-MapViewState::MapViewState(const setting::Settings& settings, QObject* parent) : QObject(parent), settings_(settings) {
+MapViewState::MapViewState(const setting::Settings& settings, QObject* parent)
+    : QObject(parent), settings_(settings), oblique_view_(settings.gpuOrthographicView) {
     world_to_view_.scale(DEFAULT_SCALE, DEFAULT_SCALE);
 }
 
@@ -40,7 +41,7 @@ void MapViewState::applyTerrainZoomLimits(bool overview_available, int available
     if (obliqueView()) {
         // Limit the footprint of full-resolution projected regions without
         // changing projection when the wheel or a pinch reaches the limit.
-        minimum = std::max(18.0, (viewport_size_.width() + 2.0 * viewport_size_.height()) / 192.0);
+        minimum = std::max(9.0, (viewport_size_.width() + 2.0 * viewport_size_.height()) / 384.0);
     } else if (!overview_available && available_layers >= 4 && !viewport_size_.isEmpty()) {
         // At the last detailed level, reserve a partial slice per axis for
         // arbitrary alignment and four chunks per edge for lighting and rounding.
@@ -136,9 +137,9 @@ void MapViewState::setOther(MapRenderOptions::OtherType other, bool value) {
 std::tuple<bl::chunk_pos, bl::chunk_pos, QRect> MapViewState::renderRange() const { return renderRange(camera_); }
 
 std::tuple<bl::chunk_pos, bl::chunk_pos, QRect> MapViewState::renderRange(const QRect& viewRect) const {
-    const QTransform view_to_world = world_to_view_.inverted();
-    const QPointF top_left = view_to_world.map(QPointF(viewRect.x(), viewRect.y()));
-    const QPointF bottom_right = view_to_world.map(QPointF(viewRect.x() + viewRect.width(), viewRect.y() + viewRect.height()));
+    const QRectF bounds = worldToView().inverted().mapRect(QRectF(viewRect));
+    const QPointF top_left = bounds.topLeft();
+    const QPointF bottom_right = bounds.bottomRight();
     const bl::chunk_pos min_chunk(static_cast<int>(std::floor(top_left.x())) - 1, static_cast<int>(std::floor(top_left.y())) - 1,
                                   options_.dim);
     const bl::chunk_pos max_chunk(static_cast<int>(std::floor(bottom_right.x())), static_cast<int>(std::floor(bottom_right.y())),
@@ -147,22 +148,16 @@ std::tuple<bl::chunk_pos, bl::chunk_pos, QRect> MapViewState::renderRange(const 
 }
 
 QPointF MapViewState::chunkPosToViewPos(const bl::chunk_pos& cp) const {
-    return world_to_view_.map(QPointF(static_cast<qreal>(cp.x), static_cast<qreal>(cp.z)));
+    return worldToView().map(QPointF(static_cast<qreal>(cp.x), static_cast<qreal>(cp.z)));
 }
 
 QPointF MapViewState::blockPosToViewPos(const bl::block_pos& bp) const {
-    return world_to_view_.map(QPointF(static_cast<qreal>(bp.x) / 16.0, static_cast<qreal>(bp.z) / 16.0));
+    return worldToView().map(QPointF(static_cast<qreal>(bp.x) / 16.0, static_cast<qreal>(bp.z) / 16.0));
 }
 
-bl::chunk_pos MapViewState::viewPosToChunkPos(const QPointF& vp) const {
-    const QPointF world = world_to_view_.inverted().map(vp);
-    return bl::chunk_pos(static_cast<int>(std::floor(world.x())), static_cast<int>(std::floor(world.y())), options_.dim);
-}
+bl::chunk_pos MapViewState::viewPosToChunkPos(const QPointF& vp) const { return chunkPosAt(vp, viewportSize()); }
 
-QPoint MapViewState::viewPosToBlockPos(const QPointF& vp) const {
-    const QPointF world = world_to_view_.inverted().map(vp);
-    return QPoint(static_cast<int>(std::floor(world.x() * 16.0)), static_cast<int>(std::floor(world.y() * 16.0)));
-}
+QPoint MapViewState::viewPosToBlockPos(const QPointF& vp) const { return blockPosAt(vp, viewportSize()); }
 
 bl::chunk_pos MapViewState::chunkPosAt(const QPointF& view_pos, const QSize& viewport) const {
     const QPointF world = transformForViewport(viewport).inverted().map(view_pos);
@@ -179,8 +174,6 @@ QPointF MapViewState::centerWorldPos() const {
     return world_to_view_.inverted().map(QPointF(size.width() / 2.0, size.height() / 2.0));
 }
 
-bool MapViewState::obliqueView() const { return settings_.gpuOrthographicView; }
-
 QPointF MapViewState::mapDragDelta(QPointF pixels) const { return obliqueView() ? oblique::inverse(pixels) : pixels; }
 
 MapCameraState MapViewState::cameraState() const {
@@ -188,8 +181,9 @@ MapCameraState MapViewState::cameraState() const {
 }
 
 QTransform MapViewState::transformForViewport(const QSize& size) const {
-    // Rebuild worldToView() for a different viewport size.
+    if (!obliqueView() && size == viewportSize()) return world_to_view_;
     const QPointF world_center = centerWorldPos();
+    if (obliqueView()) return oblique::planeTransform(world_center, QPointF(size.width() * .5, size.height() * .5), scale());
     QTransform result;
     result.translate(size.width() / 2.0, size.height() / 2.0);
     result.scale(scale(), scale());
