@@ -41,6 +41,7 @@ class SettingsViewModel final : public QObject {
     Q_PROPERTY(double gpuBevelStrength READ gpuBevelStrength WRITE setGpuBevelStrength NOTIFY settingsChanged)
     Q_PROPERTY(double gpuBevelWidth READ gpuBevelWidth WRITE setGpuBevelWidth NOTIFY settingsChanged)
     Q_PROPERTY(double gpuSaturation READ gpuSaturation WRITE setGpuSaturation NOTIFY settingsChanged)
+    Q_PROPERTY(double gpuContrast READ gpuContrast WRITE setGpuContrast NOTIFY settingsChanged)
     Q_PROPERTY(double gpuBrightness READ gpuBrightness WRITE setGpuBrightness NOTIFY settingsChanged)
     Q_PROPERTY(double gpuBiomeBlendBlocks READ gpuBiomeBlendBlocks WRITE setGpuBiomeBlendBlocks NOTIFY settingsChanged)
     Q_PROPERTY(bool gpuShadowGaps READ gpuShadowGaps WRITE setGpuShadowGaps NOTIFY settingsChanged)
@@ -107,6 +108,7 @@ class SettingsViewModel final : public QObject {
     double gpuBevelStrength() const { return values_.renderStyle.bevel.strength; }
     double gpuBevelWidth() const { return values_.renderStyle.bevel.width; }
     double gpuSaturation() const { return values_.renderStyle.color.saturation; }
+    double gpuContrast() const { return values_.renderStyle.color.contrast; }
     double gpuBrightness() const { return values_.renderStyle.color.brightness; }
     double gpuBiomeBlendBlocks() const { return values_.renderStyle.color.biomeBlendBlocks; }
     bool gpuShadowGaps() const { return values_.renderStyle.shadow.gaps; }
@@ -176,6 +178,7 @@ class SettingsViewModel final : public QObject {
     void setGpuBevelStrength(double value);
     void setGpuBevelWidth(double value);
     void setGpuSaturation(double value);
+    void setGpuContrast(double value);
     void setGpuBrightness(double value);
     void setGpuBiomeBlendBlocks(double value);
     void setGpuShadowGaps(bool value);

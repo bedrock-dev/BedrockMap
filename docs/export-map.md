@@ -83,7 +83,7 @@ $world = 'D:\Saves\My World'
 {
   "ao": { "strength": 0.25, "steps": 4 },
   "shadow": { "strength": 0.5, "gaps": true },
-  "color": { "saturation": 1.1, "brightness": 1.0 },
+  "color": { "saturation": 1.1, "brightness": 1.0, "contrast": 1.12 },
   "transparentWater": true
 }
 ```
@@ -106,6 +106,7 @@ $world = 'D:\Saves\My World'
 | `bevel.width` | 1 | 倒角宽度，0.25–2 |
 | `color.saturation` | 1.05 | 饱和度，0–2 |
 | `color.brightness` | 1.1 | 亮度，0–2 |
+| `color.contrast` | 1.12 | 俯视和斜视的对比度，0.5–1.5，1 为中性 |
 | `color.biomeBlendBlocks` | 8 | 群系颜色混合范围，0–16 方块 |
 | `grass.enabled` | true | 启用草地高度着色 |
 | `grass.base` | 80 | 基准高度，−128 至 512 |

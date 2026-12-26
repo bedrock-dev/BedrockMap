@@ -63,7 +63,51 @@ float contactOcclusion(vec2 world, vec3 address, float surfaceHeight, out vec3 e
     }
     // Keep the contact brightness of a straight wall similar across presets.
     float gain = taps == 4 ? 1.1 : (taps == 8 ? 0.74 : OUTER_GAIN);
-    return min(1.0, uAo.x * min(1.6, gain * sum));
+    // A tighter contact core separates the base of a wall from the broader sky loss.
+    float contact = gain * sum;
+    return min(1.0, uAo.x * min(1.85, contact * (1.0 + 0.22 * smoothstep(0.12, 1.0, contact))));
+}
+
+// Sample the skyline once per fragment, including during the near/mid blend.
+// Keep the strongest obstruction per direction so a solid roof does not count
+// as several walls. Require support at two radii to avoid displaced copies
+// of narrow pillars; their immediate surroundings already get contact AO.
+float skylineLoss(vec2 world, vec3 address, float top, int lod) {
+    if (uAo.w <= 2.0 || uAo.x <= 0.0 || lod > 1) return 0.0;
+    float texel = exp2(float(lod));
+    vec2 center = (floor(world / texel) + 0.5) * texel;
+    vec2 local = world - center;
+    float loss = 0.0;
+#ifdef TERRAIN_MOBILE_LIGHTING
+    const int rings = 2;
+#else
+    const int rings = 4;
+#endif
+    for (int i = 0; i < 4; ++i) {
+        vec2 direction = NEIGHBOURS[i];
+        float horizon = 0.0;
+        float previous = 0.0;
+        for (int j = 0; j < rings; ++j) {
+            if (j >= 2 && uAo.w <= 4.0) break;
+            float steps = j == 0 ? 2.0 : (j == 1 ? 3.0 : (j == 2 ? 6.0 : 12.0));
+            if (lod == 1 && j >= 2) steps = j == 2 ? 4.0 : 6.0;
+            vec2 h;
+            vec3 tap;
+            float coverage;
+            if (!offsetSample(center, address, lod, texel, direction * steps, h, coverage, tap)) {
+                previous = 0.0;
+                continue;
+            }
+            float rise = max(h.g - top, 0.0);
+            float distanceToEdge = (steps - 0.5) * texel - dot(local, direction);
+            float angle = rise * rise / (rise * rise + distanceToEdge * distanceToEdge);
+            float current = angle * (1.0 - smoothstep(1.0, 16.0, distanceToEdge));
+            horizon = max(horizon, min(previous, current));
+            previous = current;
+        }
+        loss += horizon;
+    }
+    return uAo.x * 0.52 * loss;
 }
 #endif
 
@@ -74,55 +118,63 @@ const int MID_SHADOW_TAPS = 12;
 const int MID_SHADOW_TAPS = 24;
 #endif
 
+// The ray enters and exits a column at the two projected grid boundaries.
+// Filter only the pixel footprint, including at the end of a long shadow.
+float shadowColumn(vec2 center, vec3 address, float top, vec2 along, vec2 offset, float reach, float width) {
+    vec3 tap;
+    if (!offsetAddress(center, address, 0, 1.0, offset * uShade.xy, tap)) return 0.0;
+    uint data = surfaceCode(tap);
+    uint upper = (data >> 10u) & 1023u;
+    if (upper == 0u || (data >> 31u) != 0u) return 0.0;
+    float rise = float(upper) - 512.0 - top;
+    if (rise <= 0.0) return 0.0;
+    vec2 entry = offset - along;
+    float nearD = max(entry.x, entry.y);
+    float clearance = rise - nearD;
+    if (clearance <= -width) return 0.0;
+    uint gap = data & 1023u;
+    if (uWater.w >= 0.5 && gap != 0u && (int(data >> 28u) & WATER_OVERLAY) == 0) {
+        float farD = min(reach, min(entry.x, entry.y) + 1.0);
+        float underside = rise - float(gap & 15u);
+        float floorRise = underside - float(gap >> 4u);
+        float upperHit = min(clearance, farD - underside);
+        clearance = floorRise > 0.0 ? max(upperHit, floorRise - nearD) : upperHit;
+    }
+    float hit = smoothstep(-width, width, clearance);
+#ifdef TERRAIN_MOBILE_LIGHTING
+    if (reach < uShade.z) hit *= 1.0 - smoothstep(0.75 * reach, reach, nearD);
+#endif
+    return hit;
+}
+
 float shadowOcclusion(vec2 world, vec3 address, float top) {
     if (uShade.z <= 0.0 || uShadow.x >= 1.0) return 0.0;
-    // The four diagonal sun directions move one cell per axis per block of
-    // travel. Track the nearest sample to each boundary, not every ray step.
-    float pitch = max(uShade.w, 0.03125);
-    vec2 local = fract(world);
-    vec2 boundary = floor(mix(local, 1.0 - local, step(vec2(0.0), uShade.xy)) / pitch + 0.5) * pitch;
-    vec2 delta = vec2(0.0);
-    vec2 origin = floor(world);
     float reach = uShade.z;
 #ifdef TERRAIN_MOBILE_LIGHTING
-    // Keep near-field crossings exact, including thin walls and column gaps.
     reach = min(reach, 16.0);
 #endif
-    int maxCrossings = 2 * int(ceil(reach));
-    for (int i = 0; i < maxCrossings; ++i) {
-        // At a grid tie, evaluate floor in world space just like the original
-        // ray. A sample on the old side crosses one precision step later.
-        vec2 probe = floor(world + uShade.xy * boundary);
-        vec2 crossing = boundary + pitch * vec2(equal(probe, origin + delta));
-        float travelled = min(crossing.x, crossing.y);
-        if (travelled > reach) break;
-        // Equal crossings advance both axes, skipping the zero-width corner.
-        vec2 advance = step(crossing, vec2(travelled));
-        delta += uShade.xy * advance;
-        boundary += advance;
-        vec3 tap;
-        if (!offsetAddress(origin + 0.5, address, 0, 1.0, delta, tap)) continue;
-        uint data = surfaceCode(tap);
-        uint upper = (data >> 10u) & 1023u;
-        if (upper == 0u || (data >> 31u) != 0u) continue;
-        float columnTop = float(upper) - 512.0;
-        float ray = top + travelled;
-        if (ray >= columnTop) continue;
-        float strength = 1.0;
-#ifdef TERRAIN_MOBILE_LIGHTING
-        if (reach < uShade.z) strength -= smoothstep(0.75 * reach, reach, travelled);
-#endif
-        uint gap = data & 1023u;
-        if (uWater.w < 0.5 || gap == 0u || (int(data >> 28u) & WATER_OVERLAY) != 0) return strength;
-        float underside = columnTop - float(gap & 15u);
-        float floorHeight = underside - float(gap >> 4u);
-        if (ray < floorHeight || ray >= underside) return strength;
-        // The ray entered air but could still reach the underside before
-        // leaving this column. Integer heights make this a whole-block step.
-        float ceilingDistance = underside - top;
-        if (ceilingDistance <= reach && all(equal(floor(world + uShade.xy * ceilingDistance), origin + delta))) return strength;
+    vec2 center = floor(world) + 0.5;
+    vec2 along = 0.5 + (world - center) * uShade.xy;
+    float pixel = min(uVoidOptions.z, 1.0);
+    float width = 0.5 * pixel;
+    // For diagonal sunlight the crossing order repeats every block. Pixels
+    // straddling a corner see both orders. Quantize coverage, not position.
+    float phase = along.x - along.y;
+    vec2 first = phase >= 0.0 ? vec2(1, 0) : vec2(0, 1);
+    float minor = 0.5 * pow(max(0.0, 1.0 - abs(phase) / pixel), 2.0);
+    float quantum = 0.5 * uShade.w;
+    minor = floor(minor / quantum + 0.5) * quantum;
+    vec2 blocked = vec2(0.0);
+    for (int i = 0; i < int(reach); ++i) {
+        vec2 base = vec2(float(i));
+        blocked.x = max(blocked.x, shadowColumn(center, address, top, along, base + first, reach, width));
+        if (minor > 0.0)
+            blocked.y = max(blocked.y, shadowColumn(center, address, top, along, base + first.yx, reach, width));
+        float diagonal = shadowColumn(center, address, top, along, base + 1.0, reach, width);
+        blocked = max(blocked, vec2(diagonal));
+        if (blocked.x >= 1.0 && (minor == 0.0 || blocked.y >= 1.0)) break;
     }
-    return 0.0;
+    return mix(blocked.x, blocked.y, minor);
 }
 #endif
 
@@ -273,7 +325,7 @@ float broadSlope(vec2 world, vec3 address, int lod, float top) {
 }
 
 vec3 daylight(LightTerms light) {
-    // Work in the atlas display space. Split a nearly neutral lit surface
+    // Work in the atlas display space. Split the sunlit surface
     // into cool sky fill and warm direct light. Keep the configured shadow
     // range even when it exceeds the usual share of direct light.
 #ifdef TERRAIN_NO_SHADOW
@@ -281,9 +333,9 @@ vec3 daylight(LightTerms light) {
 #else
     float shadowDepth = (1.0 - uShadow.x) * uShadow.y;
 #endif
-    float sunShare = max(0.45, shadowDepth);
-    vec3 sky = (1.0 - sunShare) * vec3(0.89, 0.99, 1.18);
-    vec3 sun = vec3(1.0) - sky;
+    float sunShare = max(0.50, shadowDepth);
+    vec3 sky = (1.0 - sunShare) * vec3(0.83, 0.98, 1.21);
+    vec3 sun = vec3(1.03, 1.0, 0.95) - sky;
     float visibility = 1.0 - light.shadow * shadowDepth / sunShare;
     float ambient = 1.0 - min(0.90, 1.55 * light.skyLoss);
     // Retain a little edge relief on the shaded side of a building.
@@ -313,6 +365,12 @@ vec3 terrainLighting(vec2 world, vec3 address, int lod, vec2 heights, int flags,
     LightTerms light = LightTerms(mix(mid.relief, closeUp.relief, detail),
                                   mix(mid.skyLoss, closeUp.skyLoss, detail),
                                   mix(mid.shadow, closeUp.shadow, detail));
+#ifndef TERRAIN_NO_AO
+    if (!water) {
+        float sky = skylineLoss(world, address, heights.g, lod);
+        light.skyLoss += (1.0 - light.skyLoss) * min(0.5, sky);
+    }
+#endif
     if (uTint.z > 0.0) light.relief += uTint.z * broadSlope(world, address, lod, heights.g);
     return mix(vec3(1.0), daylight(light), fade * weight);
 }

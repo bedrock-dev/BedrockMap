@@ -594,6 +594,13 @@ Item {
                             to: 2
                         }
                         SettingSliderRow {
+                            label: qsTr("Contrast")
+                            setting: "gpuContrast"
+                            stepSize: 0.01
+                            from: 0.5
+                            to: 1.5
+                        }
+                        SettingSliderRow {
                             label: qsTr("Bevel strength")
                             setting: "gpuBevelStrength"
                             stepSize: 0.01

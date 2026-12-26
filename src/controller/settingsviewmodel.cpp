@@ -245,6 +245,7 @@ void SettingsViewModel::setGpuAoSteps(int value) {
 BM_SET_DOUBLE(setGpuBevelStrength, renderStyle.bevel.strength, settingsChanged, 0.0, 1.0)
 BM_SET_DOUBLE(setGpuBevelWidth, renderStyle.bevel.width, settingsChanged, 0.25, 2.0)
 BM_SET_DOUBLE(setGpuSaturation, renderStyle.color.saturation, settingsChanged, 0.0, 2.0)
+BM_SET_DOUBLE(setGpuContrast, renderStyle.color.contrast, settingsChanged, 0.5, 1.5)
 BM_SET_DOUBLE(setGpuBrightness, renderStyle.color.brightness, settingsChanged, 0.0, 2.0)
 BM_SET_DOUBLE(setGpuBiomeBlendBlocks, renderStyle.color.biomeBlendBlocks, settingsChanged, 0.0, 16.0)
 BM_SET_BOOL(setGpuShadowGaps, renderStyle.shadow.gaps, settingsChanged)

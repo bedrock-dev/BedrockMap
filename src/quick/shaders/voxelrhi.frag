@@ -8,21 +8,25 @@ layout(std140, binding = 0) uniform buf {
     vec4 uTone; // brightness, saturation
 };
 
-float faceShade(vec3 n) {
-    n = normalize(n);
-    if (abs(n.y) >= abs(n.x) && abs(n.y) >= abs(n.z))
-        return n.y > 0.0 ? 1.00 : 0.64;
-    if (abs(n.x) >= abs(n.z))
-        return 0.78;
-    return 0.91;
+vec3 toneMapHighlights(vec3 color) {
+    // Roll off bright faces without shifting their hue or lifting dark blocks.
+    const float knee = 0.85;
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak <= knee)
+        return color;
+    float excess = peak - knee;
+    float mapped = knee + (1.0 - knee) * excess / (1.0 - knee + excess);
+    return color * (mapped / peak);
 }
 
 void main() {
     if (vColor.a <= 0.0)
         discard;
-    float shade = dot(vNormal, vNormal) > 0.000001 ? faceShade(vNormal) : 1.0;
-    vec3 color = vColor.rgb * shade * uTone.x;
+    vec3 color = vColor.rgb * uTone.x;
     float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
     color = mix(vec3(luma), color, uTone.y);
+    // Overlay geometry shares this shader and uses zero normals.
+    if (dot(vNormal, vNormal) > 0.0)
+        color = toneMapHighlights(color);
     fragColor = vec4(clamp(color, 0.0, 1.0), vColor.a);
 }

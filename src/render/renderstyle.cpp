@@ -12,6 +12,7 @@ void RenderStyle::normalize() {
     bevel.strength = strength(bevel.strength);
     bevel.width = std::clamp(bevel.width, 0.25f, 2.0f);
     color.saturation = std::clamp(color.saturation, 0.0f, 2.0f);
+    color.contrast = std::clamp(color.contrast, 0.5f, 1.5f);
     color.brightness = std::clamp(color.brightness, 0.0f, 2.0f);
     color.biomeBlendBlocks = color.biomeBlendBlocks >= 0.05 ? std::min(color.biomeBlendBlocks, 16.0f) : 0.0f;
     grass.range = std::clamp(grass.range, 1.0f, 4096.0f);

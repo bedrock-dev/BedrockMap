@@ -68,7 +68,7 @@ namespace oblique {
     [[nodiscard]] Projection projection(const MapFilter& filter, bool caves);
     [[nodiscard]] QRect regionWindow(QPointF centerChunks, QSize viewport, double pixelsPerChunk);
     void drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, const MapFilter& filter,
-                   float aoStrength, QRect clip = {0, 0, 16, 16}, QImage* surface = nullptr);
+                   const RenderStyle& style, QRect clip = {0, 0, 16, 16}, QImage* surface = nullptr);
     void crop(QImage& image, int originY, QImage* surface = nullptr);
 
     enum class Face { Top = 1, South, East };

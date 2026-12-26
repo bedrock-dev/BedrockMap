@@ -16,7 +16,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 uTint;   // saturation, brightness, bevel strength, overview-only
     vec4 uWater;  // water base color, near terrain uses shadow gaps
     vec4 uMaterial; // grass height base, range, enabled, terrain layer
-    vec4 uGrassColor;
+    vec4 uGrassColor; // grass tint RGB, terrain contrast
     vec4 uOverviewRect;
     vec4 uChecker;
     vec4 uCheckerAlternate;

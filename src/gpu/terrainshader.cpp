@@ -11,12 +11,12 @@ TerrainArrayUniformBody terrainUniforms(const TerrainRenderSettingsSnapshot& set
                                         QRect overviewChunks) {
     TerrainArrayUniformBody body;
     body.void_options[0] = transparentVoid ? 1.0f : 0.0f;
+    body.void_options[2] = static_cast<float>(1.0 / std::max(devicePxPerBlock, 0.01));
     {
         constexpr qreal outline_device_pixels = 4.0;
         constexpr qreal outline_min_device_pixels_per_block = 0.125;
         if (outline && !overviewOnly && devicePxPerBlock >= outline_min_device_pixels_per_block) {
             body.void_options[1] = static_cast<float>(outline_device_pixels / devicePxPerBlock);
-            body.void_options[2] = static_cast<float>(1.0 / devicePxPerBlock);
         }
     }
     body.checker = {float(checker.redF()), float(checker.greenF()), float(checker.blueF()), float(checker.alphaF())};
@@ -46,7 +46,7 @@ TerrainArrayUniformBody terrainUniforms(const TerrainRenderSettingsSnapshot& set
                       gpu.shadow_gaps && layer == MapLayer::Terrain ? 1.0f : 0.0f};
         body.material = {gpu.grass_height_base, gpu.grass_height_range, gpu.grass_height_enabled ? 1.0f : 0.0f,
                          layer == MapLayer::Terrain ? 1.0f : 0.0f};
-        body.grass_color = {gpu.grass_height_color[0], gpu.grass_height_color[1], gpu.grass_height_color[2], 0.0f};
+        body.grass_color = {gpu.grass_height_color[0], gpu.grass_height_color[1], gpu.grass_height_color[2], gpu.contrast};
     }
     return body;
 }

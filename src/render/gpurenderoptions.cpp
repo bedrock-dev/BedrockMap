@@ -14,6 +14,7 @@ GpuRenderOptions gpuRenderOptionsFromStyle(const RenderStyle& style) {
     options.bevel_strength = std::clamp(style.bevel.strength, 0.0f, 1.0f);
     options.bevel_width = std::clamp(style.bevel.width, 0.25f, 2.0f);
     options.saturation = std::clamp(style.color.saturation, 0.0f, 2.0f);
+    options.contrast = std::clamp(style.color.contrast, 0.5f, 1.5f);
     options.brightness = std::clamp(style.color.brightness, 0.0f, 2.0f);
     options.shadow_strength = std::clamp(style.shadow.strength, 0.0f, 1.0f);
     options.shadow_gaps = style.shadow.gaps;

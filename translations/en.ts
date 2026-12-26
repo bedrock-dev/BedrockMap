@@ -2886,6 +2886,10 @@
         <translation>Terrain appearance</translation>
     </message>
     <message>
+        <source>Contrast</source>
+        <translation>Contrast</translation>
+    </message>
+    <message>
         <source>Bevel strength</source>
         <translation>Bevel strength</translation>
     </message>

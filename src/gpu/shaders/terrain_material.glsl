@@ -79,9 +79,20 @@ vec3 surfaceMaterial(vec2 world, vec3 address, vec3 surface, vec2 heights, float
     return surface;
 }
 
-/// Brightness and saturation shared by the target and fallback paths.
+// Keep the display-space curve in sync with oblique.cpp. Scale all channels
+// together to preserve hue and roll off highlights only after lighting.
 vec3 gradeColor(vec3 color, vec3 light) {
-    color = clamp(color * uTint.y, 0.0, 1.0);
-    color = clamp(color * light, 0.0, 1.0);
-    return clamp(mix(vec3(dot(color, LUMA)), color, uTint.x), 0.0, 1.0);
+    color *= uTint.y * max(light, vec3(0.0));
+    float luma = dot(color, LUMA);
+    // A monotone S-curve anchored at black, mid-gray and white.
+    float t = min(luma, 1.0);
+    float contrast = 1.0 + 2.0 * (uGrassColor.w - 1.0) * (2.0 * t - 1.0) * (1.0 - t);
+    color = max(mix(vec3(luma), color, uTint.x), vec3(0.0)) * contrast;
+    const float knee = 0.85;
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak > knee) {
+        float excess = peak - knee;
+        color *= (knee + (1.0 - knee) * excess / (1.0 - knee + excess)) / peak;
+    }
+    return color;
 }

@@ -333,8 +333,8 @@ RegionRenderResult bakeRegion(AsyncLevelLoader& loader, region_pos pos, MapFilte
             region->chunk_bit_map_.set(index);
             readChunkTerrain(*chunk, filter, x, z, *region, style.transparentWater);
             if (preview)
-                oblique::drawChunk(region->obliqueImage, *region, *chunk, x, z, shadows ? &sun : nullptr, filter, style.ao.strength,
-                                   localClip(p), terrainOnly ? nullptr : &region->obliqueSurface);
+                oblique::drawChunk(region->obliqueImage, *region, *chunk, x, z, shadows ? &sun : nullptr, filter, style, localClip(p),
+                                   terrainOnly ? nullptr : &region->obliqueSurface);
             if (terrainOnly) continue;
             phase.next(QStringLiteral("Read actor data"));
             readChunkActors(*chunk, filter, *region);

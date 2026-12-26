@@ -211,6 +211,7 @@ setting::Settings setting::read() {
     style.bevel.strength = s.value("gpu_bevel_strength", style.bevel.strength).toFloat();
     style.bevel.width = s.value("gpu_bevel_width", style.bevel.width).toFloat();
     style.color.saturation = s.value("gpu_saturation", style.color.saturation).toFloat();
+    style.color.contrast = s.value("gpu_contrast", style.color.contrast).toFloat();
     style.color.brightness = s.value("gpu_brightness", style.color.brightness).toFloat();
     style.grass.enabled = s.value("gpu_grass_height_enabled", style.grass.enabled).toBool();
     style.grass.base = s.value("gpu_grass_height_base", style.grass.base).toFloat();
@@ -313,6 +314,7 @@ QString setting::save(const Settings& values) {
     s.setValue("gpu_bevel_strength", style.bevel.strength);
     s.setValue("gpu_bevel_width", style.bevel.width);
     s.setValue("gpu_saturation", style.color.saturation);
+    s.setValue("gpu_contrast", style.color.contrast);
     s.setValue("gpu_brightness", style.color.brightness);
     s.setValue("gpu_grass_height_enabled", style.grass.enabled);
     s.setValue("gpu_grass_height_base", style.grass.base);

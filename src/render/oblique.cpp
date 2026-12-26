@@ -1,5 +1,6 @@
 #include "render/oblique.h"
 
+#include <QVector3D>
 #include <algorithm>
 #include <cmath>
 
@@ -58,14 +59,27 @@ namespace {
         return qRgb(rgb.r, rgb.g, rgb.b);
     }
 
-    QRgb shade(QRgb color, float r, float g, float b, float occlusion, float shadow = 0.f) {
-        // Remove warm direct light while retaining the blue sky contribution.
-        r *= 1.f - 1.12f * shadow;
-        g *= 1.f - shadow;
-        b *= 1.f - .76f * shadow;
-        const float light = 1.f - std::min(.58f, occlusion);
-        return qRgb(std::min(255, int(qRed(color) * r * light)), std::min(255, int(qGreen(color) * g * light)),
-                    std::min(255, int(qBlue(color) * b * light)));
+    // Mirror gradeColor in terrain_material.glsl before packing the baked face into RGBA8.
+    QRgb shade(QRgb color, const QVector3D& light, float occlusion, const RenderStyle::Color& tone) {
+        const float gain = (1.f - std::min(.58f, occlusion)) * tone.brightness / 255.f;
+        float r = qRed(color) * light.x() * gain;
+        float g = qGreen(color) * light.y() * gain;
+        float b = qBlue(color) * light.z() * gain;
+        const float luma = .2126f * r + .7152f * g + .0722f * b;
+        const float t = std::min(luma, 1.f);
+        const float contrast = 1.f + 2.f * (tone.contrast - 1.f) * (2.f * t - 1.f) * (1.f - t);
+        const auto grade = [&](float c) { return std::max(0.f, luma + (c - luma) * tone.saturation) * contrast; };
+        r = grade(r);
+        g = grade(g);
+        b = grade(b);
+        constexpr float knee = .85f;
+        const float peak = std::max({r, g, b});
+        float scale = 255.f;
+        if (peak > knee) {
+            const float excess = peak - knee;
+            scale *= (knee + (1.f - knee) * excess / (1.f - knee + excess)) / peak;
+        }
+        return qRgb(qRound(r * scale), qRound(g * scale), qRound(b * scale));
     }
 }  // namespace
 
@@ -147,7 +161,7 @@ QRect oblique::regionWindow(QPointF centerChunks, QSize viewport, double pixelsP
 }
 
 void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, const MapFilter& filter,
-                        float aoStrength, QRect clip, QImage* surface) {
+                        const RenderStyle& style, QRect clip, QImage* surface) {
     if (image.isNull()) {
         image = QImage(width, height, QImage::Format_ARGB32_Premultiplied);
         if (image.isNull()) return;
@@ -163,7 +177,15 @@ void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chu
     const FilteredChunk voxels{chunk, filter, clip};
     const bool caves = region.obliqueLayer == MapLayer::Cave;
     const bool biomes = region.obliqueLayer == MapLayer::Biome;
-    const float ao = aoStrength * (caves ? .65f : 1.f);
+    const float ao = style.ao.strength * (caves ? .65f : 1.f);
+    // Match daylight() on top faces. Walls receive less sunlight and keep cool sky fill in shadow.
+    const float sunShare = std::max(.5f, shadowStrength(style));
+    const QVector3D sky = QVector3D(.83f, .98f, 1.21f) * (1.f - sunShare);
+    const QVector3D capLight = caves ? QVector3D(1.04f, 1.06f, 1.1f) : QVector3D(1.03f, 1.f, .95f);
+    const QVector3D leftLight = caves ? QVector3D(.91f, .94f, 1.f) : QVector3D(.94f, .86f, .74f);
+    const QVector3D rightLight = caves ? QVector3D(.74f, .8f, .9f) : QVector3D(.54f, .62f, .76f);
+    const QVector3D capSun = (capLight - sky) / sunShare;
+    const QVector3D leftSun = (leftLight - sky * .85f) / sunShare;
     // Keep a shallow cut below the detected floor. Deep solid columns
     // would hide passages behind the foreground edge of the cutaway.
     constexpr int cutDepth = 4;
@@ -227,11 +249,11 @@ void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chu
                 // The four packed triangles are parts of one planar face.
                 // Keep their mean occlusion without exposing the triangulation.
                 const float capAO = sky + .5f * ao * (west + east + north + south);
-                const QRgb cap = caves ? shade(c, 1.04f, 1.06f, 1.1f, capAO) : shade(c, 1.17f, 1.13f, 1.06f, capAO, shadow.cap);
+                const QRgb cap = shade(c, capLight - capSun * shadow.cap, capAO, style.color);
                 const float leftAO = sky + ao * (south + .6f * corner + .7f * leftBase);
                 const float rightAO = sky + ao * (east + .6f * corner + .7f * rightBase);
-                const QRgb left = caves ? shade(c, .91f, .94f, 1.f, leftAO) : shade(c, 1.02f, .94f, .83f, leftAO, shadow.left);
-                const QRgb right = caves ? shade(c, .74f, .8f, .9f, rightAO) : shade(c, .61f, .69f, .84f, rightAO);
+                const QRgb left = shade(c, leftLight - leftSun * shadow.left, leftAO, style.color);
+                const QRgb right = shade(c, rightLight, rightAO, style.color);
                 const auto put = [&](int i, QRgb value, Face face) {
                     if (p[i]) return;
                     p[i] = value;

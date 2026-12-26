@@ -33,6 +33,7 @@ struct RenderStyle {
 
     struct Color {
         float saturation{1.05f};
+        float contrast{1.12f};
         float brightness{1.1f};
         float biomeBlendBlocks{8.0f};
     } color;

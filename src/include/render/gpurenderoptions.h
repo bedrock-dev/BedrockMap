@@ -27,6 +27,7 @@ struct GpuRenderOptions {
     float bevel_strength{1.0f};
     float bevel_width{1.0f};
     float saturation{1.0f};
+    float contrast{1.0f};
     float brightness{1.0f};
     float biome_blend_blocks{8.0f};
     bool flat_shading{false};

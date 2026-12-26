@@ -2886,6 +2886,10 @@
         <translation>地形外观</translation>
     </message>
     <message>
+        <source>Contrast</source>
+        <translation>对比度</translation>
+    </message>
+    <message>
         <source>Bevel strength</source>
         <translation>倒角强度</translation>
     </message>

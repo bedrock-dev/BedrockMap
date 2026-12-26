@@ -88,6 +88,7 @@ namespace {
         });
         f.object("color", [&](Fields& a) {
             a.range("saturation", s.color.saturation, 0, 2);
+            a.range("contrast", s.color.contrast, 0.5, 1.5);
             a.range("brightness", s.color.brightness, 0, 2);
             a.range("biomeBlendBlocks", s.color.biomeBlendBlocks, 0, 16);
         });
