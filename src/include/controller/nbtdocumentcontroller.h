@@ -135,6 +135,7 @@ class NbtDocumentController : public QObject {
     Q_INVOKABLE bool exportFile(const QUrl& url);
     Q_INVOKABLE bool exportItems(const QList<int>& indices, const QUrl& url);
     Q_INVOKABLE void createNew();
+    bool locateRecord(const std::function<bool(const NbtDocumentRecord&)>& matches);
     Q_INVOKABLE void selectItem(int index);
     Q_INVOKABLE int addItem();
     Q_INVOKABLE bool removeItem(int index);
@@ -148,6 +149,7 @@ class NbtDocumentController : public QObject {
     void documentOpenChanged();
     void itemsChanged();
     void currentIndexChanged();
+    void recordLocated();
     void filePathChanged();
     void documentTitleChanged();
     void modeChanged();

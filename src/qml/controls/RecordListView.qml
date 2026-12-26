@@ -18,6 +18,11 @@ AppCard {
     readonly property int visibleCount: root.model && root.model.count !== undefined ? root.model.count : 0
 
     signal recordActivated(int sourceIndex)
+    function reveal(index) {
+        if (index >= 0 && index < view.count)
+            view.positionViewAtIndex(index, ListView.Contain)
+    }
+
     signal toolsRequested
 
     Layout.fillWidth: true
@@ -56,6 +61,7 @@ AppCard {
         }
 
         ListView {
+            id: view
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.rightMargin: -Theme.gapMedium

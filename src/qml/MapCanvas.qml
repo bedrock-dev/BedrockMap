@@ -26,6 +26,8 @@ Item {
     property bool showCoordinates: false
     property bool showEntities: false
     property bool showSlimeChunks: false
+    property bool showPortals: false
+    property bool showPlayers: false
     property bool showVillages: false
     property bool showHsa: false
     property bool showDimensionBorder: false
@@ -49,6 +51,7 @@ Item {
     property real lastPanSampleMs: 0
     property real lastPanMotionMs: 0
     property real lastInertiaTickMs: 0
+    signal overlayRequested(var hit)
     signal chunkEditorRequested(int chunkX, int chunkZ, int dimension)
     signal voxelViewRequested(int chunkX, int chunkZ, int dimension)
     /// Both debug panels use the platform font.
@@ -121,6 +124,7 @@ Item {
                 canvas.controller.copyText(text)
         }
         onVoxelViewRequested: canvas.requestVoxelView()
+        onOverlayRequested: hit => canvas.overlayRequested(hit)
         onChunkEditorRequested: canvas.requestChunkEditor()
     }
 
@@ -386,6 +390,7 @@ Item {
         if (browseOnly || inputBlocked || importActive)
             return
         stopPanInertia()
+        mapContextMenu.overlayHits = mapOverlay.hitTest(position)
         mapContextMenu.insideSelection = controller.selectionContainsChunkAt(position)
         mapContextMenu.selectionRects = controller.selectionRectCount
         mapContextMenu.dimension = controller.dimension
@@ -526,6 +531,8 @@ Item {
         chunkEditor: canvas.chunkEditor
         entitiesVisible: !canvas.browseOnly && canvas.showEntities
         slimeChunksVisible: !canvas.browseOnly && canvas.showSlimeChunks
+        portalsVisible: !canvas.browseOnly && canvas.showPortals
+        playersVisible: !canvas.browseOnly && canvas.showPlayers
         villagesVisible: !canvas.browseOnly && canvas.showVillages
         hsaVisible: !canvas.browseOnly && canvas.showHsa
         dimensionBorderVisible: !canvas.browseOnly && canvas.showDimensionBorder

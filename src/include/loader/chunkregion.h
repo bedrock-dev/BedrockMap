@@ -50,6 +50,16 @@ struct BlockTipsInfo {
     bool gpu_biome_visible{false};
 };
 
+struct RegionActor {
+    bl::vec3 position;
+    qint64 uid;
+};
+
+struct RegionHsa {
+    bl::hardcoded_spawn_area area;
+    QPoint chunk;
+};
+
 struct ChunkRegion {
     ~ChunkRegion();
     std::array<std::array<BlockTipsInfo, constant::RW << 4>, constant::RW << 4> tips_info_{};
@@ -63,8 +73,8 @@ struct ChunkRegion {
     /// Scheduler ticket reserved before reading any chunks. Only the current
     /// ticket may publish a region and its initial snapshot.
     quint64 revision{0};
-    std::map<bl::chunk_pos, std::map<QString, std::vector<bl::vec3>>> actors_;
-    QVector<bl::hardcoded_spawn_area> HSAs_;
+    std::map<bl::chunk_pos, std::map<QString, std::vector<RegionActor>>> actors_;
+    QVector<RegionHsa> HSAs_;
 
     // Resolve a block name to an id. Known blocks get a global id >= 0 (from the bedrock-level
     // table, stored without "minecraft:"); unknown/mod blocks get a negative local id backed by
@@ -105,7 +115,7 @@ struct TerrainTileSnapshot {
     /// Whether this region contains at least one existing chunk. Present
     /// chunks may still contain only void terrain.
     bool has_chunks{false};
-    QVector<bl::hardcoded_spawn_area> areas;
+    QVector<RegionHsa> areas;
     TerrainProjection projection{TerrainProjection::TopDown};
 };
 

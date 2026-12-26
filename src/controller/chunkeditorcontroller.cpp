@@ -324,15 +324,18 @@ void ChunkEditorController::setLoader(AsyncLevelLoader* loader) {
     loader_ = loader;
 }
 
-void ChunkEditorController::openChunk(int chunkX, int chunkZ, int dimension) {
+QString ChunkEditorController::hsaLabel(int type) { return hsaTypeName(static_cast<bl::HSAType>(type)); }
+
+void ChunkEditorController::openChunk(int chunkX, int chunkZ, int dimension, const QString& entityId) {
     if (!loader_ || !loader_->isOpen()) return;
     LOG_F(INFO, "Chunk view requested: chunk=(%d, %d), dimension=%d", chunkX, chunkZ, dimension);
     if (watcher_.isRunning()) {
         ++request_generation_;
-        pending_open_ = [this, chunkX, chunkZ, dimension] { openChunk(chunkX, chunkZ, dimension); };
+        pending_open_ = [this, chunkX, chunkZ, dimension, entityId] { openChunk(chunkX, chunkZ, dimension, entityId); };
         return;
     }
     ++request_generation_;
+    requested_entity_id_ = entityId;
     chunk_x_ = chunkX;
     chunk_z_ = chunkZ;
     dimension_ = dimension;
@@ -707,6 +710,15 @@ void ChunkEditorController::finishLoad() {
         cloneRoots(snapshot->blockEntities), {}, tr("Block entities"),
         [](const bl::nbt::compound_tag* root, int index, const QString&) { return blockEntityPresentation(root, index); });
     pending_ticks_document_.loadMemory(cloneRoots(snapshot->pendingTicks), {}, tr("Pts"));
+    if (has_chunk_ && !requested_entity_id_.isEmpty()) {
+        bool ok = false;
+        const auto uid = requested_entity_id_.toLongLong(&ok);
+        if (!ok || !entities_document_.locateRecord([uid](const NbtDocumentRecord& record) {
+                const auto* tag = record.root ? dynamic_cast<const bl::nbt::long_tag*>(record.root->get("UniqueID")) : nullptr;
+                return tag && tag->value == uid;
+            }))
+            emit entityNotFound();
+    }
     emit chunkChanged();
     emit terrainChanged();
     emit statisticsChanged();

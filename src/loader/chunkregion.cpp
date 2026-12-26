@@ -187,7 +187,7 @@ namespace {
             QString key = QString::fromUtf8(identifier.data(), static_cast<qsizetype>(identifier.size()));
             if (key.startsWith(QStringLiteral("minecraft:"))) key.remove(0, 10);
             if ((!filter.actors_list_.contains(key.toStdString())) == filter.actor_black_mode_)
-                region.actors_[chunk.get_pos()][key].push_back(entity->pos());
+                region.actors_[chunk.get_pos()][key].push_back({entity->pos(), entity->uid()});
         }
     }
 }  // namespace
@@ -224,11 +224,11 @@ std::string ChunkRegion::blockName(int id) const {
 qsizetype ChunkRegion::estimatedBytes() const {
     // Include dynamic payloads and approximate tree/hash node overhead.
     constexpr qsizetype node = 4 * sizeof(void*);
-    qsizetype bytes = sizeof(*this) + HSAs_.capacity() * sizeof(bl::hardcoded_spawn_area);
+    qsizetype bytes = sizeof(*this) + HSAs_.capacity() * sizeof(RegionHsa);
     for (const auto& [pos, types] : actors_) {
         bytes += node + sizeof(pos) + sizeof(types);
         for (const auto& [name, positions] : types)
-            bytes += node + sizeof(name) + name.capacity() * sizeof(QChar) + sizeof(positions) + positions.capacity() * sizeof(bl::vec3);
+            bytes += node + sizeof(name) + name.capacity() * sizeof(QChar) + sizeof(positions) + positions.capacity() * sizeof(RegionActor);
     }
     bytes += local_block_names_.capacity() * sizeof(std::string) + local_block_ids_.bucket_count() * sizeof(void*);
     for (const auto& name : local_block_names_) bytes += name.capacity() * 2 + sizeof(std::string) + node;
@@ -338,7 +338,7 @@ RegionRenderResult bakeRegion(AsyncLevelLoader& loader, region_pos pos, MapFilte
             if (terrainOnly) continue;
             phase.next(QStringLiteral("Read actor data"));
             readChunkActors(*chunk, filter, *region);
-            for (const auto& area : chunk->HSAs()) region->HSAs_.append(area);
+            for (const auto& area : chunk->HSAs()) region->HSAs_.append(RegionHsa{area, {p.x, p.z}});
         }
     }
 

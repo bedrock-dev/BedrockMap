@@ -16,6 +16,13 @@ namespace bl {
     class bedrock_level;
 }
 
+struct PlayerMarker {
+    QString key;
+    int dimension;
+    float x, y, z;
+    qint64 uid;
+};
+
 struct GlobalNBTLoadResult {
     // The underlying collections own raw NBT tags and cannot be shallow-copied.
     GlobalNBTLoadResult() = default;
@@ -25,6 +32,7 @@ struct GlobalNBTLoadResult {
     bl::general_kv_nbts villageData;
     bl::general_kv_nbts portalData;
     bl::general_kv_nbts playerData;
+    std::vector<PlayerMarker> playerMarkers;
     bl::general_kv_nbts mapData;
     std::vector<std::pair<std::string, QByteArray>> structuresData;
     bl::general_kv_nbts otherData;
@@ -34,6 +42,7 @@ struct GlobalNBTLoadResult {
         villageData.clear_data();
         portalData.clear_data();
         playerData.clear_data();
+        playerMarkers.clear();
         mapData.clear_data();
         structuresData.clear();
         otherData.clear_data();

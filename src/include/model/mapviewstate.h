@@ -32,7 +32,8 @@ struct MapRenderOptions : MapLayers {
         HSA = 5,
         Portal = 6,
         DimensionBorder = 7,
-        TerrainOutline = 8
+        TerrainOutline = 8,
+        Player = 9
     };
     static constexpr std::size_t OtherTypeCount = magic_enum::enum_count<OtherType>();
 

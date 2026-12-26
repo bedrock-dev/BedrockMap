@@ -1,4 +1,7 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
+import QtQml.Models
 import BedrockMap 1.0
 import "controls"
 
@@ -27,6 +30,23 @@ AppMenu {
     signal copyTextRequested(string text)
     signal voxelViewRequested
     signal chunkEditorRequested
+    signal overlayRequested(var hit)
+    property var overlayHits: []
+
+    Instantiator {
+        model: root.overlayHits
+        delegate: AppMenuItem {
+            required property var modelData
+            text: modelData.label
+            enabled: root.operationEnabled && !root.inputBlocked && !root.importActive
+            onTriggered: root.overlayRequested(modelData)
+        }
+        onObjectAdded: (index, object) => root.insertItem(index, object)
+        onObjectRemoved: (index, object) => root.removeItem(object)
+    }
+    AppMenuSeparator {
+        visible: root.overlayHits.length > 0
+    }
 
     AppMenuItem {
         visible: root.insideSelection
@@ -103,7 +123,7 @@ AppMenu {
             text: qsTr("Altitude") + " " + root.altitudeText
             onTriggered: {
                 if (root.blockInfo.altitude !== undefined)
-                    root.copyTextRequested(String(root.blockInfo.altitude))
+                root.copyTextRequested(String(root.blockInfo.altitude))
             }
         }
         AppMenuItem {

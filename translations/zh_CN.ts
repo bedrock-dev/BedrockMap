@@ -690,6 +690,10 @@
         <translation>3D</translation>
     </message>
     <message>
+        <source>Entity no longer exists in this chunk.</source>
+        <translation>该区块中已找不到此实体。</translation>
+    </message>
+    <message>
         <source>Terrain</source>
         <translation>地形</translation>
     </message>
@@ -1888,6 +1892,10 @@
         <translation>实体</translation>
     </message>
     <message>
+        <source>Players</source>
+        <translation>玩家</translation>
+    </message>
+    <message>
         <source>Villages</source>
         <translation>村庄</translation>
     </message>
@@ -1914,6 +1922,33 @@
     <message>
         <source>Subtract</source>
         <translation>减去</translation>
+    </message>
+</context>
+<context>
+    <name>MapOverlayQuickItem</name>
+    <message>
+        <source>Portal (%1, %2, %3)</source>
+        <translation>传送门 (%1, %2, %3)</translation>
+    </message>
+    <message>
+        <source>Local player</source>
+        <translation>本地玩家</translation>
+    </message>
+    <message>
+        <source>Player %1</source>
+        <translation>玩家 %1</translation>
+    </message>
+    <message>
+        <source>Entity %1 (%2, %3, %4)</source>
+        <translation>实体 %1 (%2, %3, %4)</translation>
+    </message>
+    <message>
+        <source>Village (%1, %2)</source>
+        <translation>村庄 (%1, %2)</translation>
+    </message>
+    <message>
+        <source>HSA %1 (%2, %3)</source>
+        <translation>HSA %1 (%2, %3)</translation>
     </message>
 </context>
 <context>
@@ -4376,6 +4411,18 @@ Continue?</source>
     <message>
         <source>3D view</source>
         <translation type="unfinished">3D 视图</translation>
+    </message>
+    <message>
+        <source>Village record no longer exists.</source>
+        <translation>找不到该村庄记录。</translation>
+    </message>
+    <message>
+        <source>Player record no longer exists.</source>
+        <translation>找不到该玩家记录。</translation>
+    </message>
+    <message>
+        <source>Portal record no longer exists.</source>
+        <translation>找不到该传送门记录。</translation>
     </message>
     <message>
         <source>Failed to apply changes</source>

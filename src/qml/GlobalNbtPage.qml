@@ -75,6 +75,9 @@ Item {
 
     Connections {
         target: page.document
+        function onRecordLocated() {
+            page.itemFilter = ""
+        }
         function onCurrentIndexChanged() {
             saveMapImageDialog.close()
             replaceMapImageDialog.close()

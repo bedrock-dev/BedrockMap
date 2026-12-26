@@ -369,6 +369,32 @@ int NbtTreeModel::depthOf(const Node* node) const {
     return depth;
 }
 
+bool NbtTreeModel::revealPath(const QString& path) {
+    auto* tag = root_ ? root_->get_by_path(path.toStdString()) : nullptr;
+    if (!tag) return false;
+    const auto find = [tag](auto&& self, Node* node) -> Node* {
+        if (node->tag == tag) return node;
+        for (const auto& child : node->children)
+            if (auto* match = self(self, child.get())) return match;
+        return nullptr;
+    };
+    auto* target = find(find, root_node_.get());
+    if (!target) return false;
+    setSearchText({});
+    for (auto* node = target; node; node = node->parent) node->expanded = true;
+    applyVisible(collectVisible(), true);
+    const int row = visible_.indexOf(target);
+    if (row < 0) return false;
+    // Navigation can create the destination view after this call returns.
+    QMetaObject::invokeMethod(
+        this,
+        [this, row, tag] {
+            if (const auto* node = nodeAt(row); node && node->tag == tag) emit rowLocated(row);
+        },
+        Qt::QueuedConnection);
+    return true;
+}
+
 bool NbtTreeModel::toggleExpanded(int row) {
     Node* node = nodeAt(row);
     if (!node || !hasVisibleChildren(node)) return false;

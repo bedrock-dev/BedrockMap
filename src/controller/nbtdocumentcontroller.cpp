@@ -488,6 +488,16 @@ void NbtDocumentController::createNew() {
     markDirty();
 }
 
+bool NbtDocumentController::locateRecord(const std::function<bool(const NbtDocumentRecord&)>& matches) {
+    for (int index = 0; index < rootCount(); ++index) {
+        if (!matches(items_[index])) continue;
+        selectItem(index);
+        emit recordLocated();
+        return true;
+    }
+    return false;
+}
+
 void NbtDocumentController::selectItem(int index) {
     if (index < 0 || index >= static_cast<int>(items_.size()) || index == current_index_) return;
     loading_ = true;

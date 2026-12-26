@@ -92,6 +92,11 @@ void ResourceManager::initialize() {
         const QString key = it.fileName().replace(QStringLiteral(".png"), QString());
         actor_images_.insert_or_assign(key, std::make_unique<QImage>(addBorder(image, setting::current().actorBorderWidth)));
     }
+    for (const auto& key : {QStringLiteral("player"), QStringLiteral("portal")}) {
+        const QImage image(QStringLiteral(":/bedrockmap/icons/others/%1.png").arg(key));
+        if (!image.isNull())
+            actor_images_.insert_or_assign(key, std::make_unique<QImage>(addBorder(image, setting::current().actorBorderWidth)));
+    }
     fallback_image_ = std::make_unique<QImage>(QStringLiteral(":/bedrockmap/icons/what.png"));
 }
 

@@ -338,18 +338,53 @@ Item {
     function acceptZCoordinateInput() {
         submitCoordinates()
     }
-    function openChunkEditorNow(chunkX, chunkZ, dimension) {
+    function openOverlay(hit) {
+        if (hit.kind === "entity" || hit.kind === "hsa") {
+            openChunkEditor(hit.chunkX, hit.chunkZ, hit.dimension, hit)
+            return
+        }
+        const data = session.globalData
+        let index
+        let missing
+        switch (hit.kind) {
+        case "player":
+            index = data.locatePlayer(hit.recordKey)
+            missing = qsTr("Player record no longer exists.")
+            break
+        case "village":
+            index = data.locateVillage(hit.recordKey)
+            missing = qsTr("Village record no longer exists.")
+            break
+        case "portal":
+            index = data.locatePortal(hit.recordKey)
+            missing = qsTr("Portal record no longer exists.")
+            break
+        default:
+            return
+        }
+        if (index < 0) {
+            App.notifications.warning(missing)
+            return
+        }
+        if (childPages.isChildOpen)
+            childPages.pop()
+        section = index + 1
+    }
+    function openChunkEditorNow(chunkX, chunkZ, dimension, hit) {
         if (!session || !session.chunkEditor)
             return
-        session.chunkEditor.openChunk(chunkX, chunkZ, dimension)
+        session.chunkEditor.openChunk(chunkX, chunkZ, dimension, hit && hit.kind === "entity" ? hit.recordKey : "")
+        if (hit)
+            chunkEditorPanel.showOverlay(hit.kind)
         canvas.selectionToolActive = false
         childPages.open("chunk-editor")
     }
-    function openChunkEditor(chunkX, chunkZ, dimension) {
+    function openChunkEditor(chunkX, chunkZ, dimension, hit) {
         if (!session || !session.chunkEditor)
             return
         if (session.chunkEditor.dirty) {
             pendingChunkOpen = {
+                "hit": hit,
                 "chunkX": chunkX,
                 "chunkZ": chunkZ,
                 "dimension": dimension
@@ -357,7 +392,7 @@ Item {
             chunkSwitchDialog.open()
             return
         }
-        openChunkEditorNow(chunkX, chunkZ, dimension)
+        openChunkEditorNow(chunkX, chunkZ, dimension, hit)
     }
     function applyPendingChunkOpen() {
         if (!pendingChunkOpen || !session || !session.chunkEditor)
@@ -369,7 +404,7 @@ Item {
         const target = pendingChunkOpen
         pendingChunkOpen = null
         chunkSwitchDialog.close()
-        openChunkEditorNow(target.chunkX, target.chunkZ, target.dimension)
+        openChunkEditorNow(target.chunkX, target.chunkZ, target.dimension, target.hit)
     }
     function discardPendingChunkOpen() {
         if (!pendingChunkOpen)
@@ -377,7 +412,7 @@ Item {
         const target = pendingChunkOpen
         pendingChunkOpen = null
         chunkSwitchDialog.close()
-        openChunkEditorNow(target.chunkX, target.chunkZ, target.dimension)
+        openChunkEditorNow(target.chunkX, target.chunkZ, target.dimension, target.hit)
     }
     function cancelPendingChunkOpen() {
         pendingChunkOpen = null
@@ -508,6 +543,8 @@ Item {
                 showCoordinates: !!(workspace.overlays.Coords && workspace.overlays.Coords.enabled)
                 showEntities: !!(workspace.overlays.Actors && workspace.overlays.Actors.enabled)
                 showSlimeChunks: !!(workspace.overlays.SlimeChunk && workspace.overlays.SlimeChunk.enabled)
+                showPortals: !!(workspace.overlays.Portal && workspace.overlays.Portal.enabled)
+                showPlayers: !!(workspace.overlays.Player && workspace.overlays.Player.enabled)
                 showVillages: !!(workspace.overlays.Village && workspace.overlays.Village.enabled)
                 showHsa: !!(workspace.overlays.HSA && workspace.overlays.HSA.enabled)
                 showDimensionBorder: !!(workspace.overlays.DimensionBorder
@@ -515,6 +552,7 @@ Item {
                 showTerrainOutline: !!(workspace.overlays.TerrainOutline && workspace.overlays.TerrainOutline.enabled)
                 showRenderDebug: workspace.debugVisible && App.runtimeSettings.showMapDebugButton &&
                                  !workspace.immersiveMode
+                onOverlayRequested: hit => workspace.openOverlay(hit)
                 onChunkEditorRequested: (chunkX, chunkZ, dimension) => workspace.openChunkEditor(chunkX, chunkZ,
                                                                                                  dimension)
                 onVoxelViewRequested: function (chunkX, chunkZ, dimension) {

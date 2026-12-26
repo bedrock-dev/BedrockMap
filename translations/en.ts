@@ -690,6 +690,10 @@
         <translation>3D</translation>
     </message>
     <message>
+        <source>Entity no longer exists in this chunk.</source>
+        <translation>Entity no longer exists in this chunk.</translation>
+    </message>
+    <message>
         <source>Terrain</source>
         <translation>Terrain</translation>
     </message>
@@ -1888,6 +1892,10 @@
         <translation type="unfinished">Entities</translation>
     </message>
     <message>
+        <source>Players</source>
+        <translation>Players</translation>
+    </message>
+    <message>
         <source>Villages</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1914,6 +1922,33 @@
     <message>
         <source>Subtract</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MapOverlayQuickItem</name>
+    <message>
+        <source>Portal (%1, %2, %3)</source>
+        <translation>Portal (%1, %2, %3)</translation>
+    </message>
+    <message>
+        <source>Local player</source>
+        <translation>Local player</translation>
+    </message>
+    <message>
+        <source>Player %1</source>
+        <translation>Player %1</translation>
+    </message>
+    <message>
+        <source>Entity %1 (%2, %3, %4)</source>
+        <translation>Entity %1 (%2, %3, %4)</translation>
+    </message>
+    <message>
+        <source>Village (%1, %2)</source>
+        <translation>Village (%1, %2)</translation>
+    </message>
+    <message>
+        <source>HSA %1 (%2, %3)</source>
+        <translation>HSA %1 (%2, %3)</translation>
     </message>
 </context>
 <context>
@@ -4376,6 +4411,18 @@ Continue?</translation>
     <message>
         <source>3D view</source>
         <translation type="unfinished">3D view</translation>
+    </message>
+    <message>
+        <source>Village record no longer exists.</source>
+        <translation>Village record no longer exists.</translation>
+    </message>
+    <message>
+        <source>Player record no longer exists.</source>
+        <translation>Player record no longer exists.</translation>
+    </message>
+    <message>
+        <source>Portal record no longer exists.</source>
+        <translation>Portal record no longer exists.</translation>
     </message>
     <message>
         <source>Failed to apply changes</source>

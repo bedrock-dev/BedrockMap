@@ -62,6 +62,7 @@ class NbtTreeModel : public QAbstractListModel {
     /// The clipboard is owned by the application context and must outlive the model.
     void setClipboard(BinaryClipboard* clipboard) { clipboard_ = clipboard; }
 
+    bool revealPath(const QString& path);
     Q_INVOKABLE bool toggleExpanded(int row);
     Q_INVOKABLE void expandAll();
     Q_INVOKABLE void collapseAll();
@@ -80,6 +81,7 @@ class NbtTreeModel : public QAbstractListModel {
     void editableChanged();
     void searchTextChanged();
     void lastErrorChanged();
+    void rowLocated(int row);
     void documentChanged();
     void countChanged();
 

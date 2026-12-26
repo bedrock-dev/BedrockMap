@@ -5,11 +5,33 @@
 #include <algorithm>
 #include <string_view>
 
+#include "actor.h"
 #include "bedrock_level.h"
 #include "loguru/loguru.hpp"
 #include "nbt.h"
 
 namespace {
+    void collectPlayers(GlobalNBTLoadResult& result, const std::atomic_bool& stop) {
+        for (const auto& [key, root] : result.playerData.data()) {
+            if (stop) return;
+            if (!root) continue;
+            const auto* pos = root->get("Pos");
+            const auto* uid = root->get("UniqueID");
+            const auto* dimension = dynamic_cast<const bl::nbt::int_tag*>(root->get("DimensionId"));
+            if (!pos || !uid || (!dimension && root->get("DimensionId"))) continue;
+            // Player saves can omit the actor identifier. Build a minimal actor without changing the editable record.
+            bl::nbt::compound_tag data("");
+            data.put(new bl::nbt::string_tag("identifier", "minecraft:player"));
+            data.put(pos->copy());
+            data.put(uid->copy());
+            bl::actor player;
+            if (!player.deserialize(&data)) continue;
+            const auto position = player.pos();
+            result.playerMarkers.push_back(
+                {QString::fromStdString(key), dimension ? dimension->value : 0, position.x, position.y, position.z, player.uid()});
+        }
+    }
+
     void scan(bl::bedrock_level& level, int limit, bool filterEmptyMaps, GlobalNBTLoadResult& result, std::atomic_bool& stop) {
         std::string value;
         if (stop) return;
@@ -71,14 +93,8 @@ namespace {
             result.playerData.append_nbt("~local_player", local_player);
         }
         level.foreach_key_with_prefix(
-            "player_",
-            [&result](std::string_view key, std::string_view value) {
-                // 43:key with player_20f2a225-0aaa-3c7d-9e2d-c57b7ec01be5
-                // 50:key with player_server_20f2a225-0aaa-3c7d-9e2d-c57b7ec01be5
-                if (key.size() != 43 && key.size() != 50) return;
-                result.playerData.append_nbt(key, value);
-            },
-            stop, limit);
+            "player_", [&result](std::string_view key, std::string_view value) { result.playerData.append_nbt(key, value); }, stop, limit);
+        collectPlayers(result, stop);
     }
 
     QString keyTagText(const bl::nbt::abstract_tag* tag) {

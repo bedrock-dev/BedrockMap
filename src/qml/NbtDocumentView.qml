@@ -36,14 +36,25 @@ Item {
     function clampItemListWidth(value) {
         return Math.max(120, Math.min(value, Math.max(120, width - 260)))
     }
+    function revealRecord() {
+        if (!recordList.visible || !document)
+            return
+        recordFilter.flushFilter()
+        recordList.reveal(recordFilter.currentIndex)
+    }
+
     function openAdvancedRecordSelection() {
         recordFilter.flushFilter()
         advancedRecordDialog.openFor(root.document, recordFilter.dialogItems())
     }
+    onDocumentChanged: Qt.callLater(root.revealRecord)
     onWidthChanged: itemListWidth = clampItemListWidth(itemListWidth)
 
     Connections {
         target: root.document
+        function onRecordLocated() {
+            Qt.callLater(root.revealRecord)
+        }
         function onCurrentIndexChanged() {
             root.selectedRow = -1
         }
@@ -161,6 +172,10 @@ Item {
                 visible: root.document && root.document.rootCount > 0
 
                 RecordListView {
+                    id: recordList
+                    Component.onCompleted: Qt.callLater(root.revealRecord)
+                    onVisibleChanged: if (visible)
+                    Qt.callLater(root.revealRecord)
                     visible: !root.singleColumn && root.showItemList
                     Layout.fillWidth: root.detailsHidden
                     Layout.preferredWidth: root.itemListWidth

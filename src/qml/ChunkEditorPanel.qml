@@ -25,6 +25,16 @@ Rectangle {
         return document && document.dirty ? " *" : ""
     }
     property int category: 0
+    function showOverlay(kind) {
+        category = kind === "entity" ? 2 : 5
+    }
+
+    Connections {
+        target: root.controller
+        function onEntityNotFound() {
+            App.notifications.warning(qsTr("Entity no longer exists in this chunk."))
+        }
+    }
     readonly property var categoryNames: [qsTr("3D"), qsTr("Terrain"), qsTr("Entities") + dirtySuffix(root.controller
                                                                                                       ? root.controller.entitiesDocument :
                                                                                                         null), qsTr(
@@ -176,6 +186,12 @@ Rectangle {
         id: nbtPage
         property var document
         property string itemFilter
+        Connections {
+            target: nbtPage.document
+            function onRecordLocated() {
+                nbtPage.itemFilter = ""
+            }
+        }
         property bool itemFilterRegex: false
 
         NbtDocumentActions {

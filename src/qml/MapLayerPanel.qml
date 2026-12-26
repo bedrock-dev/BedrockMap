@@ -159,6 +159,10 @@ AppCard {
                     text: qsTr("Entities")
                 }
                 OverlayToggle {
+                    overlay: "Player"
+                    text: qsTr("Players")
+                }
+                OverlayToggle {
                     overlay: "Village"
                     text: qsTr("Villages")
                 }

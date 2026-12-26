@@ -2,6 +2,9 @@
 #define BEDROCKMAP_OVERLAY_H
 
 #include <QColor>
+#include <QPoint>
+#include <QString>
+#include <QVector>
 
 class QImage;
 
@@ -12,6 +15,15 @@ struct ActorSprite {
     float block_x{0.0f};
     float block_z{0.0f};
     float scale{1.0f};
+    // Consolidated icons have no individual record.
+    QString identifier;
+    qint64 uid{};
+    QPoint chunk;
+    float block_y{};
+    int dimension{};
+    enum class Kind { Entity, Player, Portal };
+    QString recordKey;
+    Kind kind{Kind::Entity};
 };
 
 /// World-space rectangle used by the QML renderer's village and HSA overlays.
@@ -24,6 +36,9 @@ struct OverlayRect {
     int dimension{0};
     QColor outline;
     QColor fill;
+    QString villageKey;
+    int hsaType{};
+    QVector<QPoint> hsaChunks;
 };
 
 #endif  // BEDROCKMAP_OVERLAY_H

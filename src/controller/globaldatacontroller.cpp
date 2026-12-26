@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/appcontext.h"
+#include "base/resourcemanager.h"
 #include "controller/globalstructuresection.h"
 #include "controller/nbtdocumentcontroller.h"
 #include "global.h"
@@ -75,6 +76,11 @@ void GlobalDataController::clearSections() {
     sections_storage_.clear();
     level_dat_section_ = nullptr;
     sections_.clear();
+    portal_section_ = -1;
+    portal_sprites_.clear();
+    player_section_ = -1;
+    player_sprites_.clear();
+    village_section_ = -1;
     village_rects_.clear();
     emit sectionsChanged();
     emit dirtyChanged();
@@ -166,7 +172,7 @@ void GlobalDataController::appendVillageSection(const GlobalNBTLoadResult& resul
         raw_keys.append(QString::fromStdString(record.raw_key));
         // Keep distinct database rows editable while showing one rectangle per village.
         if (record.is_info && (index + 1 == ordered.size() || ordered[index + 1].display_key != record.display_key)) {
-            appendVillageRect(*record.tag, record.dimension);
+            appendVillageRect(*record.tag, record.dimension, raw_keys.back());
         }
     }
     GlobalNbtPolicy policy;
@@ -191,6 +197,7 @@ void GlobalDataController::appendVillageSection(const GlobalNBTLoadResult& resul
         }
         return NbtItemPresentation{label, icon};
     };
+    village_section_ = static_cast<int>(sections_storage_.size());
     addSection(std::make_unique<GlobalNbtSection>(std::move(policy), std::move(roots), raw_keys, context_, this));
 }
 
@@ -211,7 +218,59 @@ void GlobalDataController::appendLevelDatSection() {
         addSection(std::make_unique<GlobalNbtSection>(std::move(policy), std::move(roots), QStringList{"level.dat"}, context_, this));
 }
 
-void GlobalDataController::appendVillageRect(const bl::nbt::compound_tag& info, int dimension) {
+void GlobalDataController::refreshPortals() {
+    portal_sprites_.clear();
+    if (portal_section_ < 0) return;
+    auto* section = static_cast<GlobalNbtSection*>(sections_storage_[portal_section_].get());
+    auto* root = section->document()->treeModel()->root();
+    auto* records = root ? dynamic_cast<bl::nbt::list_tag*>(root->get_by_path("data.PortalRecords")) : nullptr;
+    if (records) {
+        const auto* icon = context_.resources().actorImage(QStringLiteral("portal"));
+        for (size_t i = 0; i < records->value.size(); ++i) {
+            const auto* entry = dynamic_cast<const bl::nbt::compound_tag*>(records->value[i]);
+            if (!entry) continue;
+            const auto read = [entry](const char* key) { return dynamic_cast<const bl::nbt::int_tag*>(entry->get(key)); };
+            const auto* dim = read("DimId");
+            const auto* x = read("TpX");
+            const auto* y = read("TpY");
+            const auto* z = read("TpZ");
+            if (!dim || !x || !y || !z) continue;
+            const auto key = QStringLiteral("%1:%2:%3:%4:%5").arg(i).arg(dim->value).arg(x->value).arg(y->value).arg(z->value);
+            portal_sprites_.append(ActorSprite{icon,
+                                               x->value + 0.5f,
+                                               z->value + 0.5f,
+                                               1.0f,
+                                               QStringLiteral("portal"),
+                                               0,
+                                               {},
+                                               float(y->value),
+                                               dim->value,
+                                               key,
+                                               ActorSprite::Kind::Portal});
+        }
+    }
+    emit portalSpritesChanged();
+}
+
+int GlobalDataController::locatePortal(const QString& key) {
+    if (portal_section_ < 0) return -1;
+    for (const auto& sprite : portal_sprites_) {
+        if (sprite.recordKey != key) continue;
+        auto* section = static_cast<GlobalNbtSection*>(sections_storage_[portal_section_].get());
+        const auto path = QStringLiteral("data.PortalRecords[%1]").arg(key.section(':', 0, 0));
+        return section->document()->treeModel()->revealPath(path) ? portal_section_ : -1;
+    }
+    return -1;
+}
+
+int GlobalDataController::locateRecord(int index, const QString& key) {
+    if (index < 0 || key.isEmpty()) return -1;
+    auto* section = static_cast<GlobalNbtSection*>(sections_storage_[index].get());
+    const bool found = section->document()->locateRecord([&](const auto& record) { return record.raw_key == key; });
+    return found ? index : -1;
+}
+
+void GlobalDataController::appendVillageRect(const bl::nbt::compound_tag& info, int dimension, const QString& key) {
     const auto* x0 = info.get("X0") ? info.get("X0")->as<const bl::nbt::int_tag*>() : nullptr;
     const auto* z0 = info.get("Z0") ? info.get("Z0")->as<const bl::nbt::int_tag*>() : nullptr;
     const auto* x1 = info.get("X1") ? info.get("X1")->as<const bl::nbt::int_tag*>() : nullptr;
@@ -222,7 +281,7 @@ void GlobalDataController::appendVillageRect(const bl::nbt::compound_tag& info, 
     QColor fill = outline;
     fill.setAlpha(30);
     village_rects_.push_back(OverlayRect{static_cast<float>(x0->value), static_cast<float>(z0->value), static_cast<float>(x1->value),
-                                         static_cast<float>(z1->value), dimension, outline, fill});
+                                         static_cast<float>(z1->value), dimension, outline, fill, key});
 }
 
 void GlobalDataController::publish(std::shared_ptr<GlobalNBTLoadResult> result) {
@@ -238,16 +297,36 @@ void GlobalDataController::publish(std::shared_ptr<GlobalNBTLoadResult> result) 
     };
 
     auto players = make_policy(QStringLiteral("Players"), QStringLiteral("P"), QStringLiteral("players"));
-    players.presenter = rootKeyPresenter(QStringLiteral("qrc:/bedrockmap/icons/village/players.png"));
+    players.presenter = rootKeyPresenter(QStringLiteral("qrc:/bedrockmap/icons/others/player.png"));
     players.keyResolver = GlobalDataService::playerKeyResolver();
+    player_section_ = static_cast<int>(sections_storage_.size());
     appendGeneralSection(std::move(players), result->playerData.data());
+    const auto* icon = context_.resources().actorImage(QStringLiteral("player"));
+    for (const auto& marker : result->playerMarkers) {
+        player_sprites_.append(ActorSprite{icon,
+                                           marker.x,
+                                           marker.z,
+                                           1.0f,
+                                           QStringLiteral("player"),
+                                           marker.uid,
+                                           {},
+                                           marker.y,
+                                           marker.dimension,
+                                           marker.key,
+                                           ActorSprite::Kind::Player});
+    }
 
     appendVillageSection(*result);
 
     auto portals = make_policy(QStringLiteral("Portals"), QStringLiteral("⇄"), QStringLiteral("portal"));
     portals.singleRecord = true;
     portals.fixedKey = QStringLiteral("portals");
-    appendGeneralSection(std::move(portals), result->portalData.data());
+    portal_section_ = static_cast<int>(sections_storage_.size());
+    auto* portalSection = appendGeneralSection(std::move(portals), result->portalData.data());
+    auto* tree = portalSection->document()->treeModel();
+    connect(tree, &NbtTreeModel::documentChanged, this, &GlobalDataController::refreshPortals);
+    connect(tree, &NbtTreeModel::modelReset, this, &GlobalDataController::refreshPortals);
+    refreshPortals();
 
     addSection(std::make_unique<GlobalStructureSection>(std::move(result->structuresData), context_, this));
 

@@ -51,6 +51,8 @@ class MapOverlayQuickItem : public QQuickItem {
     Q_PROPERTY(GlobalDataController* globalData READ globalData WRITE setGlobalData NOTIFY globalDataChanged)
     Q_PROPERTY(QObject* chunkEditor READ chunkEditor WRITE setChunkEditor NOTIFY chunkEditorChanged)
     Q_PROPERTY(bool entitiesVisible READ entitiesVisible WRITE setEntitiesVisible NOTIFY entitiesVisibleChanged)
+    Q_PROPERTY(bool playersVisible READ playersVisible WRITE setPlayersVisible NOTIFY playersVisibleChanged)
+    Q_PROPERTY(bool portalsVisible READ portalsVisible WRITE setPortalsVisible NOTIFY portalsVisibleChanged)
     Q_PROPERTY(bool slimeChunksVisible READ slimeChunksVisible WRITE setSlimeChunksVisible NOTIFY slimeChunksVisibleChanged)
     Q_PROPERTY(bool villagesVisible READ villagesVisible WRITE setVillagesVisible NOTIFY villagesVisibleChanged)
     Q_PROPERTY(bool hsaVisible READ hsaVisible WRITE setHsaVisible NOTIFY hsaVisibleChanged)
@@ -67,12 +69,15 @@ class MapOverlayQuickItem : public QQuickItem {
    public:
     explicit MapOverlayQuickItem(QQuickItem* parent = nullptr);
 
+    Q_INVOKABLE QVariantList hitTest(QPointF position) const;
     [[nodiscard]] MapController* controller() const { return controller_; }
     [[nodiscard]] QObject* cameraSource() const { return camera_source_; }
     [[nodiscard]] TerrainDataProvider* provider() const { return provider_; }
     [[nodiscard]] GlobalDataController* globalData() const { return global_data_; }
     [[nodiscard]] QObject* chunkEditor() const { return chunk_editor_; }
     [[nodiscard]] bool entitiesVisible() const { return entities_visible_; }
+    [[nodiscard]] bool playersVisible() const { return players_visible_; }
+    [[nodiscard]] bool portalsVisible() const { return portals_visible_; }
     [[nodiscard]] bool slimeChunksVisible() const { return slime_chunks_visible_; }
     [[nodiscard]] bool villagesVisible() const { return villages_visible_; }
     [[nodiscard]] bool hsaVisible() const { return hsa_visible_; }
@@ -90,6 +95,8 @@ class MapOverlayQuickItem : public QQuickItem {
     void setGlobalData(GlobalDataController* global_data);
     void setChunkEditor(QObject* chunk_editor);
     void setEntitiesVisible(bool visible);
+    void setPlayersVisible(bool visible);
+    void setPortalsVisible(bool visible);
     void setSlimeChunksVisible(bool visible);
     void setVillagesVisible(bool visible);
     void setHsaVisible(bool visible);
@@ -106,6 +113,8 @@ class MapOverlayQuickItem : public QQuickItem {
     void globalDataChanged();
     void chunkEditorChanged();
     void entitiesVisibleChanged();
+    void playersVisibleChanged();
+    void portalsVisibleChanged();
     void slimeChunksVisibleChanged();
     void villagesVisibleChanged();
     void hsaVisibleChanged();
@@ -130,6 +139,7 @@ class MapOverlayQuickItem : public QQuickItem {
     void refreshSlimeChunks();
     void clearSlimeChunks();
     [[nodiscard]] bool dimensionBorderActive() const;
+    [[nodiscard]] bool spritesWanted() const { return entities_visible_ || players_visible_ || portals_visible_; }
     [[nodiscard]] bool rectsWanted() const;
     void scheduleRectRefresh();
     void refreshRects();
@@ -139,6 +149,16 @@ class MapOverlayQuickItem : public QQuickItem {
     void updateGridNode(QSGNode* root);
     void updateOpenedChunkNode(QSGNode* root, int dimension);
 
+    // Built during scene graph synchronization while the GUI thread is blocked.
+    // Retain the immutable batches for the lifetime of the hit targets.
+    struct HitTarget {
+        QRectF bounds;
+        const ActorSprite* actor;
+        const OverlayRect* rect;
+    };
+    std::shared_ptr<const QVector<ActorSprite>> displayed_sprites_;
+    std::shared_ptr<const QVector<OverlayRect>> displayed_rects_;
+    QVector<HitTarget> hits_;
     QPointer<MapController> controller_;
     QPointer<QObject> camera_source_;
     QPointer<TerrainDataProvider> provider_;
@@ -147,6 +167,8 @@ class MapOverlayQuickItem : public QQuickItem {
     std::shared_ptr<MapRenderState> camera_state_;
     QTimer entity_refresh_timer_;
     bool entities_visible_{true};
+    bool players_visible_{false};
+    bool portals_visible_{false};
     QTimer slime_chunk_refresh_timer_;
     bool slime_chunks_visible_{false};
     bool villages_visible_{false};

@@ -208,7 +208,7 @@ class TerrainDataProvider final : public QObject {
     struct DeliveredInfo {
         quint64 sourceRevision{0};
         bool empty{false};
-        QVector<bl::hardcoded_spawn_area> areas;
+        QVector<RegionHsa> areas;
     };
     struct CachedTile {
         quint64 sourceRevision{0};

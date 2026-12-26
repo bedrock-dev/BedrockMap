@@ -18,6 +18,14 @@ Item {
         selectedRow = row
     }
 
+    Connections {
+        target: root.model
+        function onRowLocated(row) {
+            root.selectRow(row)
+            list.positionViewAtIndex(row, ListView.Center)
+        }
+    }
+
     ListView {
         id: list
         anchors.fill: parent

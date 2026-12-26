@@ -81,6 +81,7 @@ void MapOverlayQuickItem::setController(MapController* controller) {
         disconnect(controller_, nullptr, this, nullptr);
         disconnect(controller_->regionImport(), nullptr, this, nullptr);
     }
+    hits_.clear();
     controller_ = controller;
     if (controller_) {
         connect(controller_, &MapController::stateChanged, this, [this] {
@@ -162,7 +163,12 @@ void MapOverlayQuickItem::setGlobalData(GlobalDataController* global_data) {
     if (global_data_ == global_data) return;
     if (global_data_) disconnect(global_data_, nullptr, this, nullptr);
     global_data_ = global_data;
-    if (global_data_) connect(global_data_, &GlobalDataController::sectionsChanged, this, &MapOverlayQuickItem::scheduleRectRefresh);
+    if (global_data_) {
+        connect(global_data_, &GlobalDataController::sectionsChanged, this, &MapOverlayQuickItem::scheduleRectRefresh);
+        connect(global_data_, &GlobalDataController::sectionsChanged, this, &MapOverlayQuickItem::scheduleEntityRefresh);
+        connect(global_data_, &GlobalDataController::portalSpritesChanged, this, &MapOverlayQuickItem::scheduleEntityRefresh);
+    }
+    scheduleEntityRefresh();
     emit globalDataChanged();
     scheduleRectRefresh();
 }
@@ -199,11 +205,27 @@ void MapOverlayQuickItem::refreshOpenedChunk() {
 void MapOverlayQuickItem::setEntitiesVisible(bool visible) {
     if (entities_visible_ == visible) return;
     entities_visible_ = visible;
-    if (!visible)
-        clearEntities();
-    else
-        scheduleEntityRefresh();
+    clearEntities();
+    scheduleEntityRefresh();
     emit entitiesVisibleChanged();
+    update();
+}
+
+void MapOverlayQuickItem::setPlayersVisible(bool visible) {
+    if (players_visible_ == visible) return;
+    players_visible_ = visible;
+    clearEntities();
+    scheduleEntityRefresh();
+    emit playersVisibleChanged();
+    update();
+}
+
+void MapOverlayQuickItem::setPortalsVisible(bool visible) {
+    if (portals_visible_ == visible) return;
+    portals_visible_ = visible;
+    clearEntities();
+    scheduleEntityRefresh();
+    emit portalsVisibleChanged();
     update();
 }
 
@@ -287,7 +309,7 @@ bool MapOverlayQuickItem::dimensionBorderActive() const {
 bool MapOverlayQuickItem::rectsWanted() const { return villages_visible_ || hsa_visible_ || dimensionBorderActive(); }
 
 void MapOverlayQuickItem::scheduleEntityRefresh() {
-    if (entities_visible_ && provider_ && controller_ && !entity_refresh_timer_.isActive()) {
+    if (spritesWanted() && provider_ && controller_ && !entity_refresh_timer_.isActive()) {
         const qreal scale = std::abs(controller_->cameraState().pixelsPerChunk);
         // A zoomed-out view spans many more regions. Refresh markers less often
         // there so collection stays off the input path; the cached icon list
@@ -435,13 +457,13 @@ void MapOverlayQuickItem::refreshRects() {
 }
 
 void MapOverlayQuickItem::refreshEntities() {
-    if (!entities_visible_ || !provider_ || !controller_ || width() <= 0 || height() <= 0) {
+    if (!spritesWanted() || !provider_ || !controller_ || width() <= 0 || height() <= 0) {
         clearEntities();
         return;
     }
     const MapCameraState camera = controller_->cameraState();
     const qreal scale = std::abs(camera.pixelsPerChunk);
-    if (scale < minimum_entity_scale) {
+    if (scale <= 0 || (!players_visible_ && !portals_visible_ && scale < minimum_entity_scale)) {
         clearEntities();
         return;
     }
@@ -461,7 +483,16 @@ void MapOverlayQuickItem::refreshEntities() {
         camera.dimension,
     };
 
-    auto next = std::make_shared<QVector<ActorSprite>>(provider_->actorSprites(area, actor_render_style_));
+    auto next = std::make_shared<QVector<ActorSprite>>();
+    if (entities_visible_ && scale >= minimum_entity_scale) *next = provider_->actorSprites(area, actor_render_style_);
+    if (global_data_) {
+        const auto append = [&](const QVector<ActorSprite>& markers) {
+            for (const auto& marker : markers)
+                if (marker.dimension == camera.dimension) next->append(marker);
+        };
+        if (portals_visible_) append(global_data_->portalSprites());
+        if (players_visible_) append(global_data_->playerSprites());
+    }
     {
         const QMutexLocker lock(&entities_mutex_);
         entity_sprites_ = std::move(next);
@@ -678,6 +709,69 @@ void MapOverlayQuickItem::updateOpenedChunkNode(QSGNode* root, int dimension) {
     opened_chunk_layer_.update(root, quads, before);
 }
 
+QVariantList MapOverlayQuickItem::hitTest(QPointF position) const {
+    QVariantList results;
+    if (!controller_ || !isVisible() || scale_ <= 0) return results;
+    const int dimension = controller_->dimension();
+    const QPoint clicked(qFloor(center_x_ + (position.x() - width() / 2) / scale_),
+                         qFloor(center_z_ + (position.y() - height() / 2) / scale_));
+    for (auto it = hits_.crbegin(); it != hits_.crend(); ++it) {
+        if (!it->bounds.contains(position)) continue;
+        QString kind, label, key;
+        QPoint chunk;
+        if (const auto* actor = it->actor) {
+            if (actor->dimension != dimension) continue;
+            if (actor->kind == ActorSprite::Kind::Portal) {
+                if (!portals_visible_) continue;
+                kind = QStringLiteral("portal");
+                key = actor->recordKey;
+                label = tr("Portal (%1, %2, %3)").arg(qFloor(actor->block_x)).arg(qFloor(actor->block_y)).arg(qFloor(actor->block_z));
+            } else if (actor->kind == ActorSprite::Kind::Player) {
+                if (!players_visible_) continue;
+                kind = QStringLiteral("player");
+                key = actor->recordKey;
+                const auto name = key == QStringLiteral("~local_player") ? tr("Local player")
+                                                                         : tr("Player %1").arg(key.mid(QStringLiteral("player_").size()));
+                label = QStringLiteral("%1 (%2, %3, %4)")
+                            .arg(name)
+                            .arg(qFloor(actor->block_x))
+                            .arg(qFloor(actor->block_y))
+                            .arg(qFloor(actor->block_z));
+            } else {
+                if (!entities_visible_ || actor_render_style_ != 0) continue;
+                kind = QStringLiteral("entity");
+                key = QString::number(actor->uid);
+                chunk = actor->chunk;
+                label = tr("Entity %1 (%2, %3, %4)")
+                            .arg(actor->identifier)
+                            .arg(qFloor(actor->block_x))
+                            .arg(qFloor(actor->block_y))
+                            .arg(qFloor(actor->block_z));
+            }
+        } else {
+            const auto& rect = *it->rect;
+            if (rect.dimension != dimension) continue;
+            if (!rect.villageKey.isEmpty()) {
+                if (!villages_visible_) continue;
+                kind = QStringLiteral("village");
+                key = rect.villageKey;
+                label = tr("Village (%1, %2)").arg(qFloor((rect.min_x + rect.max_x) / 2)).arg(qFloor((rect.min_z + rect.max_z) / 2));
+            } else {
+                if (!hsa_visible_ || rect.hsaChunks.isEmpty()) continue;
+                kind = QStringLiteral("hsa");
+                chunk = rect.hsaChunks.contains(clicked) ? clicked : rect.hsaChunks.front();
+                label = tr("HSA %1 (%2, %3)")
+                            .arg(ChunkEditorController::hsaLabel(rect.hsaType))
+                            .arg(qFloor(rect.min_x))
+                            .arg(qFloor(rect.min_z));
+            }
+        }
+        results.append(QVariantMap{
+            {"kind", kind}, {"label", label}, {"recordKey", key}, {"dimension", dimension}, {"chunkX", chunk.x()}, {"chunkZ", chunk.y()}});
+    }
+    return results;
+}
+
 QSGNode* MapOverlayQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     auto* root = oldNode ? oldNode : new QSGNode;
     if (!oldNode) {
@@ -719,6 +813,9 @@ QSGNode* MapOverlayQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         rects = overlay_rects_;
     }
     QVector<OverlayQuad> rect_quads;
+    hits_.clear();
+    displayed_rects_ = rects;
+    displayed_sprites_.reset();
     if (rects) rect_quads.reserve(rects->size());
     const qreal view_center_x = width() / 2.0;
     const qreal view_center_z = height() / 2.0;
@@ -731,7 +828,9 @@ QSGNode* MapOverlayQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
             if (right < left) std::swap(left, right);
             if (bottom < top) std::swap(top, bottom);
             if (right < 0.0 || left > width() || bottom < 0.0 || top > height()) continue;
-            rect_quads.append(OverlayQuad{QRectF(left, top, right - left, bottom - top), rect.fill, rect.outline, 2.5});
+            const QRectF bounds(left, top, right - left, bottom - top);
+            if (!rect.villageKey.isEmpty() || !rect.hsaChunks.isEmpty()) hits_.append({bounds, nullptr, &rect});
+            rect_quads.append(OverlayQuad{bounds, rect.fill, rect.outline, 2.5});
         }
     }
     rect_layer_.update(root, rect_quads, nullptr, true);
@@ -805,7 +904,7 @@ QSGNode* MapOverlayQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         const QMutexLocker lock(&entities_mutex_);
         sprites = entity_sprites_;
     }
-    if (!sprites || sprites->isEmpty() || !entities_visible_) {
+    if (!sprites || sprites->isEmpty() || !spritesWanted()) {
         hideGeometry(sprite_node_);
         return root;
     }
@@ -861,6 +960,7 @@ QSGNode* MapOverlayQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         geometry->setVertexCount(required_vertices);
     }
     auto* vertices = geometry->vertexDataAsTexturedPoint2D();
+    displayed_sprites_ = sprites;
     int vertex = 0;
     for (const auto& sprite : *sprites) {
         const auto* entry = atlas.entry(sprite.icon);
@@ -872,6 +972,7 @@ QSGNode* MapOverlayQuickItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         const qreal left = x - w / 2.0;
         const qreal top = y - h / 2.0;
         if (left + w < 0.0 || left > width() || top + h < 0.0 || top > height()) continue;
+        if (!sprite.identifier.isEmpty()) hits_.append({QRectF(left, top, w, h), &sprite, nullptr});
         const float u0 = static_cast<float>(entry->uv.left());
         const float v0 = static_cast<float>(entry->uv.top());
         const float u1 = static_cast<float>(entry->uv.right());

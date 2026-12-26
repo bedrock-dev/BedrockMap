@@ -100,6 +100,11 @@ class GlobalDataController : public QObject {
     explicit GlobalDataController(AppContext& context, QObject* parent = nullptr);
     ~GlobalDataController() override;
 
+    Q_INVOKABLE int locateVillage(const QString& key) { return locateRecord(village_section_, key); }
+    Q_INVOKABLE int locatePortal(const QString& key);
+    [[nodiscard]] const QVector<ActorSprite>& portalSprites() const { return portal_sprites_; }
+    Q_INVOKABLE int locatePlayer(const QString& key) { return locateRecord(player_section_, key); }
+    [[nodiscard]] const QVector<ActorSprite>& playerSprites() const { return player_sprites_; }
     [[nodiscard]] QVariantList sections() const { return sections_; }
     [[nodiscard]] bool loading() const { return loading_; }
     [[nodiscard]] bool loaded() const { return loaded_; }
@@ -115,6 +120,7 @@ class GlobalDataController : public QObject {
     void stopAndWait();
 
    signals:
+    void portalSpritesChanged();
     void sectionsChanged();
     void loadingChanged();
     void loadedChanged();
@@ -134,7 +140,7 @@ class GlobalDataController : public QObject {
     }
     void registerSection(std::unique_ptr<GlobalDataSection> section);
     void appendVillageSection(const GlobalNBTLoadResult& result);
-    void appendVillageRect(const bl::nbt::compound_tag& info, int dimension);
+    void appendVillageRect(const bl::nbt::compound_tag& info, int dimension, const QString& key);
     void appendLevelDatSection();
 
     QFutureWatcher<void> watcher_;
@@ -148,6 +154,13 @@ class GlobalDataController : public QObject {
     bool loading_{false};
     bool loaded_{false};
     QString error_;
+    int locateRecord(int index, const QString& key);
+    void refreshPortals();
+    QVector<ActorSprite> portal_sprites_;
+    int portal_section_{-1};
+    QVector<ActorSprite> player_sprites_;
+    int player_section_{-1};
+    int village_section_{-1};
     std::vector<OverlayRect> village_rects_;
 };
 

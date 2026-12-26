@@ -133,7 +133,8 @@ class ChunkEditorController : public VoxelSceneController {
     [[nodiscard]] NbtDocumentController* pendingTicksDocument() { return &pending_ticks_document_; }
     void setClipboard(BinaryClipboard* clipboard);
 
-    Q_INVOKABLE void openChunk(int chunkX, int chunkZ, int dimension);
+    Q_INVOKABLE void openChunk(int chunkX, int chunkZ, int dimension, const QString& entityId = {});
+    static QString hsaLabel(int type);
     Q_INVOKABLE void clear();
     Q_INVOKABLE void setTerrainY(int y);
     Q_INVOKABLE void setTerrainLayer(int layer);
@@ -152,6 +153,7 @@ class ChunkEditorController : public VoxelSceneController {
 
    signals:
     void chunkChanged();
+    void entityNotFound();
     void dirtyChanged();
     void terrainChanged();
     void statisticsChanged();
@@ -166,6 +168,7 @@ class ChunkEditorController : public VoxelSceneController {
     QFutureWatcher<std::shared_ptr<ChunkNbtSnapshot>> watcher_;
     quint64 request_generation_{0};
     /// Latest chunk requested while a snapshot was still loading.
+    QString requested_entity_id_;
     std::function<void()> pending_open_;
     bool loading_{false};
     bool has_chunk_{false};

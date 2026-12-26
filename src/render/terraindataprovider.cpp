@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <set>
 #include <tuple>
 
@@ -388,11 +389,19 @@ QVector<ActorSprite> TerrainDataProvider::actorSprites(const ChunkArea& area, in
                     if (!icon || positions.empty()) continue;
                     if (render_style == 0) {
                         for (const auto& actor : positions) {
-                            result.append(ActorSprite{icon, actor.x, actor.z, 1.0f});
+                            result.append(ActorSprite{icon,
+                                                      actor.position.x,
+                                                      actor.position.z,
+                                                      1.0f,
+                                                      type,
+                                                      actor.uid,
+                                                      {chunk.x, chunk.z},
+                                                      actor.position.y,
+                                                      chunk.dim});
                             if (result.size() >= max_sprites) return result;
                         }
                     } else {
-                        const auto& actor = positions.back();
+                        const auto& actor = positions.back().position;
                         result.append(ActorSprite{icon, actor.x, actor.z, static_cast<float>(std::log2(positions.size() + 1))});
                         if (result.size() >= max_sprites) return result;
                     }
@@ -428,20 +437,33 @@ QVector<OverlayRect> TerrainDataProvider::hsaRects(const ChunkArea& area) {
     const int region_z1 = floorDiv(area.maxChunkZ, constant::RW) * constant::RW;
     // Every chunk stores the structure pieces that touch it, so one piece is
     // repeated in each chunk and region it spans. Draw each piece once.
-    std::set<std::tuple<int, int, int, int, int>> seen;
+    std::map<std::tuple<int, int, int, int, int>, qsizetype> seen;
     for (const auto& [key, delivery] : delivered_) {
         if (key.dimension != area.dimension || key.regionX < region_x0 || key.regionX > region_x1 || key.regionZ < region_z0 ||
             key.regionZ > region_z1)
             continue;
-        for (const auto& hsa : delivery.areas) {
+        for (const auto& piece : delivery.areas) {
+            const auto& hsa = piece.area;
             QColor outline = colorFor(hsa.type);
             if (outline.alpha() == 0) continue;
-            if (!seen.emplace(static_cast<int>(hsa.type), hsa.min_pos.x, hsa.min_pos.z, hsa.max_pos.x, hsa.max_pos.z).second) continue;
+            const auto key2d = std::make_tuple(int(hsa.type), hsa.min_pos.x, hsa.min_pos.z, hsa.max_pos.x, hsa.max_pos.z);
+            const auto [existing, inserted] = seen.emplace(key2d, result.size());
+            if (!inserted) {
+                result[existing->second].hsaChunks.append(piece.chunk);
+                continue;
+            }
             QColor fill = outline;
             fill.setAlpha(100);
-            result.push_back(OverlayRect{static_cast<float>(hsa.min_pos.x), static_cast<float>(hsa.min_pos.z),
-                                         static_cast<float>(hsa.max_pos.x + 1), static_cast<float>(hsa.max_pos.z + 1), area.dimension,
-                                         outline, fill});
+            result.push_back(OverlayRect{static_cast<float>(hsa.min_pos.x),
+                                         static_cast<float>(hsa.min_pos.z),
+                                         static_cast<float>(hsa.max_pos.x + 1),
+                                         static_cast<float>(hsa.max_pos.z + 1),
+                                         area.dimension,
+                                         outline,
+                                         fill,
+                                         {},
+                                         int(hsa.type),
+                                         {piece.chunk}});
         }
     }
     return result;
@@ -588,7 +610,7 @@ void TerrainDataProvider::syncLoaderTileRequest() {
 void TerrainDataProvider::storeSnapshot(const TerrainTileKey& key, quint64 sourceRevision, const TerrainTileSnapshot& tile) {
     if (!sourceRevision || tile.color.isNull() || (key.projection == TerrainProjection::TopDown && tile.surface.isNull())) return;
     const qint64 bytes = tile.color.sizeInBytes() + tile.surface.sizeInBytes() + sizeof(CachedTile) + sizeof(TerrainTileKey) +
-                         tile.areas.capacity() * sizeof(bl::hardcoded_spawn_area);
+                         tile.areas.capacity() * sizeof(RegionHsa);
     ++snapshot_inserts_;
     snapshot_bytes_ += static_cast<quint64>(std::max<qint64>(bytes, 0));
     snapshot_cache_.insert(key, new CachedTile{sourceRevision, tile},
