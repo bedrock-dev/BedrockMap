@@ -43,6 +43,8 @@ void ArrayTilePool::clearPage(const TerrainWorldTileKey& key) { setPage(key, std
 void ArrayTilePool::moveWindow(const QRect& window) {
     if (resetPages) {
         for (auto& image : pageTableImages) image.fill(0);
+        // Republish every in-window mapping, including overlapping resident tiles.
+        pageTableWindow = {};
     }
     if (window == pageTableWindow) return;
     // Clear departing entries before writing aliases that wrap to the same slot.
@@ -67,7 +69,12 @@ void ArrayTilePool::uploadPages(TerrainAtlasTexture& texture) {
     QVector<TerrainAtlasUpload> uploads;
     for (int lod = 0; lod < terrain_render_config::page_table_levels; ++lod) {
         const auto& image = pageTableImages[lod];
-        if (resetPages) {
+        bool wholeLayer = resetPages;
+#ifdef Q_OS_ANDROID
+        const auto& dirty = dirtyPages[lod];
+        wholeLayer |= std::any_of(dirty.begin(), dirty.end(), [](const QRect& r) { return !r.isEmpty(); });
+#endif
+        if (wholeLayer) {
             uploads.append({image.copy(), {}, lod});
         } else {
             for (const auto& rect : dirtyPages[lod])
@@ -258,6 +265,12 @@ QSGNode* TopDownRenderer::render(QSGNode* oldNode, const TerrainFrameState& fram
                                terrainFloorDiv(static_cast<int>(std::floor(worldZ)), tileWorld)),
                         QPoint(terrainFloorDiv(static_cast<int>(std::ceil(worldX + spanX)), tileWorld),
                                terrainFloorDiv(static_cast<int>(std::ceil(worldZ + spanZ)), tileWorld)));
+#ifdef Q_OS_ANDROID
+    // Overview and the coarsest detail level both use 32 blocks per texel.
+    const int level = overviewOnly ? 0 : nextBlocksPerTexel;
+    if (!overviewOnly && level != previousLevel_) pool.resetPages = true;
+    previousLevel_ = level;
+#endif
     pool.moveWindow(visible.adjusted(-2, -2, 2, 2));
     readyTiles.prioritize(visible);
 

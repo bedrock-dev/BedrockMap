@@ -92,5 +92,8 @@ class TopDownRenderer {
     ArrayTilePool array_tile_pool_;
     quint64 applied_render_reset_generation_{};
     int allocation_limit_{};
+#ifdef Q_OS_ANDROID
+    int previousLevel_{-1};
+#endif
     bool allocation_failed_{};
 };
