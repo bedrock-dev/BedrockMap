@@ -1,3 +1,5 @@
+#include <rhi/qrhi.h>
+
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QIcon>
@@ -32,26 +34,26 @@ namespace {
     void setupGraphicsBackend() {
         // Qt decides whether to allocate GPU timestamps when creating the scene graph.
         if (setting::current().showMapDebugButton && !qEnvironmentVariableIsSet("QSG_RHI_PROFILE")) qputenv("QSG_RHI_PROFILE", "1");
-        if (qEnvironmentVariableIsSet("QSG_RHI_BACKEND")) {
-            LOG_F(INFO, "Qt Quick render backend environment override: %s", qgetenv("QSG_RHI_BACKEND").constData());
-            return;
-        }
-
         QString backend = setting::current().renderBackend;
+        const auto environment = qgetenv("QSG_RHI_BACKEND");
+        LOG_F(INFO, "Qt Quick render backend: setting=%s QSG_RHI_BACKEND=%s", qPrintable(backend),
+              environment.isEmpty() ? "<unset>" : environment.constData());
+
+        // Leave environment overrides to Qt only when no explicit API was requested.
+        if (backend == QStringLiteral("automatic") && !environment.isEmpty()) return;
 #if defined(Q_OS_ANDROID)
-        // "Automatic" selects the stable backend for this platform. Vulkan is
-        // available as an explicit override because some Android drivers fail
-        // to create the surface used by QQuickRhiItem.
-        if (backend == QStringLiteral("automatic") || backend == QStringLiteral("d3d11")) backend = QStringLiteral("opengl");
+        // Some Android drivers cannot create the Vulkan surface used by QQuickRhiItem.
+        if (backend == QStringLiteral("automatic")) backend = QStringLiteral("opengl");
 #elif defined(Q_OS_WASM)
         backend = QStringLiteral("opengl");
-#elif !defined(Q_OS_WIN)
-        if (backend == QStringLiteral("d3d11")) backend = QStringLiteral("automatic");
 #endif
-        if (backend == QStringLiteral("opengl") || backend == QStringLiteral("vulkan") || backend == QStringLiteral("d3d11")) {
-            qputenv("QSG_RHI_BACKEND", backend.toLatin1());
+        if (backend == QStringLiteral("vulkan")) {
+            QQuickWindow::setGraphicsApi(QSGRendererInterface::Vulkan);
+        } else if (backend == QStringLiteral("opengl")) {
+            QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+        } else if (backend == QStringLiteral("d3d11")) {
+            QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
         }
-        LOG_F(INFO, "Qt Quick render backend setting: %s", backend.toStdString().c_str());
     }
 }  // namespace
 
@@ -108,14 +110,25 @@ int main(int argc, char* argv[]) {
     });
     engine.loadFromModule("BedrockMap", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
-#ifdef Q_OS_ANDROID
-    // Keep the native startup cover until Qt has submitted its first frame.
     if (auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
+        QObject::connect(
+            window, &QQuickWindow::beforeRendering, window,
+            [window] {
+                if (auto* rhi = window->rhi()) {
+                    LOG_F(INFO, "Qt Quick render backend: actual=%s device=%s", rhi->backendName(),
+                          rhi->driverInfo().deviceName.constData());
+                } else {
+                    LOG_F(WARNING, "Qt Quick render backend: no RHI, graphicsApi=%d", int(window->rendererInterface()->graphicsApi()));
+                }
+            },
+            Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection));
+#ifdef Q_OS_ANDROID
+        // Keep the native startup cover until Qt has submitted its first frame.
         QObject::connect(
             window, &QQuickWindow::frameSwapped, window, [] { QNativeInterface::QAndroidApplication::hideSplashScreen(); },
             Qt::SingleShotConnection);
-    }
 #endif
+    }
     fileOpenHandler.start();
 
     // Development hook: open a world straight away so the map can be inspected

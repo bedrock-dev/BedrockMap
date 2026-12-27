@@ -1,5 +1,11 @@
 # Qt Quick 世界地图渲染
 
+## 图形后端
+
+[启动入口](../src/quick/main.cpp) 在创建首个窗口前读取 `Rendering/qsg_rhi_backend`。手动选择优先，保存后需要完全退出并重启应用。「自动」先采用外部 `QSG_RHI_BACKEND`，未指定时 Android 使用 OpenGL ES，桌面端交给 Qt 选择。Android 不会按 GPU 型号切换到 Vulkan。
+
+在「工具 → 显示日志」搜索 `Qt Quick render backend`。启动时的 `setting` 是保存值，首帧的 `actual` 和 `device` 来自主窗口实际创建的 QRhi。截图和地图导出由 [OffscreenRenderer](../src/gpu/offscreenrenderer.cpp) 独立创建图形设备，不跟随主窗口设置。
+
 ## 从输入到可见区域
 
 [MapCanvas](../src/qml/MapCanvas.qml) 处理手势、菜单和临时交互。[MapViewState](../src/model/mapviewstate.cpp) 保存相机与选区，[MapController](../src/controller/mapcontroller.cpp) 负责初始定位、坐标查询和业务操作。
