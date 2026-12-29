@@ -1727,8 +1727,8 @@
         <translation>Include</translation>
     </message>
     <message>
-        <source>Block IDs, separated by spaces or commas</source>
-        <translation>Block IDs, separated by spaces or commas</translation>
+        <source>Separate IDs or patterns with spaces or commas, e.g. stone, *_ore</source>
+        <translation>Separate IDs or patterns with spaces or commas, e.g. stone, *_ore</translation>
     </message>
     <message>
         <source>Biomes</source>
@@ -1743,8 +1743,8 @@
         <translation>Entities</translation>
     </message>
     <message>
-        <source>Entity keys, separated by spaces or commas</source>
-        <translation>Entity keys, separated by spaces or commas</translation>
+        <source>Separate IDs or patterns with spaces or commas, e.g. item, *zombie*</source>
+        <translation>Separate IDs or patterns with spaces or commas, e.g. item, *zombie*</translation>
     </message>
     <message>
         <source>Fixed Y layer</source>

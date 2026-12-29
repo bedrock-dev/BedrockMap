@@ -75,6 +75,8 @@ $world = 'D:\Saves\My World'
 
 同一类别的 include 和 exclude 互斥。方块和群系过滤可以组合。所有列表用空格分隔。
 
+方块名称支持区分大小写的 [Glob 通配符](qmlWorldRendering.md#方块和实体过滤)。在命令行中用引号包住通配符，避免 shell 提前展开。例如 `--include-block stone "*_ore"` 保留原版石头和名称以 `_ore` 结尾的原版方块。使用 `"*:*_ore"` 可同时匹配其他命名空间。
+
 ## 渲染风格 JSON
 
 把示例保存为 `style.json`。根对象直接填写风格字段，不包裹 `style`。所有字段均可省略，`{}` 使用内置默认值。文件上限 16 MiB。字段名和枚举区分大小写，拒绝未知字段及不匹配的类型。颜色使用 `"#RRGGBB"`。

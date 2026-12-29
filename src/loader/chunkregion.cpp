@@ -77,10 +77,10 @@ namespace {
         tips.gpu_base_color = qRgba(gpu_base->base_color.r, gpu_base->base_color.g, gpu_base->base_color.b, gpu_base->base_color.a);
         tips.gpu_tint_kind = static_cast<uint8_t>(gpu_base->tint_kind);
         tips.gpu_water_overlay = transparent_water_overlay;
-        tips.gpu_biome_visible = (filter.biomes_list_.count(biome) == 0) == filter.biome_black_mode_;
+        tips.gpu_biome_visible = filter.biomes_list_.contains(biome) != filter.biome_black_mode_;
     }
 
-    void readChunkCaves(bl::chunk& chunk, const MapFilter& filter, int rw, int rh, ChunkRegion& region, int min_y, int max_y,
+    void readChunkCaves(bl::chunk& chunk, MapFilter& filter, int rw, int rh, ChunkRegion& region, int min_y, int max_y,
                         bool transparentWater) {
         for (int x = 0; x < 16; ++x) {
             for (int z = 0; z < 16; ++z) {
@@ -112,7 +112,7 @@ namespace {
                     if (!floor || floor->is_air || floor->is_unknown) continue;
                     if (solid_burden < 3 || ceiling_has_leaves) continue;
 
-                    if ((filter.blocks_list_.count(floor->name) == 0) == filter.block_black_mode_)
+                    if (filter.allowsBlock(floor->name))
                         readTerrainColumn(region, chunk, filter, rw, rh, x, z, y - 1, y - 1, transparentWater);
                     break;
                 }
@@ -120,7 +120,7 @@ namespace {
         }
     }
 
-    void readChunkTerrain(bl::chunk& chunk, const MapFilter& filter, int rw, int rh, ChunkRegion& region, bool transparentWater) {
+    void readChunkTerrain(bl::chunk& chunk, MapFilter& filter, int rw, int rh, ChunkRegion& region, bool transparentWater) {
         auto [min_y, max_y] = chunk.get_y_range();
 
         if (filter.cave_mode_) {
@@ -133,7 +133,7 @@ namespace {
             for (int x = 0; x < 16; ++x) {
                 for (int z = 0; z < 16; ++z) {
                     const auto& block = chunk.get_block_name(x, filter.layer, z);
-                    if ((filter.blocks_list_.count(block) == 0) == filter.block_black_mode_)
+                    if (filter.allowsBlock(block))
                         readTerrainColumn(region, chunk, filter, rw, rh, x, z, filter.layer, filter.layer, transparentWater);
                 }
             }
@@ -159,7 +159,7 @@ namespace {
                 int solid_y = min_y - 1;
                 while (y >= min_y) {
                     const auto& block = chunk.get_block_name(x, y, z);
-                    if (!found && (filter.blocks_list_.count(block) == 0) == filter.block_black_mode_) {
+                    if (!found && filter.allowsBlock(block)) {
                         found = true;
                         found_y = y;
                         if (!bl::is_water_block_name(block)) {
@@ -180,14 +180,13 @@ namespace {
         }
     }
 
-    void readChunkActors(bl::chunk& chunk, const MapFilter& filter, ChunkRegion& region) {
+    void readChunkActors(bl::chunk& chunk, MapFilter& filter, ChunkRegion& region) {
         auto entities = chunk.entities();
         for (auto& entity : entities) {
             const auto identifier = entity->identifier();
             QString key = QString::fromUtf8(identifier.data(), static_cast<qsizetype>(identifier.size()));
             if (key.startsWith(QStringLiteral("minecraft:"))) key.remove(0, 10);
-            if ((!filter.actors_list_.contains(key.toStdString())) == filter.actor_black_mode_)
-                region.actors_[chunk.get_pos()][key].push_back({entity->pos(), entity->uid()});
+            if (filter.allowsActor(key.toStdString())) region.actors_[chunk.get_pos()][key].push_back({entity->pos(), entity->uid()});
         }
     }
 }  // namespace

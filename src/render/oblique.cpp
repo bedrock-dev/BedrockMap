@@ -22,7 +22,7 @@ namespace {
     // Visible faces, AO probes and off-tile casters must see the same voxels.
     struct FilteredChunk {
         bl::chunk& chunk;
-        const MapFilter& filter;
+        MapFilter& filter;
         QRect clip;
         const bool checkBlocks = !filter.isBlockFilterDefault();
         const bool checkBiomes = !filter.biome_black_mode_ || !filter.biomes_list_.empty();
@@ -34,7 +34,7 @@ namespace {
             if (y < bottom || y > top) return nullptr;
             const auto* entry = chunk.get_block_entry(x, y, z);
             if (!entry || entry->is_air || entry->is_unknown) return nullptr;
-            if (checkBlocks && filter.blocks_list_.contains(entry->name) == filter.block_black_mode_) return nullptr;
+            if (checkBlocks && !filter.allowsBlock(entry->name)) return nullptr;
             if (checkBiomes && filter.biomes_list_.contains(chunk.get_biome(x, y, z)) == filter.biome_black_mode_) return nullptr;
             return entry;
         }
@@ -119,7 +119,7 @@ oblique::SunStrip::Shadow oblique::SunStrip::sampleAndCast(int x, int y, int z, 
     return result;
 }
 
-void oblique::SunStrip::seed(bl::chunk& chunk, int rz, const MapFilter& filter, QRect clip) {
+void oblique::SunStrip::seed(bl::chunk& chunk, int rz, MapFilter& filter, QRect clip) {
     const FilteredChunk voxels{chunk, filter, clip};
     for (int x = 0; x < 16; ++x) {
         for (int z = 15; z >= 0; --z) {
@@ -160,7 +160,7 @@ QRect oblique::regionWindow(QPointF centerChunks, QSize viewport, double pixelsP
     return QRect(QPoint(index(center.x() + lo), index(center.y() + lo)), QPoint(index(center.x() + hi), index(center.y() + hi)));
 }
 
-void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, const MapFilter& filter,
+void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, MapFilter& filter,
                         const RenderStyle& style, QRect clip, QImage* surface) {
     if (image.isNull()) {
         image = QImage(width, height, QImage::Format_ARGB32_Premultiplied);

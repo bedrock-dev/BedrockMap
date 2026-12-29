@@ -1727,8 +1727,8 @@
         <translation>包含</translation>
     </message>
     <message>
-        <source>Block IDs, separated by spaces or commas</source>
-        <translation>方块 ID，用空格或逗号分隔</translation>
+        <source>Separate IDs or patterns with spaces or commas, e.g. stone, *_ore</source>
+        <translation>方块 ID 或通配符，用空格或逗号分隔，例如 stone, *_ore</translation>
     </message>
     <message>
         <source>Biomes</source>
@@ -1743,8 +1743,8 @@
         <translation>实体</translation>
     </message>
     <message>
-        <source>Entity keys, separated by spaces or commas</source>
-        <translation>实体键，用空格或逗号分隔</translation>
+        <source>Separate IDs or patterns with spaces or commas, e.g. item, *zombie*</source>
+        <translation>实体 ID 或通配符，用空格或逗号分隔，例如 item, *zombie*</translation>
     </message>
     <message>
         <source>Fixed Y layer</source>

@@ -12,6 +12,14 @@
 
 界面线程上，[TerrainQuickItem](../src/quick/render/terrainquickitem.cpp) 负责接收相机变化并延迟切换到更精细的 LOD。[TerrainViewport](../src/quick/render/terrainviewport.cpp) 计算可见区域和目标 LOD，生成包含维度、视角、图层和概览模式的 `TerrainViewportRequest`。瓦片请求、快照和缓存键分别记录视角 `projection` 和图层 `layer`。区域坐标以 8 × 8 个区块为单位。平移时保留重叠区域的有效工作，切换到不兼容的请求时重建可见任务。
 
+## 方块和实体过滤
+
+[过滤面板](../src/qml/MapFilterPanel.qml) 允许混用完整名称和 Glob，例如 `stone, *_ore mymod:*`。空格、换行、中英文逗号和分号均可分隔规则。匹配区分大小写，覆盖整个标识符。`*` 匹配零个或多个字符，`?` 匹配一个字符，`[a-z]` 匹配范围内的一个字符。生物群系仍按整数 ID 过滤。
+
+省略命名空间时默认使用 `minecraft:`。`*_ore` 只匹配原版命名空间，`*:*_ore` 覆盖所有命名空间。实体也遵循此规则，例如 `*:zombie` 同时匹配 `minecraft:zombie` 和 `mymod:zombie`。
+
+[MapNameRules](../src/loader/mapfilter.cpp) 在添加规则时编译 Glob。只有精确名称时直接查哈希集合。包含 Glob 时，每次区域烘焙按名称缓存命中和未命中结果，俯视采样、斜视绘制和阴影采样复用该任务的方块缓存。
+
 ## 从请求到绘制
 
 | 阶段 | 执行位置 | 数据与生命周期 |

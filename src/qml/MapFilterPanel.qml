@@ -276,7 +276,7 @@ AppCard {
             FilterEditor {
                 id: blockFilter
                 title: qsTr("Blocks")
-                placeholderText: qsTr("Block IDs, separated by spaces or commas")
+                placeholderText: qsTr("Separate IDs or patterns with spaces or commas, e.g. stone, *_ore")
                 blackMode: root.blockBlackMode
                 onModeChanged: blackMode => root.blockBlackMode = blackMode
             }
@@ -293,7 +293,7 @@ AppCard {
                 id: actorFilter
                 visible: !root.browseOnly
                 title: qsTr("Entities")
-                placeholderText: qsTr("Entity keys, separated by spaces or commas")
+                placeholderText: qsTr("Separate IDs or patterns with spaces or commas, e.g. item, *zombie*")
                 blackMode: root.actorBlackMode
                 onModeChanged: blackMode => root.actorBlackMode = blackMode
             }

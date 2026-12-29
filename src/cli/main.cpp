@@ -98,7 +98,7 @@ namespace {
                 f.blocks_list_.insert(MapFilter::blockName(name));
             f.biome_black_mode_ = includeBiomes.empty();
             const auto& biomes = f.biome_black_mode_ ? excludeBiomes : includeBiomes;
-            f.biomes_list_.insert(biomes.begin(), biomes.end());
+            for (const int biome : biomes) f.biomes_list_.insert(biome);
             job.forceBatch = all();
             if (all()) entry.id = QStringLiteral("0");
             if (dimensions.empty() || all())

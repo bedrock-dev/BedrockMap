@@ -34,7 +34,7 @@ namespace oblique {
             float cap{}, left{};
         };
         void reset();
-        void seed(bl::chunk& chunk, int rz, const MapFilter& filter, QRect clip = {0, 0, 16, 16});
+        void seed(bl::chunk& chunk, int rz, MapFilter& filter, QRect clip = {0, 0, 16, 16});
         [[nodiscard]] Shadow sampleAndCast(int x, int y, int z, const bl::palette_entry& entry, bool visible);
 
        private:
@@ -67,7 +67,7 @@ namespace oblique {
     };
     [[nodiscard]] Projection projection(const MapFilter& filter, bool caves);
     [[nodiscard]] QRect regionWindow(QPointF centerChunks, QSize viewport, double pixelsPerChunk);
-    void drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, const MapFilter& filter,
+    void drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chunk, int rx, int rz, SunStrip* sun, MapFilter& filter,
                    const RenderStyle& style, QRect clip = {0, 0, 16, 16}, QImage* surface = nullptr);
     void crop(QImage& image, int originY, QImage* surface = nullptr);
 

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <climits>
 #include <optional>
-#include <set>
+#include <vector>
 
 #include "base/apppaths.h"
 #include "io/documentio.h"
@@ -60,16 +60,12 @@ namespace {
     }
 
     json encodeRules(const MapFilter& filter) {
-        std::set<std::string> blocks;
-        for (const auto& name : filter.blocks_list_) blocks.insert(MapFilter::shortName(name));
-        return {{"blockBlackMode", filter.block_black_mode_},
-                {"blockList", blocks},
-                {"actorBlackMode", filter.actor_black_mode_},
-                {"actorList", std::set<std::string>(filter.actors_list_.begin(), filter.actors_list_.end())},
-                {"biomeBlackMode", filter.biome_black_mode_},
-                {"biomeList", std::set<int>(filter.biomes_list_.begin(), filter.biomes_list_.end())},
-                {"layerEnabled", filter.enable_layer_},
-                {"layer", filter.layer}};
+        std::vector<std::string> blocks;
+        for (const auto& name : filter.blocks_list_.names()) blocks.push_back(MapFilter::shortName(name));
+        return {{"blockBlackMode", filter.block_black_mode_}, {"blockList", blocks},
+                {"actorBlackMode", filter.actor_black_mode_}, {"actorList", filter.actors_list_.names()},
+                {"biomeBlackMode", filter.biome_black_mode_}, {"biomeList", filter.biomes_list_.values()},
+                {"layerEnabled", filter.enable_layer_},       {"layer", filter.layer}};
     }
 }  // namespace
 
