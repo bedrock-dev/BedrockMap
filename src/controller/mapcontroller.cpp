@@ -310,7 +310,7 @@ void MapController::applyZoomLimits() {
 void MapController::setViewportSize(const QSize& size) {
     map_view_state_.setViewportSize(size);
     applyZoomLimits();
-    centerOnInitialMapPosition();
+    if (!initial_position_applied_) centerOnInitialMapPosition();
 }
 
 void MapController::setDimension(int dimension) {
@@ -351,7 +351,7 @@ void MapController::pan(qreal dx, qreal dy) {
 void MapController::gotoBlock(int x, int z) { (void)centerOnBlockPosition(x, z); }
 
 void MapController::centerOnInitialMapPosition() {
-    if (initial_position_applied_ || !loader_ || !loader_->isOpen() || map_view_state_.viewportSize().isEmpty()) return;
+    if (!loader_ || !loader_->isOpen() || map_view_state_.viewportSize().isEmpty()) return;
 
     QPointF position{0.0, 0.0};
     const QString mode = settings().initialMapPosition;

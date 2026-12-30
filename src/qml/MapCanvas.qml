@@ -205,11 +205,11 @@ Item {
         stopPanInertia()
         controller.zoomAdjacent(-1, zoomAnchorPoint(anchorX, anchorY))
     }
-    function centerOnOrigin() {
+    function centerOnInitialMapPosition() {
         if (!controller)
             return
         stopPanInertia()
-        controller.gotoBlock(0, 0)
+        controller.centerOnInitialMapPosition()
     }
     function updateViewport() {
         if (controller)

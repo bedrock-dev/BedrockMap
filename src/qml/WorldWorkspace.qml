@@ -679,6 +679,7 @@ Item {
                 id: navigationToolbar
                 z: 1
                 visible: !workspace.immersiveMode
+                readonly property bool showZoomButtons: false
                 readonly property real horizontalPadding: Theme.gapSmall
                 readonly property real verticalPadding: Theme.gapSmall
                 readonly property real availableWidth: {
@@ -686,7 +687,7 @@ Item {
                     return Math.max(0, parent.width - Theme.gapLarge * 2 - reserved)
                 }
                 readonly property real coordinateFieldWidth: {
-                    const buttonCount = Qt.platform.os === "android" ? 4 : 3
+                    const buttonCount = (Qt.platform.os === "android" ? 2 : 1) + (showZoomButtons ? 2 : 0)
                     const controlsWidth = buttonCount * zoomInButton.controlSize + (buttonCount + 1)
                     * navigationRow.spacing
                     const remaining = availableWidth - horizontalPadding * 2 - controlsWidth
@@ -706,19 +707,21 @@ Item {
                     spacing: Theme.gapTiny
                     AppIconButton {
                         id: zoomInButton
+                        visible: navigationToolbar.showZoomButtons
                         iconName: "zoom_in"
                         label: qsTr("Zoom in")
                         onClicked: canvas.zoomIn()
                     }
                     AppIconButton {
+                        visible: navigationToolbar.showZoomButtons
                         iconName: "zoom_out"
                         label: qsTr("Zoom out")
                         onClicked: canvas.zoomOut()
                     }
                     AppIconButton {
                         iconName: "locate"
-                        label: qsTr("Return to origin")
-                        onClicked: canvas.centerOnOrigin()
+                        label: qsTr("Return to initial map position")
+                        onClicked: canvas.centerOnInitialMapPosition()
                     }
                     AppTextField {
                         id: xField

@@ -108,6 +108,7 @@ class MapController final : public QObject {
     Q_INVOKABLE void zoomAdjacent(int direction, const QPointF& anchor = {});
     Q_INVOKABLE void pan(qreal dx, qreal dy);
     Q_INVOKABLE void gotoBlock(int x, int z);
+    Q_INVOKABLE void centerOnInitialMapPosition();
     Q_INVOKABLE void setLayer(int layer);
     Q_INVOKABLE void setTransparentVoid(bool enabled);
     Q_INVOKABLE void setOverlay(int type, bool enabled);
@@ -156,7 +157,6 @@ class MapController final : public QObject {
     [[nodiscard]] QVariantMap blockAt(const QPointF& view_position, bool includeDetails) const;
     /// Re-apply the configured zoom limits for the current loader state.
     void applyZoomLimits();
-    void centerOnInitialMapPosition();
     [[nodiscard]] bool centerOnBlockPosition(qreal x, qreal z);
 
     struct SelectionOperationResult {

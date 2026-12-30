@@ -4433,8 +4433,8 @@ Continue?</translation>
         <translation>Failed to apply changes</translation>
     </message>
     <message>
-        <source>Return to origin</source>
-        <translation>Return to origin</translation>
+        <source>Return to initial map position</source>
+        <translation>Return to initial map position</translation>
     </message>
     <message>
         <source>Go to coordinates</source>

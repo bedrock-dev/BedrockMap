@@ -4433,8 +4433,8 @@ Continue?</source>
         <translation>应用修改失败</translation>
     </message>
     <message>
-        <source>Return to origin</source>
-        <translation>回到原点</translation>
+        <source>Return to initial map position</source>
+        <translation>返回初始位置</translation>
     </message>
     <message>
         <source>Go to coordinates</source>
