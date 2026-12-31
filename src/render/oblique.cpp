@@ -181,7 +181,7 @@ void oblique::drawChunk(QImage& image, const ChunkRegion& region, bl::chunk& chu
     // Match daylight() on top faces. Walls receive less sunlight and keep cool sky fill in shadow.
     const float sunShare = std::max(.5f, shadowStrength(style));
     const QVector3D sky = QVector3D(.83f, .98f, 1.21f) * (1.f - sunShare);
-    const QVector3D capLight = caves ? QVector3D(1.04f, 1.06f, 1.1f) : QVector3D(1.03f, 1.f, .95f);
+    const QVector3D capLight = caves ? QVector3D(1.04f, 1.06f, 1.1f) : QVector3D(1.f, 1.f, 1.f);
     const QVector3D leftLight = caves ? QVector3D(.91f, .94f, 1.f) : QVector3D(.94f, .86f, .74f);
     const QVector3D rightLight = caves ? QVector3D(.74f, .8f, .9f) : QVector3D(.54f, .62f, .76f);
     const QVector3D capSun = (capLight - sky) / sunShare;

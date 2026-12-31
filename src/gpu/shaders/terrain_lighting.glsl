@@ -335,7 +335,7 @@ vec3 daylight(LightTerms light) {
 #endif
     float sunShare = max(0.50, shadowDepth);
     vec3 sky = (1.0 - sunShare) * vec3(0.83, 0.98, 1.21);
-    vec3 sun = vec3(1.03, 1.0, 0.95) - sky;
+    vec3 sun = vec3(1.0) - sky;
     float visibility = 1.0 - light.shadow * shadowDepth / sunShare;
     float ambient = 1.0 - min(0.90, 1.55 * light.skyLoss);
     // Retain a little edge relief on the shaded side of a building.
