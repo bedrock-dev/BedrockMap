@@ -1,65 +1,116 @@
-<p align="center">
-  <img src="./imgs/sample_pc.png" alt="BedrockMap 桌面端地图与 NBT 编辑器" width="70%">&emsp;<img src="./imgs/sample_mobile.png" alt="BedrockMap 移动端 3D 体素查看器" width="24%">
-</p>
-
-# BedrockMap
+<h1 align="center"><img src="./BedrockMap.svg" width="36" alt=""> BedrockMap</h1>
 
 <p align="center">
-  <img src="https://img.shields.io/github/license/bedrock-dev/BedrockMap" alt="License">
-  <img src="https://img.shields.io/github/v/release/bedrock-dev/BedrockMap" alt="Release">
+  <a href="https://github.com/bedrock-dev/BedrockMap/releases"><img src="https://img.shields.io/github/v/release/bedrock-dev/BedrockMap" alt="最新发布版本"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/bedrock-dev/BedrockMap" alt="开源许可证"></a>
 </p>
 
-[English](./README.md) | **简体中文**
+<p align="center">
+  <a href="https://github.com/bedrock-dev/BedrockMap/releases/latest"><strong>下载最新版</strong></a> ·
+  <a href="https://bedrock-dev.github.io/bm/guide/">使用教程</a> ·
+  <a href="#截图展示">截图</a> ·
+  <a href="./CHANGELOG.md">更新日志</a> ·
+  <a href="https://qm.qq.com/q/3KJZZCkDbW">加入 QQ 群</a> ·
+  <a href="./README.md">English</a>
+</p>
 
-**BedrockMap** 是一款覆盖桌面、移动端与浏览器的开源**高性能、跨平台《我的世界》基岩版地图编辑器**，基于 **C++20**、Qt 6 和 Qt Quick 构建，可跨维度浏览、检查和编辑基岩版世界存档（LevelDB 格式）。
+<p align="center">
+  <a href="./imgs/banner.png"><img src="./imgs/banner.png" width="100%" alt="BedrockMap 俯视地图中的河道、森林和实体标记"></a>
+</p>
 
-支持 **Minecraft 基岩版 1.2 起的所有版本**。
+BedrockMap 是一款基于 Qt 6 和 C++20 开发的开源 Minecraft 基岩版地图编辑器，支持基岩版 1.2 及以上版本的国际版和网易版存档。
 
-> **[在线体验网页 Demo](https://bedrock-dev.github.io/bm/web/)** — 无需安装。首次需要下载较大的文件，加载速度较慢，请耐心等待。
+BedrockMap 直接读写 LevelDB 格式的世界存档，可浏览主世界、下界、末地及自定义维度的地图，查看和编辑区块、实体及 NBT 数据。通过多会话工作区，可以在多个世界之间复制区块，并在 3D 视图中预览和导出建筑结构。
 
-## 功能特性
+## 第一次使用
 
-- **世界浏览** — 打开并探索主世界、下界和末地，以及自定义维度的基岩版世界
-- **地形可视化** — 生物群系地图和地形叠加层，支持可配置的渲染过滤
-- **区块编辑器** — 选择、检查和删除区块；可视化区块实体、方块实体和计划刻（pending ticks）
-- **区块复制粘贴** — 复制选中区域并粘贴到其他世界，甚至跨存档，支持交互式放置
-- **NBT 编辑器** — 查看和修改 NBT 数据，包括 `level.dat`、玩家物品栏、村庄、地图物品等
-- **mcstructure 支持** — 浏览和编辑 `.mcstructure` 文件（带 3D 体素预览），并可将选中区域或区块导出为 `.mcstructure` 文件
-- **体素渲染** — 选中区域的 3D 体素可视化，可导出为 GLB 模型
-- **多会话工作区** — 同时打开和管理多个世界
+1. 从 [GitHub Releases](https://github.com/bedrock-dev/BedrockMap/releases/latest) 下载对应平台的版本。系统要求为 Windows 10 及以上版本或 Android 9 及以上版本（arm64-v8a）。另提供[网页版](https://bedrock-dev.github.io/bm/web/)（实验性）。
+2. 关闭 Minecraft 并备份存档。在欢迎页选择包含 `level.dat` 和 `db/` 的世界目录，或打开 `.mcworld` 文件。Windows 端也支持将目录或文件拖入窗口。
+3. 在俯视图中框选区块。Windows 端按住鼠标中键拖动，Android 端点击左下角的选区按钮后单指拖动。
+4. 右键单击或长按选区，打开菜单，选择复制区块、保存截图或进入 3D 视图。
 
-## 下载
+## 主要功能
 
-从 [Release 页面](https://github.com/bedrock-dev/BedrockMap/releases) 下载最新版本。
+- 支持多会话，可同时打开多个世界、NBT 文件和 `.mcstructure` 结构文件。切换会话时，各自的视图和编辑进度独立保留。
+- 支持读取和编辑国际版及网易版存档。Windows 和 Android 端可自动扫描常用存档目录，也可手动添加扫描路径。
+- 在俯视与斜视之间切换，浏览各维度的地形、生物群系和洞穴。支持固定 Y 层和沉浸模式。
+- 显示村庄、史莱姆区块、玩家和传送门。点击玩家或传送门标记可打开对应的 NBT 记录。
+- 按方块、实体或生物群系筛选地图。方块和实体名称支持通配符，过滤预设可跨存档使用。
+- 跨存档复制区块，粘贴前可预览并调整位置。区块编辑器支持查看实体、方块实体和计划刻。
+- 在 3D 视图中以方块为单位调整选区，导入或导出 `.mcstructure` 结构文件，导出 GLB 模型。
+- 使用 NBT 编辑器修改 `level.dat`、玩家物品栏、村庄和地图物品数据。世界数据管理器支持按键名搜索 LevelDB 记录、查看十六进制数据及导出原始值。
+- 将选区保存为 PNG 图片，或通过命令行批量导出各维度的地图、XYZ 瓦片及离线浏览页面。
 
-## 支持平台
+## 截图展示
 
-| 平台 | 支持情况 |
-| --- | --- |
-| 桌面端 | Windows 10 及更新版本 |
-| 移动端 | Android 9 及更新版本（arm64-v8a） |
-| 浏览器 | 在 Chrome、Edge 或其他支持 File System Access API 的 Chromium 浏览器中运行实验性 WebAssembly 演示 |
+### 桌面端
 
-## 快速上手
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="./imgs/world-map.png"><img src="./imgs/world-map.png" width="100%" alt="俯视地图"></a><br>
+      俯视地图
+    </td>
+    <td width="50%" align="center">
+      <a href="./imgs/world-map-obique.png"><img src="./imgs/world-map-obique.png" width="100%" alt="斜视地图"></a><br>
+      斜视地图
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="./imgs/voxel-view.png"><img src="./imgs/voxel-view.png" width="100%" alt="3D 体素预览"></a><br>
+      3D 体素预览
+    </td>
+    <td width="50%" align="center">
+      <a href="./imgs/chunk-editor.png"><img src="./imgs/chunk-editor.png" width="100%" alt="区块编辑器"></a><br>
+      区块编辑器
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="./imgs/world-map-caves.png"><img src="./imgs/world-map-caves.png" width="100%" alt="洞穴地图"></a><br>
+      洞穴地图
+    </td>
+    <td width="50%" align="center">
+      <a href="./imgs/global-data-editor.png"><img src="./imgs/global-data-editor.png" width="100%" alt="全局数据编辑器"></a><br>
+      全局数据编辑器
+    </td>
+  </tr>
+</table>
 
-在世界列表中打开存档，也可以将世界文件夹或 `.mcstructure` 文件拖入应用。地图支持平移、缩放、选择和右键菜单。
+### Android
+
+<table>
+  <tr>
+    <td width="25%" align="center">
+      <a href="./imgs/android-world-map.png"><img src="./imgs/android-world-map.png" width="100%" alt="世界地图"></a><br>
+      世界地图
+    </td>
+    <td width="25%" align="center">
+      <a href="./imgs/android-biome.png"><img src="./imgs/android-biome.png" width="100%" alt="生物群系"></a><br>
+      生物群系
+    </td>
+    <td width="25%" align="center">
+      <a href="./imgs/android-nbt-editor.png"><img src="./imgs/android-nbt-editor.png" width="100%" alt="NBT 编辑器"></a><br>
+      NBT 编辑器
+    </td>
+    <td width="25%" align="center">
+      <a href="./imgs/android-multi-sessions.png"><img src="./imgs/android-multi-sessions.png" width="100%" alt="多会话"></a><br>
+      多会话
+    </td>
+  </tr>
+</table>
 
 ## 构建
 
 构建需要 Qt 6 和支持 C++20 的编译器。以下命令用于构建和运行 Windows 桌面端。
 
 ```powershell
-# 使用子模块克隆
 git clone --recursive https://github.com/bedrock-dev/BedrockMap.git
-
-# 构建 Qt Quick 应用
+cd BedrockMap
 .\scripts\build.ps1
-
-# 运行
 .\scripts\run.ps1
 ```
-
-MinGW 默认使用预编译头，MinGW GCC 的 Debug 构建优先使用可用的 LLD 链接器。可在 CMake 缓存中将 `BEDROCKMAP_USE_PCH` 或 `BEDROCKMAP_USE_LLD` 设为 `OFF`，分别关闭这两项优化。
 
 ## 参与贡献
 
@@ -67,9 +118,9 @@ MinGW 默认使用预编译头，MinGW GCC 的 Debug 构建优先使用可用的
 
 ## 许可证
 
-BedrockMap 基于 [GNU Affero General Public License v3.0](./LICENSE) 许可证发布。
+BedrockMap 采用 [GNU Affero General Public License v3.0](./LICENSE) 许可协议。
 
-## Credits
+## 致谢
 
-- [bedrock level](https://github.com/bedrock-dev/bedrock-level) 用于软件后端
-- [Minecraft Wiki](https://minecraft.wiki/) 提供生物、NBT以及方块实体等图标
+- [bedrock level](https://github.com/bedrock-dev/bedrock-level) 负责读写基岩版存档
+- [Minecraft Wiki](https://minecraft.wiki/) 提供生物、NBT 和方块实体图标
