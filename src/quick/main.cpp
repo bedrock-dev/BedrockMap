@@ -98,6 +98,14 @@ int main(int argc, char* argv[]) {
     // The QML engine owns the window and every page instance, so it must be
     // destroyed before the models and controllers its bindings reference.
     QQmlApplicationEngine engine;
+    QVariantMap windowProperties;
+#ifdef BEDROCKMAP_DEVELOPMENT_TAG
+    windowProperties.insert(QStringLiteral("buildTag"), QStringLiteral(BEDROCKMAP_DEVELOPMENT_TAG));
+#endif
+#ifdef BEDROCKMAP_DEVELOPMENT_BUILD
+    windowProperties.insert(QStringLiteral("developmentBuild"), true);
+#endif
+    engine.setInitialProperties(windowProperties);
     // CMake also copies Qt modules next to the executable for local runs.
     engine.addImportPath(QCoreApplication::applicationDirPath() + QStringLiteral("/qml"));
 

@@ -11,6 +11,11 @@ import "controls"
 
 Window {
     id: window
+    property bool developmentBuild: false
+    property string buildTag: ""
+    readonly property string tagSuffix: buildTag.length > 0 ? "-" + buildTag : ""
+    readonly property string developmentLabel: developmentBuild ? Qt.application.version.replace("+", "-") + tagSuffix :
+                                                                  ""
     readonly property Navigation navigation: Navigation {}
     visible: true
     readonly property bool touchUi: Theme.touch
@@ -19,7 +24,7 @@ Window {
     height: touchUi ? Math.max(Screen.height, 480) : 760
     minimumWidth: touchUi ? 0 : 420
     minimumHeight: touchUi ? 0 : 560
-    title: qsTr("BedrockMap")
+    title: qsTr("BedrockMap") + (Qt.platform.os === "windows" ? " " + Qt.application.version + tagSuffix : "")
     color: Theme.background
     palette.window: Theme.background
     palette.windowText: Theme.text
@@ -405,19 +410,32 @@ Window {
 
         Rectangle {
             id: topbar
-            visible: Theme.showTopbar && !window.immersiveMode
-            height: window.safeTop + Theme.topbarHeight
+            visible: !window.immersiveMode && (Theme.showTopbar || window.developmentLabel.length > 0)
+            height: window.safeTop + (wideBuildLabel.visible ? wideBuildLabel.implicitHeight + Theme.gapSmall :
+                                                               Theme.topbarHeight)
+
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             color: Theme.surface
 
+            Text {
+                id: wideBuildLabel
+                visible: !Theme.showTopbar && window.developmentLabel.length > 0
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: window.safeTop / 2
+                text: window.developmentLabel
+                font.pixelSize: Theme.fontSmall
+                color: Theme.muted
+            }
             AppTitleBar {
+                visible: Theme.showTopbar
                 anchors.fill: parent
                 anchors.topMargin: window.safeTop
                 leftInset: window.safeLeft
                 rightInset: window.safeRight
                 title: window.shellTitle
+                subtitle: window.developmentLabel
                 backVisible: window.canNavigateBack
                 onBackRequested: window.navigateBack()
 

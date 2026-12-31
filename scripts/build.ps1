@@ -2,7 +2,9 @@ param(
     [switch]$Rel,
     [ValidateRange(0, 256)]
     [int]$Jobs = 0,
-    [switch]$Run
+    [switch]$Run,
+    [ValidatePattern('^[A-Za-z0-9._-]*$')]
+    [string]$DevelopmentTag = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,9 +32,11 @@ if ($previousFxc -ne $fxcExecutable) {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $fxcStamp))
 }
 
-Invoke-BedrockMapConfigure -BuildContext $context -Toolchain $toolchain -Definitions @{
-    BEDROCK_LEVEL_BUILD_BENCHMARKS = 'ON'
-} -UnsetVariables @('BEDROCKMAP_VERSION_SUFFIX')
+$definitions = @{ BEDROCK_LEVEL_BUILD_BENCHMARKS = 'ON' }
+$unset = @('BEDROCKMAP_VERSION_SUFFIX')
+if ($DevelopmentTag) { $definitions.BEDROCKMAP_DEVELOPMENT_TAG = $DevelopmentTag }
+else { $unset += 'BEDROCKMAP_DEVELOPMENT_TAG' }
+Invoke-BedrockMapConfigure -BuildContext $context -Toolchain $toolchain -Definitions $definitions -UnsetVariables $unset
 Invoke-BedrockMapBuild -BuildContext $context -Jobs $Jobs
 Set-Content -LiteralPath $fxcStamp -Value $fxcExecutable -NoNewline
 

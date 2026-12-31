@@ -60,7 +60,9 @@ Rectangle {
                 text: root.subtitle
                 color: Theme.muted
                 font.pixelSize: Theme.fontSmall
-                elide: Text.ElideRight
+                fontSizeMode: root.embedded ? Text.FixedSize : Text.HorizontalFit
+                minimumPixelSize: Math.min(10, Theme.fontSmall)
+                elide: root.embedded ? Text.ElideRight : Text.ElideMiddle
             }
         }
 

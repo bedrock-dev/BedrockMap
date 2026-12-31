@@ -11,7 +11,10 @@ param(
     [string]$KeystorePath = $env:BEDROCKMAP_KEYSTORE_PATH,
     [string]$KeystoreAlias = 'bedrockmap',
     [string]$KeystoreCredentials = $env:BEDROCKMAP_KEYSTORE_CREDENTIALS,
-    [switch]$NativeOnly
+    [switch]$NativeOnly,
+    [switch]$DevelopmentBuild,
+    [ValidatePattern('^[A-Za-z0-9._-]*$')]
+    [string]$DevelopmentTag = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -154,7 +157,11 @@ try {
 
     # Compile the arm64 Release library, refreshing the source-controlled
     # application version without discarding other build caches.
-    & $qtCmake -S $sourceDir -B $BuildDir -G Ninja `
+    $developmentOptions = @(
+        if ($DevelopmentBuild) { '-DBEDROCKMAP_DEVELOPMENT_BUILD=ON' } else { '-UBEDROCKMAP_DEVELOPMENT_BUILD' }
+        if ($DevelopmentTag) { "-DBEDROCKMAP_DEVELOPMENT_TAG=$DevelopmentTag" } else { '-UBEDROCKMAP_DEVELOPMENT_TAG' }
+    )
+    & $qtCmake -S $sourceDir -B $BuildDir -G Ninja @developmentOptions `
         "-DQT_HOST_PATH=$qtHost" "-DANDROID_SDK_ROOT=$SdkRoot" "-DANDROID_NDK_ROOT=$NdkRoot" `
         '-DANDROID_ABI=arm64-v8a' '-DANDROID_PLATFORM=android-28' '-DCMAKE_BUILD_TYPE=Release' `
         '-DBEDROCKMAP_FULL_DEBUG=OFF' "-DBEDROCKMAP_ANDROID_COMPILE_SDK=$CompileSdk" `
